@@ -24,6 +24,18 @@ const ROLES_DEL_AVISO = ["socios", "admin", "banco"];
 //    del que nadie se entera es peor que un mensaje de más. Queda rastro en el log.
 const SI_LA_BASE_NO_CONTESTA = ["584147379886"];
 
+// ⛔ TRASPASOS INTERNOS NO AVISAN POR WHATSAPP (Máximo, 28/11/2026).
+//    Se siguen guardando en `bnc_notificaciones` para contabilidad/auditoría, pero mover plata
+//    entre la cuenta 1 y la cuenta 2 de Betangar (RIF J-295661070) no es plata nueva entrando
+//    y generaba cientos de mensajes innecesarios a todos los socios.
+const RIF_PROPIO = "J295661070";
+const CUENTAS_PROPIAS_FALLBACK = new Set([
+  "01910040502140088290",
+  "01910031682131012653",
+]);
+const normId = (s: unknown) => String(s || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const soloDig = (s: unknown) => String(s || "").replace(/\D/g, "");
+
 function parseFechaBNC(fecha: string, hora: string): string {
   if (!fecha || fecha.length < 8) return new Date().toISOString();
   const y = fecha.slice(0,4), m = fecha.slice(4,6), d = fecha.slice(6,8);
@@ -100,6 +112,23 @@ serve(async (req) => {
     if (error) {
       console.error("Error guardando:", JSON.stringify(error));
       return new Response(JSON.stringify({status:"error_guardado", detalle: error.message}), {status:200, headers:{"Content-Type":"application/json"}});
+    }
+
+    // Si es un traspaso entre cuentas propias de Betangar, queda guardado arriba en
+    // `bnc_notificaciones` pero NO se encola WhatsApp (y se deja rastro del descarte).
+    const deudorNorm = normId(body.DebtorID);
+    const ctaOrigDig = soloDig(body.DebtorAccount);
+    const ctaDestDig = soloDig(ctaDest);
+    const esTraspasoInterno =
+      deudorNorm === RIF_PROPIO ||
+      (ctaOrigDig.length >= 10 && (ctaOrigDig === ctaDestDig || CUENTAS_PROPIAS_FALLBACK.has(ctaOrigDig)));
+    if (esTraspasoInterno) {
+      console.log("bnc-webhook: traspaso interno omitido de WhatsApp", {
+        id: data?.[0]?.id, deudor_id: body.DebtorID || "", ctaOrig: ctaOrigDig, ctaDest: ctaDestDig, monto: montoNum,
+      });
+      return new Response(JSON.stringify({
+        status: "ok", id: data?.[0]?.id, wa_encolados: 0, motivo: "traspaso_interno",
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
 
     const dFecha = body.Date || "";
