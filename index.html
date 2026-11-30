@@ -1,202 +1,2323 @@
 <!DOCTYPE html>
-
 <html lang="es">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>BETANGAR — Ingeniería · Construcción · Transporte</title>
-<meta name="description" content="Inversiones Betangar CA. Empresa venezolana líder en ingeniería, construcción y transporte. Maracaibo, Estado Zulia.">
-<link rel="icon" type="image/png" href="logo.png">
-<link rel="apple-touch-icon" href="logo.png">
-<meta property="og:type" content="website">
-<meta property="og:title" content="BETANGAR — Ingeniería · Construcción · Transporte">
-<meta property="og:description" content="Más de 50 años construyendo el futuro de Venezuela. Ingeniería, construcción y transporte. Maracaibo, Estado Zulia.">
-<meta property="og:image" content="logo.png">
-<meta name="theme-color" content="#070d0a">
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500;600;700&family=Outfit:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-<style>
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html { scroll-behavior: smooth; }
-body { background: #070d0a; color: #e8f5ec; font-family: 'Outfit', sans-serif; overflow-x: hidden; }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BETANGAR — Ingeniería, Construcción y Gestión Urbana | Maracaibo, Venezuela</title>
+  <meta name="description" content="Inversiones Betangar C.A. (RIF J-29566107-0). Más de 50 años de experiencia en ingeniería civil, construcción de edificaciones, infraestructura vial, obras industriales y saneamiento urbano en Venezuela.">
+  <meta name="theme-color" content="#091813">
+  <link rel="icon" type="image/png" href="logo.png">
+  <link rel="apple-touch-icon" href="logo.png">
 
-.nav { position: fixed; top: 0; left: 0; right: 0; z-index: 100; padding: 14px 20px; display: flex; align-items: center; justify-content: space-between; background: linear-gradient(180deg, rgba(7,13,10,.97) 0%, transparent 100%); backdrop-filter: blur(10px); }
-.nav img { height: 38px; width: auto; }
-.nav-btn { background: #2dff7a; color: #000; padding: 8px 18px; border-radius: 50px; font-size: 13px; font-weight: 700; text-decoration: none; font-family: 'Outfit', sans-serif; }
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://betangar.com/">
+  <meta property="og:title" content="Inversiones Betangar C.A. — Ingeniería · Construcción · Transporte">
+  <meta property="og:description" content="Más de cinco décadas ejecutando obras civiles, desarrollos multifamiliares, vialidad y operaciones de saneamiento urbano en Venezuela.">
+  <meta property="og:image" content="https://betangar.com/logo.png">
 
-.hero { min-height: 100vh; display: flex; align-items: center; justify-content: center; flex-direction: column; text-align: center; padding: 80px 20px 40px; background: radial-gradient(ellipse 80% 60% at 50% 40%, #0d2e1a 0%, #070d0a 70%); position: relative; overflow: hidden; }
-.hero::before { content: ''; position: absolute; inset: 0; background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23163d22' fill-opacity='0.12'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"); }
-.hero-logo { height: 70px; width: auto; margin-bottom: 24px; position: relative; filter: drop-shadow(0 4px 20px rgba(45,255,122,.2)); }
-.eyebrow { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #2dff7a; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 20px; position: relative; }
-.title { font-family: 'Cormorant Garamond', serif; font-size: 56px; font-weight: 300; line-height: 1.05; color: #fff; margin-bottom: 8px; position: relative; max-width: 700px; padding: 0 10px; }
-.title strong { font-weight: 700; background: linear-gradient(135deg, #2dff7a, #06b6d4); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
-.subtitle { font-family: 'Cormorant Garamond', serif; font-size: 22px; color: #7fa88a; font-style: italic; margin-bottom: 30px; position: relative; }
-.desc { font-size: 15px; color: #7fa88a; line-height: 1.7; max-width: 560px; margin: 0 auto 36px; position: relative; padding: 0 10px; }
-.btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; position: relative; }
-.btn-p { background: #2dff7a; color: #000; padding: 14px 28px; border-radius: 50px; font-size: 14px; font-weight: 700; text-decoration: none; }
-.btn-s { background: transparent; color: #fff; padding: 14px 28px; border-radius: 50px; font-size: 14px; font-weight: 500; border: 1px solid rgba(255,255,255,.25); text-decoration: none; }
-.btn-portal { display: inline-block; background: transparent; color: #2dff7a; padding: 14px 32px; border-radius: 50px; font-size: 14px; font-weight: 700; border: 2px solid #2dff7a; text-decoration: none; margin-top: 20px; transition: all .2s; }
-.btn-portal:hover { background: #2dff7a; color: #000; }
-.stats { display: flex; gap: 30px; justify-content: center; margin-top: 50px; flex-wrap: wrap; position: relative; }
-.stat-n { font-family: 'JetBrains Mono', monospace; font-size: 30px; font-weight: 700; color: #2dff7a; }
-.stat-l { font-size: 11px; color: #7fa88a; letter-spacing: 1px; text-transform: uppercase; margin-top: 4px; }
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
-section { padding: 70px 20px; }
-.inner { max-width: 900px; margin: 0 auto; }
-.tag { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #2dff7a; letter-spacing: 3px; text-transform: uppercase; margin-bottom: 14px; }
-.h2 { font-family: 'Cormorant Garamond', serif; font-size: 38px; font-weight: 300; color: #fff; margin-bottom: 20px; line-height: 1.1; }
-.h2 em { color: #2dff7a; font-style: italic; }
-.p { font-size: 15px; color: #7fa88a; line-height: 1.8; }
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "ConstructionBusiness",
+    "name": "Inversiones Betangar C.A.",
+    "alternateName": "Grupo BetanGar",
+    "taxID": "J-29566107-0",
+    "url": "https://betangar.com",
+    "logo": "https://betangar.com/logo.png",
+    "telephone": "+584126170148",
+    "email": "betangar@gmail.com",
+    "foundingDate": "1975",
+    "address": {
+      "@type": "PostalAddress",
+      "streetAddress": "Av. 18A con Calle 96, Sector La Florida",
+      "addressLocality": "Maracaibo",
+      "addressRegion": "Zulia",
+      "addressCountry": "VE"
+    },
+    "sameAs": [
+      "https://www.instagram.com/betangar_"
+    ]
+  }
+  </script>
 
-.bg-dark { background: #0d1a12; }
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; margin-top: 30px; }
-.card { background: #0f1c14; border: 1px solid #163521; border-radius: 16px; padding: 24px; }
-.card-icon { font-size: 28px; margin-bottom: 10px; }
-.card-t { font-size: 16px; font-weight: 700; color: #fff; margin-bottom: 8px; }
-.card-p { font-size: 13px; color: #7fa88a; line-height: 1.6; }
+  <style>
+    :root {
+      --ink-950: #091813;
+      --ink-900: #0d221b;
+      --ink-800: #153329;
+      --ink-700: #23453a;
+      --slate-900: #111c18;
+      --slate-700: #3c4f47;
+      --slate-600: #52665e;
+      --slate-500: #6b7f76;
+      --surface-white: #ffffff;
+      --surface-stone: #f4f7f5;
+      --surface-tint: #ebf2ee;
+      --line-light: #dce5df;
+      --line-dark: rgba(255, 255, 255, 0.11);
+      --brand-green: #159947;
+      --brand-emerald: #1fc762;
+      --brand-teal: #0b8ea8;
+      --brand-blue: #1d63b8;
+      --radius-sm: 8px;
+      --radius-md: 14px;
+      --radius-lg: 20px;
+      --shadow-sm: 0 2px 8px rgba(9, 24, 19, 0.05);
+      --shadow-md: 0 14px 36px rgba(9, 24, 19, 0.08);
+      --shadow-lg: 0 24px 56px rgba(9, 24, 19, 0.16);
+      --container: 1200px;
+    }
 
-.timeline { display: flex; flex-direction: column; gap: 24px; margin-top: 30px; }
-.tl-item { display: flex; gap: 16px; }
-.tl-dot { width: 10px; height: 10px; background: #2dff7a; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
-.tl-year { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: #2dff7a; margin-bottom: 3px; }
-.tl-t { font-size: 14px; font-weight: 700; color: #fff; margin-bottom: 4px; }
-.tl-p { font-size: 12px; color: #7fa88a; line-height: 1.5; }
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-.contact-item { display: flex; gap: 12px; align-items: flex-start; padding: 14px; background: #0f1c14; border-radius: 12px; border: 1px solid #163521; margin-bottom: 10px; }
-.contact-icon { font-size: 20px; flex-shrink: 0; }
-.contact-t { font-size: 11px; color: #3d6b4a; text-transform: uppercase; letter-spacing: 1px; }
-.contact-v { font-size: 14px; color: #fff; }
-.contact-v a { color: #2dff7a; text-decoration: none; }
+    html {
+      scroll-behavior: smooth;
+      scroll-padding-top: 84px;
+      -webkit-text-size-adjust: 100%;
+    }
 
-footer { background: #0d1a12; border-top: 1px solid #163521; padding: 30px 20px; text-align: center; }
-footer .co { font-size: 20px; font-weight: 800; color: #fff; letter-spacing: 2px; }
-footer .rif { font-size: 11px; color: #3d6b4a; margin-top: 4px; font-family: 'JetBrains Mono', monospace; }
-footer .desc { font-size: 12px; color: #7fa88a; margin-top: 10px; line-height: 1.6; }
-footer .portal-link { display: inline-block; margin-top: 16px; color: #2dff7a; font-size: 13px; text-decoration: none; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      color: var(--slate-900);
+      background-color: var(--surface-white);
+      line-height: 1.6;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
 
-@media (max-width: 600px) {
-.title { font-size: 42px; }
-.subtitle { font-size: 18px; }
-.h2 { font-size: 30px; }
-.stats { gap: 20px; }
-.stat-n { font-size: 24px; }
-}
+    img, svg {
+      display: block;
+      max-width: 100%;
+    }
 
-/* ── Pulido 2026: interacción, contraste, ritmo (no cambia colores de marca) ── */
-html { scroll-padding-top: 74px; }
-a, .btn-p, .btn-s, .nav-btn, .card, .contact-item { transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease, color .2s ease, background .2s ease; }
-.btn-p:hover { transform: translateY(-2px); box-shadow: 0 10px 28px rgba(45,255,122,.35); }
-.nav-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(45,255,122,.35); }
-.btn-s:hover { border-color: #2dff7a; color: #2dff7a; }
-.card:hover { border-color: #2dff7a; transform: translateY(-3px); box-shadow: 0 14px 34px rgba(0,0,0,.35); }
-.contact-item:hover { border-color: #2dff7a; }
-:focus-visible { outline: 2px solid #2dff7a; outline-offset: 3px; border-radius: 4px; }
-/* Contraste legible (subir gris casi invisible sobre fondo oscuro) */
-.contact-t { color: #7fa88a; }
-footer .rif { color: #7fa88a; }
-/* Nav: links de sección */
-.nav-links { display: flex; gap: 22px; align-items: center; }
-.nav-links a { color: #7fa88a; font-size: 13px; font-weight: 500; text-decoration: none; }
-.nav-links a:hover { color: #2dff7a; }
-/* Ritmo vertical + breakpoint intermedio */
-@media (min-width: 901px) { section { padding: 90px 20px; } }
-@media (max-width: 900px) { .title { font-size: 48px; } .nav-links { display: none; } }
-</style>
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
 
+    :focus-visible {
+      outline: 2px solid var(--brand-emerald);
+      outline-offset: 3px;
+      border-radius: 4px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: var(--container);
+      margin: 0 auto;
+      padding: 0 24px;
+    }
+
+    .mono {
+      font-family: 'JetBrains Mono', monospace;
+    }
+
+    /* ── HEADER / NAVBAR ── */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 200;
+      background: rgba(255, 255, 255, 0.95);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--line-light);
+      transition: box-shadow 0.2s ease;
+    }
+
+    .site-header.scrolled {
+      box-shadow: 0 6px 24px rgba(9, 24, 19, 0.07);
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 78px;
+      gap: 20px;
+    }
+
+    .brand-logo {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+
+    .brand-logo img {
+      height: 48px;
+      width: auto;
+    }
+
+    .nav-desktop {
+      display: flex;
+      align-items: center;
+      gap: 28px;
+    }
+
+    .nav-desktop a {
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--slate-700);
+      transition: color 0.18s ease;
+      position: relative;
+    }
+
+    .nav-desktop a:hover {
+      color: var(--brand-green);
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .header-phone {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--ink-900);
+      padding: 9px 14px;
+      border-radius: var(--radius-sm);
+      background: var(--surface-stone);
+      border: 1px solid var(--line-light);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .header-phone:hover {
+      border-color: var(--brand-green);
+      background: var(--surface-tint);
+    }
+
+    .header-phone svg {
+      width: 15px;
+      height: 15px;
+      color: var(--brand-green);
+      flex-shrink: 0;
+    }
+
+    .btn-portal-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+      background: var(--ink-900);
+      padding: 10px 18px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--ink-900);
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .btn-portal-nav:hover {
+      background: var(--brand-green);
+      border-color: var(--brand-green);
+      transform: translateY(-1px);
+    }
+
+    .btn-portal-nav svg {
+      width: 15px;
+      height: 15px;
+    }
+
+    .menu-toggle {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      width: 42px;
+      height: 42px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--line-light);
+      background: var(--surface-white);
+      color: var(--ink-950);
+      cursor: pointer;
+    }
+
+    .mobile-drawer {
+      display: none;
+      background: var(--surface-white);
+      border-bottom: 1px solid var(--line-light);
+      padding: 16px 24px 24px;
+    }
+
+    .mobile-drawer.open {
+      display: block;
+    }
+
+    .mobile-drawer-links {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      margin-bottom: 16px;
+    }
+
+    .mobile-drawer-links a {
+      padding: 12px 8px;
+      font-size: 15px;
+      font-weight: 600;
+      color: var(--ink-950);
+      border-bottom: 1px solid var(--surface-stone);
+    }
+
+    .mobile-drawer-actions {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 10px;
+    }
+
+    /* ── HERO EJECUTIVO ── */
+    .hero {
+      position: relative;
+      background-color: var(--ink-950);
+      background-image:
+        radial-gradient(circle at 14% 18%, rgba(21, 153, 71, 0.22) 0%, transparent 45%),
+        radial-gradient(circle at 86% 78%, rgba(11, 142, 168, 0.20) 0%, transparent 48%),
+        linear-gradient(180deg, #081510 0%, #0c2119 100%);
+      color: #ffffff;
+      padding: 84px 0 92px;
+      overflow: hidden;
+    }
+
+    .hero-grid-bg {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+      background-size: 56px 56px;
+      mask-image: radial-gradient(ellipse 85% 80% at 50% 45%, #000 35%, transparent 100%);
+      -webkit-mask-image: radial-gradient(ellipse 85% 80% at 50% 45%, #000 35%, transparent 100%);
+      pointer-events: none;
+    }
+
+    .hero-layout {
+      position: relative;
+      z-index: 2;
+      display: grid;
+      grid-template-columns: 1.15fr 0.85fr;
+      gap: 56px;
+      align-items: center;
+    }
+
+    .hero-kicker {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: rgba(31, 199, 98, 0.1);
+      border: 1px solid rgba(31, 199, 98, 0.28);
+      color: #7bf2a8;
+      font-size: 12px;
+      font-weight: 500;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 24px;
+    }
+
+    .hero-kicker-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--brand-emerald);
+      box-shadow: 0 0 10px var(--brand-emerald);
+    }
+
+    .hero h1 {
+      font-size: clamp(34px, 4.6vw, 54px);
+      font-weight: 800;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      margin-bottom: 22px;
+    }
+
+    .hero h1 span {
+      background: linear-gradient(95deg, #4ade80 0%, #38bdf8 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-lead {
+      font-size: 17px;
+      line-height: 1.72;
+      color: #b7ccc2;
+      max-width: 590px;
+      margin-bottom: 34px;
+    }
+
+    .hero-ctas {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-bottom: 32px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      font-family: inherit;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 14px 24px;
+      border-radius: var(--radius-sm);
+      cursor: pointer;
+      transition: transform 0.18s ease, box-shadow 0.18s ease, background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+    }
+
+    .btn svg {
+      width: 17px;
+      height: 17px;
+      flex-shrink: 0;
+    }
+
+    .btn-primary {
+      background: var(--brand-emerald);
+      color: var(--ink-950);
+      border: 1px solid var(--brand-emerald);
+    }
+
+    .btn-primary:hover {
+      background: #37d675;
+      transform: translateY(-2px);
+      box-shadow: 0 12px 28px rgba(31, 199, 98, 0.28);
+    }
+
+    .btn-outline-light {
+      background: rgba(255, 255, 255, 0.04);
+      color: #ffffff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+    }
+
+    .btn-outline-light:hover {
+      border-color: #7bf2a8;
+      background: rgba(255, 255, 255, 0.08);
+      transform: translateY(-2px);
+    }
+
+    .hero-meta-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 20px;
+      padding-top: 24px;
+      border-top: 1px solid var(--line-dark);
+      font-size: 13px;
+      color: #93ada1;
+    }
+
+    .hero-meta-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .hero-meta-item svg {
+      width: 16px;
+      height: 16px;
+      color: var(--brand-emerald);
+    }
+
+    /* Panel derecho del Hero */
+    .hero-panel {
+      background: rgba(16, 39, 30, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      box-shadow: var(--shadow-lg);
+      backdrop-filter: blur(12px);
+    }
+
+    .hero-panel-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 18px;
+      margin-bottom: 20px;
+      border-bottom: 1px solid var(--line-dark);
+    }
+
+    .hero-panel-title {
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: #9ab5a8;
+    }
+
+    .hero-panel-badge {
+      font-size: 11px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(31, 199, 98, 0.14);
+      color: #7bf2a8;
+      border: 1px solid rgba(31, 199, 98, 0.3);
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .metric-box {
+      background: rgba(9, 24, 19, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: var(--radius-md);
+      padding: 18px;
+    }
+
+    .metric-num {
+      font-size: 30px;
+      font-weight: 700;
+      line-height: 1.1;
+      color: #ffffff;
+      margin-bottom: 6px;
+    }
+
+    .metric-num span {
+      color: var(--brand-emerald);
+    }
+
+    .metric-label {
+      font-size: 12.5px;
+      color: #9ab5a8;
+      line-height: 1.4;
+    }
+
+    .hero-panel-card {
+      background: linear-gradient(135deg, rgba(21, 153, 71, 0.16), rgba(11, 142, 168, 0.14));
+      border: 1px solid rgba(123, 242, 168, 0.22);
+      border-radius: var(--radius-md);
+      padding: 16px 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .hero-panel-card-text strong {
+      display: block;
+      font-size: 14px;
+      color: #ffffff;
+      margin-bottom: 2px;
+    }
+
+    .hero-panel-card-text span {
+      font-size: 12.5px;
+      color: #b7ccc2;
+    }
+
+    .hero-panel-link {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      font-weight: 700;
+      color: #7bf2a8;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      background: rgba(9, 24, 19, 0.6);
+      border: 1px solid rgba(123, 242, 168, 0.28);
+      transition: background 0.2s ease, color 0.2s ease;
+    }
+
+    .hero-panel-link:hover {
+      background: var(--brand-emerald);
+      color: var(--ink-950);
+    }
+
+    /* ── BANDA DE RESPALDO INSTITUCIONAL ── */
+    .trust-strip {
+      background: var(--surface-stone);
+      border-bottom: 1px solid var(--line-light);
+      padding: 26px 0;
+    }
+
+    .trust-inner {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .trust-label {
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--slate-600);
+    }
+
+    .trust-entities {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px 28px;
+    }
+
+    .trust-entity {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink-800);
+      letter-spacing: -0.01em;
+    }
+
+    .trust-entity::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--brand-green);
+    }
+
+    /* ── SECCIONES GENERALES ── */
+    .section {
+      padding: 96px 0;
+    }
+
+    .section-stone {
+      background: var(--surface-stone);
+    }
+
+    .section-white {
+      background: var(--surface-white);
+    }
+
+    .section-dark {
+      background: var(--ink-950);
+      color: #ffffff;
+    }
+
+    .section-head {
+      max-width: 700px;
+      margin-bottom: 52px;
+    }
+
+    .section-head-split {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 52px;
+    }
+
+    .section-head-split .section-head {
+      margin-bottom: 0;
+    }
+
+    .eyebrow-tag {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--brand-green);
+      margin-bottom: 12px;
+    }
+
+    .section-dark .eyebrow-tag {
+      color: #6ee7a0;
+    }
+
+    .section-title {
+      font-size: clamp(28px, 3.4vw, 40px);
+      font-weight: 800;
+      line-height: 1.14;
+      letter-spacing: -0.02em;
+      color: var(--ink-950);
+      margin-bottom: 14px;
+    }
+
+    .section-dark .section-title {
+      color: #ffffff;
+    }
+
+    .section-desc {
+      font-size: 16px;
+      color: var(--slate-600);
+      line-height: 1.7;
+    }
+
+    .section-dark .section-desc {
+      color: #a9c0b5;
+    }
+
+    /* ── DIVISIONES DE NEGOCIO (#servicios) ── */
+    .services-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 22px;
+    }
+
+    .service-card {
+      background: var(--surface-white);
+      border: 1px solid var(--line-light);
+      border-radius: var(--radius-md);
+      padding: 30px 28px;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+
+    .service-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-md);
+      border-color: rgba(21, 153, 71, 0.45);
+    }
+
+    .service-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 22px;
+    }
+
+    .service-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background: var(--surface-tint);
+      color: var(--brand-green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .service-icon svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    .service-index {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--slate-500);
+    }
+
+    .service-card h3 {
+      font-size: 19px;
+      font-weight: 700;
+      color: var(--ink-950);
+      margin-bottom: 10px;
+      letter-spacing: -0.01em;
+    }
+
+    .service-card p {
+      font-size: 14.5px;
+      color: var(--slate-600);
+      line-height: 1.65;
+      margin-bottom: 18px;
+      flex-grow: 1;
+    }
+
+    .service-bullets {
+      list-style: none;
+      border-top: 1px solid var(--surface-stone);
+      padding-top: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .service-bullets li {
+      font-size: 13px;
+      color: var(--slate-700);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .service-bullets li::before {
+      content: "";
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--brand-teal);
+      flex-shrink: 0;
+    }
+
+    /* ── OPERACIÓN URBANA DESTACADA (#operacion) ── */
+    .ops-section {
+      position: relative;
+      background: linear-gradient(135deg, #091813 0%, #0f2920 60%, #0b2229 100%);
+      color: #ffffff;
+      padding: 96px 0;
+      overflow: hidden;
+    }
+
+    .ops-layout {
+      display: grid;
+      grid-template-columns: 1.05fr 0.95fr;
+      gap: 52px;
+      align-items: center;
+    }
+
+    .ops-features {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+      margin: 30px 0 34px;
+    }
+
+    .ops-feature {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: var(--radius-md);
+      padding: 18px;
+    }
+
+    .ops-feature strong {
+      display: block;
+      font-size: 15px;
+      color: #ffffff;
+      margin-bottom: 4px;
+    }
+
+    .ops-feature span {
+      font-size: 13px;
+      color: #a9c0b5;
+      line-height: 1.5;
+    }
+
+    .ops-card-visual {
+      background: rgba(9, 24, 19, 0.72);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: var(--radius-lg);
+      padding: 30px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    .ops-schematic {
+      background: linear-gradient(180deg, rgba(21, 153, 71, 0.1), rgba(9, 24, 19, 0.9));
+      border: 1px solid rgba(123, 242, 168, 0.2);
+      border-radius: var(--radius-md);
+      padding: 24px;
+      margin-bottom: 22px;
+    }
+
+    .ops-spec-list {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .ops-spec-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding-bottom: 12px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+      font-size: 13.5px;
+    }
+
+    .ops-spec-row:last-child {
+      border-bottom: none;
+      padding-bottom: 0;
+    }
+
+    .ops-spec-key {
+      color: #9ab5a8;
+    }
+
+    .ops-spec-val {
+      font-weight: 600;
+      color: #ffffff;
+    }
+
+    /* ── PORTAFOLIO DE OBRAS (#proyectos) ── */
+    .projects-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 24px;
+    }
+
+    .project-card {
+      background: var(--surface-white);
+      border: 1px solid var(--line-light);
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+
+    .project-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow-md);
+      border-color: rgba(21, 153, 71, 0.45);
+    }
+
+    .project-visual {
+      height: 168px;
+      background: linear-gradient(135deg, #0c2119 0%, #123328 55%, #0e2c36 100%);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      overflow: hidden;
+    }
+
+    .project-visual::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(to right, rgba(255, 255, 255, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.05) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+
+    .project-visual svg {
+      position: relative;
+      z-index: 1;
+      width: 96px;
+      height: 96px;
+      color: #6ee7a0;
+      opacity: 0.92;
+    }
+
+    .project-cat-badge {
+      position: absolute;
+      top: 14px;
+      left: 14px;
+      z-index: 2;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: rgba(9, 24, 19, 0.78);
+      color: #b7f7d0;
+      border: 1px solid rgba(123, 242, 168, 0.25);
+    }
+
+    .project-body {
+      padding: 24px;
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .project-loc {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--brand-teal);
+      margin-bottom: 6px;
+    }
+
+    .project-body h3 {
+      font-size: 18px;
+      font-weight: 700;
+      color: var(--ink-950);
+      margin-bottom: 8px;
+    }
+
+    .project-body p {
+      font-size: 14px;
+      color: var(--slate-600);
+      line-height: 1.6;
+    }
+
+    /* ── TRAYECTORIA / HISTORIA (#historia) ── */
+    .history-layout {
+      display: grid;
+      grid-template-columns: 0.95fr 1.05fr;
+      gap: 56px;
+      align-items: start;
+    }
+
+    .history-summary-box {
+      background: var(--surface-white);
+      border: 1px solid var(--line-light);
+      border-radius: var(--radius-md);
+      padding: 28px;
+      margin-top: 28px;
+    }
+
+    .history-summary-box p {
+      font-size: 14.5px;
+      color: var(--slate-700);
+      line-height: 1.7;
+    }
+
+    .timeline {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .timeline::before {
+      content: "";
+      position: absolute;
+      top: 16px;
+      bottom: 16px;
+      left: 23px;
+      width: 2px;
+      background: linear-gradient(180deg, var(--brand-green), var(--brand-teal));
+    }
+
+    .tl-card {
+      position: relative;
+      padding-left: 64px;
+    }
+
+    .tl-marker {
+      position: absolute;
+      left: 14px;
+      top: 22px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--surface-white);
+      border: 4px solid var(--brand-green);
+      box-shadow: 0 0 0 4px var(--surface-tint);
+    }
+
+    .tl-content {
+      background: var(--surface-white);
+      border: 1px solid var(--line-light);
+      border-radius: var(--radius-md);
+      padding: 22px 24px;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .tl-content:hover {
+      border-color: rgba(21, 153, 71, 0.45);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .tl-year {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--brand-green);
+      background: var(--surface-tint);
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .tl-content h3 {
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--ink-950);
+      margin-bottom: 6px;
+    }
+
+    .tl-content p {
+      font-size: 14px;
+      color: var(--slate-600);
+      line-height: 1.62;
+    }
+
+    /* ── CONTACTO CORPORATIVO (#contacto) ── */
+    .contact-layout {
+      display: grid;
+      grid-template-columns: 0.95fr 1.05fr;
+      gap: 48px;
+      align-items: start;
+    }
+
+    .contact-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-top: 28px;
+    }
+
+    .contact-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 16px;
+      padding: 18px 20px;
+      background: var(--surface-stone);
+      border: 1px solid var(--line-light);
+      border-radius: var(--radius-md);
+      transition: border-color 0.2s ease, background 0.2s ease;
+    }
+
+    .contact-row:hover {
+      border-color: var(--brand-green);
+      background: #ffffff;
+    }
+
+    .contact-row-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 10px;
+      background: var(--surface-white);
+      border: 1px solid var(--line-light);
+      color: var(--brand-green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .contact-row-icon svg {
+      width: 20px;
+      height: 20px;
+    }
+
+    .contact-row-label {
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--slate-500);
+      margin-bottom: 2px;
+    }
+
+    .contact-row-value {
+      font-size: 15.5px;
+      font-weight: 700;
+      color: var(--ink-950);
+    }
+
+    .contact-row-value a {
+      color: var(--ink-950);
+      transition: color 0.18s ease;
+    }
+
+    .contact-row-value a:hover {
+      color: var(--brand-green);
+    }
+
+    .contact-row-sub {
+      font-size: 13px;
+      color: var(--slate-600);
+      margin-top: 3px;
+    }
+
+    .contact-inline-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-top: 8px;
+    }
+
+    .chip-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 6px;
+      background: var(--surface-tint);
+      color: var(--ink-800);
+      border: 1px solid rgba(21, 153, 71, 0.25);
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    .chip-link:hover {
+      background: var(--brand-green);
+      color: #ffffff;
+    }
+
+    /* Formulario de atención comercial */
+    .inquiry-box {
+      background: var(--surface-stone);
+      border: 1px solid var(--line-light);
+      border-radius: var(--radius-lg);
+      padding: 34px;
+    }
+
+    .inquiry-box h3 {
+      font-size: 21px;
+      font-weight: 800;
+      color: var(--ink-950);
+      margin-bottom: 6px;
+    }
+
+    .inquiry-box > p {
+      font-size: 14px;
+      color: var(--slate-600);
+      margin-bottom: 24px;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .form-field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-field.full {
+      grid-column: 1 / -1;
+    }
+
+    .form-field label {
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--ink-800);
+    }
+
+    .form-control {
+      width: 100%;
+      padding: 12px 14px;
+      font-family: inherit;
+      font-size: 14px;
+      color: var(--ink-950);
+      background: var(--surface-white);
+      border: 1px solid var(--line-light);
+      border-radius: var(--radius-sm);
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .form-control:focus {
+      outline: none;
+      border-color: var(--brand-green);
+      box-shadow: 0 0 0 3px rgba(21, 153, 71, 0.14);
+    }
+
+    textarea.form-control {
+      min-height: 112px;
+      resize: vertical;
+    }
+
+    .form-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 20px;
+    }
+
+    .btn-wa-submit {
+      flex: 1 1 210px;
+      background: var(--brand-green);
+      color: #ffffff;
+      border: 1px solid var(--brand-green);
+    }
+
+    .btn-wa-submit:hover {
+      background: #11803a;
+      transform: translateY(-1px);
+      box-shadow: 0 10px 24px rgba(21, 153, 71, 0.22);
+    }
+
+    .btn-mail-submit {
+      flex: 1 1 180px;
+      background: var(--surface-white);
+      color: var(--ink-950);
+      border: 1px solid var(--line-light);
+    }
+
+    .btn-mail-submit:hover {
+      border-color: var(--ink-950);
+      background: var(--surface-tint);
+    }
+
+    /* ── FOOTER CORPORATIVO ── */
+    .site-footer {
+      background: var(--ink-950);
+      color: #b7ccc2;
+      border-top: 1px solid var(--line-dark);
+      padding: 68px 0 92px;
+    }
+
+    .nowrap {
+      white-space: nowrap;
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 1.3fr 0.85fr 0.85fr 1fr;
+      gap: 40px;
+      padding-bottom: 48px;
+      border-bottom: 1px solid var(--line-dark);
+    }
+
+    .footer-logo-frame {
+      display: inline-block;
+      background: #ffffff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      margin-bottom: 18px;
+    }
+
+    .footer-logo-frame img {
+      height: 40px;
+      width: auto;
+    }
+
+    .footer-about {
+      font-size: 14px;
+      color: #9ab5a8;
+      line-height: 1.68;
+      max-width: 340px;
+      margin-bottom: 16px;
+    }
+
+    .footer-rif {
+      font-size: 12px;
+      color: #7bf2a8;
+    }
+
+    .footer-col h4 {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #ffffff;
+      margin-bottom: 16px;
+    }
+
+    .footer-links {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .footer-links a {
+      font-size: 14px;
+      color: #9ab5a8;
+      transition: color 0.18s ease;
+    }
+
+    .footer-links a:hover {
+      color: #7bf2a8;
+    }
+
+    .footer-bottom {
+      padding-top: 26px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      font-size: 13px;
+      color: #7f9a8d;
+    }
+
+    .footer-portal-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      color: #7bf2a8;
+    }
+
+    .footer-portal-link:hover {
+      text-decoration: underline;
+    }
+
+    /* ── BOTÓN FLOTANTE WHATSAPP ── */
+    .wa-float {
+      position: fixed;
+      right: 22px;
+      bottom: 22px;
+      z-index: 180;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--brand-green);
+      color: #ffffff;
+      padding: 13px 18px;
+      border-radius: 999px;
+      box-shadow: 0 12px 30px rgba(9, 24, 19, 0.28);
+      font-size: 13.5px;
+      font-weight: 700;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(10px);
+      transition: opacity 0.22s ease, transform 0.22s ease, background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .wa-float.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    .wa-float.visible:hover {
+      background: #11803a;
+      transform: translateY(-2px);
+      box-shadow: 0 16px 36px rgba(9, 24, 19, 0.36);
+    }
+
+    .wa-float svg {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+    }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 1024px) {
+      .nav-desktop,
+      .header-phone {
+        display: none;
+      }
+
+      .menu-toggle {
+        display: inline-flex;
+      }
+
+      .hero-layout,
+      .ops-layout,
+      .history-layout,
+      .contact-layout {
+        grid-template-columns: 1fr;
+        gap: 40px;
+      }
+
+      .services-grid,
+      .projects-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+
+      .footer-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    @media (max-width: 640px) {
+      .header-inner {
+        height: 68px;
+      }
+
+      .brand-logo img {
+        height: 40px;
+      }
+
+      .btn-portal-nav span {
+        display: none;
+      }
+
+      .btn-portal-nav {
+        padding: 10px 12px;
+      }
+
+      .hero {
+        padding: 56px 0 68px;
+      }
+
+      .section,
+      .ops-section {
+        padding: 68px 0;
+      }
+
+      .services-grid,
+      .projects-grid,
+      .ops-features,
+      .form-grid,
+      .footer-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .metrics-grid {
+        grid-template-columns: 1fr 1fr;
+      }
+
+      .hero-panel {
+        padding: 20px;
+      }
+
+      .hero-panel-card {
+        flex-direction: column;
+        align-items: flex-start;
+      }
+
+      .inquiry-box {
+        padding: 24px 20px;
+      }
+
+      .wa-float span {
+        display: none;
+      }
+
+      .wa-float {
+        padding: 14px;
+      }
+    }
+  </style>
 </head>
 <body>
 
-<nav class="nav">
-  <img src="logo.png" alt="BETANGAR">
-  <div class="nav-links">
-    <a href="#historia">Historia</a>
-    <a href="#servicios">Servicios</a>
-    <a href="#proyectos">Proyectos</a>
-    <a href="#contacto">Contacto</a>
-    <a href="app.html" class="nav-btn">🔐 Portal Interno</a>
-  </div>
-</nav>
+  <!-- ── HEADER CORPORATIVO ── -->
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <a href="#top" class="brand-logo" aria-label="Inversiones Betangar C.A. - Inicio">
+        <img src="logo.png" alt="BETANGAR — Ingeniería, Construcción y Transporte" width="180" height="80">
+      </a>
 
-<div class="hero">
-  <img src="logo.png" alt="BETANGAR" class="hero-logo">
-  <div class="eyebrow">Maracaibo, Venezuela · Desde 1975</div>
-  <h1 class="title">Construimos el<br><strong>futuro de Venezuela</strong></h1>
-  <p class="subtitle">Ingeniería · Construcción · Transporte</p>
-  <p class="desc">Más de 50 años de trayectoria construyendo proyectos emblemáticos en Venezuela. Edificaciones multifamiliares, infraestructura vial y servicios de recolección de aseo urbano.</p>
-  <div class="btns">
-    <a href="#servicios" class="btn-p">Nuestros Servicios</a>
-    <a href="#proyectos" class="btn-s">Ver Proyectos</a>
-  </div>
-  <a href="app.html" class="btn-portal">🔐 Portal Interno — Sistema de Flota</a>
-  <div class="stats">
-    <div><div class="stat-n">50+</div><div class="stat-l">Años</div></div>
-    <div><div class="stat-n">8+</div><div class="stat-l">Edificios</div></div>
-    <div><div class="stat-n">20</div><div class="stat-l">Camiones</div></div>
-  </div>
-</div>
+      <nav class="nav-desktop" aria-label="Navegación principal">
+        <a href="#servicios">Divisiones</a>
+        <a href="#operacion">Operación Urbana</a>
+        <a href="#proyectos">Obras</a>
+        <a href="#historia">Trayectoria</a>
+        <a href="#contacto">Contacto</a>
+      </nav>
 
-<section id="historia" class="bg-dark">
-  <div class="inner">
-    <div class="tag">Nuestra Historia</div>
-    <h2 class="h2">Un legado de <em>excelencia</em></h2>
-    <p class="p">Nuestra historia se remonta a 1975, cuando la familia Betancourt fundó Ingenieros Betancourt &amp; Asociados (INBECA) en San Cristóbal, Táchira. En 2008 nace Grupo BetanGar. Con más de 13 años ejecutando el contrato de aseo urbano en San Cristóbal, en 2024 expandimos nuestra operación a Maracaibo, Estado Zulia.</p>
-    <div class="timeline">
-      <div class="tl-item"><div class="tl-dot"></div><div><div class="tl-year">1975</div><div class="tl-t">INBECA</div><div class="tl-p">Fundación de Ingenieros Betancourt &amp; Asociados en el Táchira.</div></div></div>
-      <div class="tl-item"><div class="tl-dot"></div><div><div class="tl-year">2008</div><div class="tl-t">Grupo BetanGar</div><div class="tl-p">Máximo Betancourt y sus hijos expanden el portafolio a nivel nacional.</div></div></div>
-      <div class="tl-item"><div class="tl-dot"></div><div><div class="tl-year">2012</div><div class="tl-t">Aseo Urbano San Cristóbal</div><div class="tl-p">12 años de servicio ininterrumpido de recolección.</div></div></div>
-      <div class="tl-item"><div class="tl-dot"></div><div><div class="tl-year">2024</div><div class="tl-t">Expansión a Maracaibo</div><div class="tl-p">12 camiones JAC compactadores al servicio de la Alcaldía.</div></div></div>
+      <div class="header-actions">
+        <a href="tel:+584126170148" class="header-phone mono" title="Llamar a Inversiones Betangar C.A.">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+          </svg>
+          +58 412-617-0148
+        </a>
+
+        <a href="app.html" class="btn-portal-nav" title="Acceso al Sistema Operativo y de Flota">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+            <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+          </svg>
+          <span>Portal Interno</span>
+        </a>
+
+        <button type="button" class="menu-toggle" id="menuToggle" aria-expanded="false" aria-controls="mobileDrawer" aria-label="Abrir menú de navegación">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <line x1="3" y1="6" x2="21" y2="6"/>
+            <line x1="3" y1="12" x2="21" y2="12"/>
+            <line x1="3" y1="18" x2="21" y2="18"/>
+          </svg>
+        </button>
+      </div>
     </div>
-  </div>
-</section>
 
-<section id="servicios">
-  <div class="inner">
-    <div class="tag">Lo que hacemos</div>
-    <h2 class="h2">Soluciones <em>integrales</em></h2>
-    <div class="cards">
-      <div class="card"><div class="card-icon">🏗️</div><div class="card-t">Ingeniería y Proyectos</div><div class="card-p">Civil, estructural, eléctrica y mecánica.</div></div>
-      <div class="card"><div class="card-icon">🏢</div><div class="card-t">Construcción</div><div class="card-p">Edificaciones multifamiliares e infraestructura vial.</div></div>
-      <div class="card"><div class="card-icon">🚛</div><div class="card-t">Transporte y Aseo</div><div class="card-p">12 camiones compactadores de 8T en Maracaibo.</div></div>
-      <div class="card"><div class="card-icon">🛣️</div><div class="card-t">Infraestructura Vial</div><div class="card-p">Asfaltado y obras viales.</div></div>
-      <div class="card"><div class="card-icon">🏭</div><div class="card-t">Proyectos Industriales</div><div class="card-p">Galpones con Empresas Polar y CANTV.</div></div>
-      <div class="card"><div class="card-icon">🔍</div><div class="card-t">Servicios de Procura</div><div class="card-p">Adquisición de bienes y servicios.</div></div>
+    <div class="mobile-drawer" id="mobileDrawer">
+      <nav class="mobile-drawer-links" aria-label="Navegación móvil">
+        <a href="#servicios">Divisiones de Negocio</a>
+        <a href="#operacion">Operación Urbana Maracaibo</a>
+        <a href="#proyectos">Portafolio de Obras</a>
+        <a href="#historia">Nuestra Trayectoria</a>
+        <a href="#contacto">Contacto Directo</a>
+      </nav>
+      <div class="mobile-drawer-actions">
+        <a href="https://wa.me/584126170148" target="_blank" rel="noopener noreferrer" class="btn btn-primary">WhatsApp · +58 412-617-0148</a>
+        <a href="app.html" class="btn btn-portal-nav" style="justify-content:center;">Acceso Portal Interno</a>
+      </div>
     </div>
-  </div>
-</section>
+  </header>
 
-<section id="proyectos" class="bg-dark">
-  <div class="inner">
-    <div class="tag">Portafolio</div>
-    <h2 class="h2">Proyectos que <em>hablan</em></h2>
-    <div class="cards">
-      <div class="card" style="text-align:center"><div style="height:96px;display:flex;align-items:center;justify-content:center;font-size:40px;background:linear-gradient(135deg,#0d2e1a,#0f1c14);border:1px solid #163521;border-radius:12px;margin-bottom:14px">🏢</div><div class="card-t">Residencias Aquamarina</div><div class="card-p">Edificio de lujo · Maracaibo</div></div>
-      <div class="card" style="text-align:center"><div style="height:96px;display:flex;align-items:center;justify-content:center;font-size:40px;background:linear-gradient(135deg,#0d2e1a,#0f1c14);border:1px solid #163521;border-radius:12px;margin-bottom:14px">🏗️</div><div class="card-t">Residencias Punta Norte</div><div class="card-p">Frente al lago · Maracaibo</div></div>
-      <div class="card" style="text-align:center"><div style="height:96px;display:flex;align-items:center;justify-content:center;font-size:40px;background:linear-gradient(135deg,#0d2e1a,#0f1c14);border:1px solid #163521;border-radius:12px;margin-bottom:14px">🏛️</div><div class="card-t">Residencias Las Nutrias</div><div class="card-p">San Cristóbal · Táchira</div></div>
-      <div class="card" style="text-align:center"><div style="height:96px;display:flex;align-items:center;justify-content:center;font-size:40px;background:linear-gradient(135deg,#0d2e1a,#0f1c14);border:1px solid #163521;border-radius:12px;margin-bottom:14px">🛣️</div><div class="card-t">Autopista Bocono — La Marqueseña</div><div class="card-p">Infraestructura vial nacional</div></div>
+  <main>
+    <!-- ── HERO EJECUTIVO ── -->
+    <section class="hero">
+      <div class="hero-grid-bg" aria-hidden="true"></div>
+      <div class="container hero-layout">
+        <div>
+          <div class="hero-kicker mono">
+            <span class="hero-kicker-dot" aria-hidden="true"></span>
+            Inversiones Betangar C.A. · Desde 1975
+          </div>
+          <h1>Ingeniería, construcción y <span>operación urbana</span> de escala nacional.</h1>
+          <p class="hero-lead">
+            Con más de cinco décadas de ejecución ininterrumpida en Venezuela, desarrollamos edificaciones multifamiliares, obras viales e industriales, y operamos servicios municipales de recolección y saneamiento urbano con flota propia.
+          </p>
+
+          <div class="hero-ctas">
+            <a href="https://wa.me/584126170148?text=Hola%2C%20deseo%20comunicarme%20con%20Inversiones%20Betangar%20C.A." target="_blank" rel="noopener noreferrer" class="btn btn-primary">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+              </svg>
+              Atención Directa · <span class="nowrap">+58 412-617-0148</span>
+            </a>
+            <a href="#proyectos" class="btn btn-outline-light">
+              Conocer Obras Ejecutadas
+            </a>
+          </div>
+
+          <div class="hero-meta-bar">
+            <div class="hero-meta-item">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                <circle cx="12" cy="10" r="3"/>
+              </svg>
+              <span>Sede Maracaibo, Edo. Zulia</span>
+            </div>
+            <div class="hero-meta-item mono">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+              </svg>
+              <span>RIF J-29566107-0</span>
+            </div>
+          </div>
+        </div>
+
+        <aside class="hero-panel" aria-label="Indicadores corporativos">
+          <div class="hero-panel-header">
+            <span class="hero-panel-title mono">Capacidad Instalada</span>
+            <span class="hero-panel-badge mono">Operación Activa</span>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-box">
+              <div class="metric-num mono">50<span>+</span></div>
+              <div class="metric-label">Años de trayectoria en ingeniería y obras (1975–2026)</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-num mono">12</div>
+              <div class="metric-label">Compactadores JAC de 8T operativos en Maracaibo</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-num mono">8<span>+</span></div>
+              <div class="metric-label">Edificios multifamiliares construidos en Zulia y Táchira</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-num mono">13<span>+</span></div>
+              <div class="metric-label">Años de experiencia acumulada en aseo municipal</div>
+            </div>
+          </div>
+
+          <div class="hero-panel-card">
+            <div class="hero-panel-card-text">
+              <strong>Plataforma de Gestión de Flota</strong>
+              <span>Acceso exclusivo para personal administrativo, supervisión y operaciones.</span>
+            </div>
+            <a href="app.html" class="hero-panel-link">
+              Ingresar
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="5" y1="12" x2="19" y2="12"/>
+                <polyline points="12 5 19 12 12 19"/>
+              </svg>
+            </a>
+          </div>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ── BANDA DE RESPALDO INSTITUCIONAL ── -->
+    <div class="trust-strip" aria-label="Experiencia con instituciones y corporaciones">
+      <div class="container trust-inner">
+        <span class="trust-label mono">Obras y contratos ejecutados para</span>
+        <div class="trust-entities">
+          <span class="trust-entity">Alcaldía de Maracaibo</span>
+          <span class="trust-entity">Alcaldía de San Cristóbal</span>
+          <span class="trust-entity">Empresas Polar</span>
+          <span class="trust-entity">CANTV</span>
+          <span class="trust-entity">Desarrollos Residenciales Privados</span>
+        </div>
+      </div>
     </div>
-  </div>
-</section>
 
-<section id="contacto">
-  <div class="inner">
-    <div class="tag">Contáctenos</div>
-    <h2 class="h2">Estamos a su <em>disposición</em></h2>
-    <div style="margin-top:30px">
-      <div class="contact-item"><div class="contact-icon">📍</div><div><div class="contact-t">Ubicación</div><div class="contact-v">Maracaibo, Estado Zulia</div></div></div>
-      <div class="contact-item"><div class="contact-icon">📧</div><div><div class="contact-t">Email</div><div class="contact-v"><a href="mailto:betangar@gmail.com">betangar@gmail.com</a></div></div></div>
-      <div class="contact-item"><div class="contact-icon">📱</div><div><div class="contact-t">WhatsApp</div><div class="contact-v"><a href="https://wa.me/584147379886">+58 414-737-9886</a></div></div></div>
-      <div class="contact-item"><div class="contact-icon">📸</div><div><div class="contact-t">Instagram</div><div class="contact-v"><a href="https://www.instagram.com/betangar_" target="_blank">@betangar_</a></div></div></div>
-      <div class="contact-item"><div class="contact-icon">🏢</div><div><div class="contact-t">RIF</div><div class="contact-v">J-29566107-0</div></div></div>
+    <!-- ── DIVISIONES DE NEGOCIO (#servicios) ── -->
+    <section id="servicios" class="section section-stone">
+      <div class="container">
+        <div class="section-head">
+          <span class="eyebrow-tag mono">Áreas de Especialización</span>
+          <h2 class="section-title">Seis líneas operativas bajo un mismo estándar técnico</h2>
+          <p class="section-desc">
+            Integramos diseño de ingeniería, ejecución constructiva, procura de suministros y logística de flota pesada para responder a contratos públicos e iniciativas privadas exigentes.
+          </p>
+        </div>
+
+        <div class="services-grid">
+          <article class="service-card">
+            <div class="service-card-top">
+              <div class="service-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 20h20"/>
+                  <path d="M5 20V8l7-5 7 5v12"/>
+                  <path d="M9 20v-6h6v6"/>
+                  <path d="M9 10h6"/>
+                </svg>
+              </div>
+              <span class="service-index mono">01</span>
+            </div>
+            <h3>Ingeniería y Proyectos</h3>
+            <p>Desarrollo de ingeniería conceptual, básica y de detalle con estricto apego a normas técnicas nacionales e internacionales.</p>
+            <ul class="service-bullets">
+              <li>Cálculo estructural y diseño sismorresistente</li>
+              <li>Ingeniería civil, sanitaria e hidráulica</li>
+              <li>Proyectos eléctricos y electromecánicos</li>
+            </ul>
+          </article>
+
+          <article class="service-card">
+            <div class="service-card-top">
+              <div class="service-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="4" y="2" width="16" height="20" rx="1"/>
+                  <path d="M9 22v-4h6v4"/>
+                  <path d="M8 6h.01M16 6h.01M12 6h.01M12 10h.01M12 14h.01M16 10h.01M16 14h.01M8 10h.01M8 14h.01"/>
+                </svg>
+              </div>
+              <span class="service-index mono">02</span>
+            </div>
+            <h3>Construcción de Edificaciones</h3>
+            <p>Gerencia y construcción integral de conjuntos residenciales multifamiliares, torres urbanas y obras arquitectónicas de alto perfil.</p>
+            <ul class="service-bullets">
+              <li>Edificaciones residenciales y comerciales</li>
+              <li>Obras civiles, fundaciones y estructuras</li>
+              <li>Acabados arquitectónicos y urbanismos</li>
+            </ul>
+          </article>
+
+          <article class="service-card">
+            <div class="service-card-top">
+              <div class="service-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="1" y="6" width="15" height="11" rx="1"/>
+                  <polygon points="16 9 20 9 23 12 23 17 16 17 16 9"/>
+                  <circle cx="5.5" cy="18.5" r="2.5"/>
+                  <circle cx="18.5" cy="18.5" r="2.5"/>
+                </svg>
+              </div>
+              <span class="service-index mono">03</span>
+            </div>
+            <h3>Transporte y Saneamiento Urbano</h3>
+            <p>Operación continua de recolección de desechos sólidos domiciliarios y comerciales con flota compactadora propia y despacho supervisado.</p>
+            <ul class="service-bullets">
+              <li>12 unidades compactadoras JAC de 8 toneladas</li>
+              <li>Planificación por rutas, zonas y frecuencias</li>
+              <li>Control satelital GPS y mantenimiento en patio</li>
+            </ul>
+          </article>
+
+          <article class="service-card">
+            <div class="service-card-top">
+              <div class="service-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 19L9 5"/>
+                  <path d="M15 5l5 14"/>
+                  <path d="M12 6v2M12 11v2M12 16v3"/>
+                </svg>
+              </div>
+              <span class="service-index mono">04</span>
+            </div>
+            <h3>Infraestructura Vial</h3>
+            <p>Construcción, ampliación y rehabilitación de autopistas, corredores urbanos, obras de drenaje y pavimentación asfáltica.</p>
+            <ul class="service-bullets">
+              <li>Movimiento de tierras y conformación de subbases</li>
+              <li>Colocación de carpetas asfálticas en caliente</li>
+              <li>Obras de arte, cunetas y señalización vial</li>
+            </ul>
+          </article>
+
+          <article class="service-card">
+            <div class="service-card-top">
+              <div class="service-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M2 20V9l6 4V9l6 4V5h8v15H2z"/>
+                  <path d="M17 9h2M17 13h2"/>
+                </svg>
+              </div>
+              <span class="service-index mono">05</span>
+            </div>
+            <h3>Proyectos Industriales</h3>
+            <p>Ejecución de complejos logísticos, galpones de gran luz y adecuación de plantas operativas para empresas líderes del sector productivo.</p>
+            <ul class="service-bullets">
+              <li>Naves industriales y estructuras metálicas</li>
+              <li>Losas de alta resistencia para tráfico pesado</li>
+              <li>Experiencia comprobada con Polar y CANTV</li>
+            </ul>
+          </article>
+
+          <article class="service-card">
+            <div class="service-card-top">
+              <div class="service-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
+                  <polyline points="3.27 6.96 12 12.01 20.73 6.96"/>
+                  <line x1="12" y1="22.08" x2="12" y2="12"/>
+                </svg>
+              </div>
+              <span class="service-index mono">06</span>
+            </div>
+            <h3>Servicios de Procura</h3>
+            <p>Gestión integral de compras técnicas, suministro de materiales de construcción, repuestos de flota pesada y equipamiento industrial.</p>
+            <ul class="service-bullets">
+              <li>Adquisición y logística nacional e internacional</li>
+              <li>Homologación de proveedores y control de calidad</li>
+              <li>Abastecimiento oportuno a pie de obra</li>
+            </ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── OPERACIÓN URBANA MARACAIBO (#operacion) ── -->
+    <section id="operacion" class="ops-section section-dark">
+      <div class="container ops-layout">
+        <div>
+          <span class="eyebrow-tag mono">División de Operaciones Municipales</span>
+          <h2 class="section-title">Gestión moderna de aseo urbano al servicio de Maracaibo</h2>
+          <p class="section-desc">
+            Tras más de 12 años de servicio ininterrumpido en San Cristóbal, desplegamos en 2024 nuestra operación en el Estado Zulia con una flota dedicada de 12 camiones compactadores JAC de 8 toneladas, integrando control digital de despacho, trazabilidad satelital y mantenimiento propio.
+          </p>
+
+          <div class="ops-features">
+            <div class="ops-feature">
+              <strong>Flota Compactadora 8T</strong>
+              <span>12 unidades JAC serie B001–B012 configuradas para recolección urbana de alta densidad.</span>
+            </div>
+            <div class="ops-feature">
+              <strong>Monitoreo y Rutas</strong>
+              <span>Cobertura estructurada por sectores con seguimiento GPS y verificación de viajes.</span>
+            </div>
+            <div class="ops-feature">
+              <strong>Continuidad Operativa</strong>
+              <span>Taller y protocolo diario de inspección mecánica, kilometraje y control de combustible.</span>
+            </div>
+            <div class="ops-feature">
+              <strong>Control Digitalizado</strong>
+              <span>Trazabilidad en tiempo real de despacho, jornadas operativas y conciliación de viajes.</span>
+            </div>
+          </div>
+
+          <div class="hero-ctas" style="margin-bottom:0;">
+            <a href="#contacto" class="btn btn-primary">Solicitar Información Institucional</a>
+            <a href="app.html" class="btn btn-outline-light">Portal Interno de Flota</a>
+          </div>
+        </div>
+
+        <div class="ops-card-visual">
+          <div class="ops-schematic">
+            <svg viewBox="0 0 420 130" width="100%" height="130" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Esquema técnico de unidad compactadora y trazabilidad urbana">
+              <defs>
+                <linearGradient id="btgGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#34d399"/>
+                  <stop offset="100%" stop-color="#38bdf8"/>
+                </linearGradient>
+              </defs>
+              <!-- Línea de calzada -->
+              <line x1="16" y1="108" x2="404" y2="108" stroke="rgba(255,255,255,0.18)" stroke-width="1.5" stroke-dasharray="6 6"/>
+              <!-- Caja compactadora -->
+              <path d="M58 36H252V90H46L58 36Z" stroke="url(#btgGrad)" stroke-width="2" fill="rgba(31,199,98,0.08)"/>
+              <line x1="98" y1="36" x2="90" y2="90" stroke="rgba(123,242,168,0.28)" stroke-width="1.2"/>
+              <line x1="148" y1="36" x2="142" y2="90" stroke="rgba(123,242,168,0.28)" stroke-width="1.2"/>
+              <line x1="198" y1="36" x2="194" y2="90" stroke="rgba(123,242,168,0.28)" stroke-width="1.2"/>
+              <!-- Cabina JAC -->
+              <path d="M258 48H312L334 70V90H258V48Z" stroke="#ffffff" stroke-width="2" fill="rgba(56,189,248,0.10)"/>
+              <path d="M270 55H306L322 71H270V55Z" stroke="rgba(255,255,255,0.55)" stroke-width="1.4"/>
+              <!-- Chasis y ruedas -->
+              <line x1="46" y1="92" x2="338" y2="92" stroke="rgba(255,255,255,0.5)" stroke-width="2"/>
+              <circle cx="96" cy="95" r="12" fill="#091813" stroke="#34d399" stroke-width="2.2"/>
+              <circle cx="96" cy="95" r="4.5" fill="#34d399"/>
+              <circle cx="132" cy="95" r="12" fill="#091813" stroke="#34d399" stroke-width="2.2"/>
+              <circle cx="132" cy="95" r="4.5" fill="#34d399"/>
+              <circle cx="296" cy="95" r="12" fill="#091813" stroke="#38bdf8" stroke-width="2.2"/>
+              <circle cx="296" cy="95" r="4.5" fill="#38bdf8"/>
+              <!-- Ondas telemetría GPS -->
+              <circle cx="364" cy="34" r="4" fill="#34d399"/>
+              <path d="M352 26C358 18 370 18 376 26" stroke="#34d399" stroke-width="1.6" stroke-linecap="round"/>
+              <path d="M345 19C355 8 373 8 383 19" stroke="rgba(52,211,153,0.45)" stroke-width="1.5" stroke-linecap="round"/>
+            </svg>
+          </div>
+
+          <div class="ops-spec-list">
+            <div class="ops-spec-row">
+              <span class="ops-spec-key">Contrato Principal Activo</span>
+              <span class="ops-spec-val">Aseo Urbano · Maracaibo</span>
+            </div>
+            <div class="ops-spec-row">
+              <span class="ops-spec-key">Flota Asignada</span>
+              <span class="ops-spec-val mono">12 Compactadores JAC (8T)</span>
+            </div>
+            <div class="ops-spec-row">
+              <span class="ops-spec-key">Cobertura Operativa</span>
+              <span class="ops-spec-val">Diurna y Nocturna · Lunes a Domingo</span>
+            </div>
+            <div class="ops-spec-row">
+              <span class="ops-spec-key">Sede Operativa</span>
+              <span class="ops-spec-val">Sector La Florida, Maracaibo</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── PORTAFOLIO DE OBRAS (#proyectos) ── -->
+    <section id="proyectos" class="section section-white">
+      <div class="container">
+        <div class="section-head-split">
+          <div class="section-head">
+            <span class="eyebrow-tag mono">Portafolio Seleccionado</span>
+            <h2 class="section-title">Obras que respaldan nuestra trayectoria</h2>
+            <p class="section-desc">
+              Proyectos residenciales, viales, industriales y de servicios públicos ejecutados con rigor constructivo en el occidente y centro-occidente del país.
+            </p>
+          </div>
+        </div>
+
+        <div class="projects-grid">
+          <article class="project-card">
+            <div class="project-visual">
+              <span class="project-cat-badge mono">Edificación Multifamiliar</span>
+              <svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="20" y="12" width="40" height="56"/>
+                <line x1="12" y1="68" x2="68" y2="68"/>
+                <line x1="28" y1="22" x2="52" y2="22"/>
+                <line x1="28" y1="30" x2="52" y2="30"/>
+                <line x1="28" y1="38" x2="52" y2="38"/>
+                <line x1="28" y1="46" x2="52" y2="46"/>
+                <line x1="28" y1="54" x2="52" y2="54"/>
+                <rect x="35" y="58" width="10" height="10"/>
+              </svg>
+            </div>
+            <div class="project-body">
+              <div class="project-loc mono">Maracaibo · Edo. Zulia</div>
+              <h3>Residencias Aquamarina</h3>
+              <p>Torre residencial multifamiliar de alto estándar arquitectónico, diseñada y construida con acabados de primera línea y áreas sociales integradas.</p>
+            </div>
+          </article>
+
+          <article class="project-card">
+            <div class="project-visual">
+              <span class="project-cat-badge mono">Desarrollo Residencial</span>
+              <svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 64V20l20-8v52"/>
+                <path d="M38 28l22 6v30"/>
+                <path d="M10 64h60"/>
+                <path d="M14 70c8-3 16 3 24 0s16 3 28 0"/>
+                <line x1="24" y1="26" x2="32" y2="23"/>
+                <line x1="24" y1="35" x2="32" y2="32"/>
+                <line x1="24" y1="44" x2="32" y2="41"/>
+                <line x1="44" y1="38" x2="54" y2="41"/>
+                <line x1="44" y1="47" x2="54" y2="50"/>
+              </svg>
+            </div>
+            <div class="project-body">
+              <div class="project-loc mono">Maracaibo · Edo. Zulia</div>
+              <h3>Residencias Punta Norte</h3>
+              <p>Conjunto residencial emplazado frente al Lago de Maracaibo, concebido bajo altos criterios estructurales, confort térmico y aprovechamiento visual.</p>
+            </div>
+          </article>
+
+          <article class="project-card">
+            <div class="project-visual">
+              <span class="project-cat-badge mono">Conjunto Urbano</span>
+              <svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="14" y="24" width="24" height="44"/>
+                <rect x="42" y="16" width="24" height="52"/>
+                <line x1="8" y1="68" x2="72" y2="68"/>
+                <rect x="20" y="32" width="12" height="6"/>
+                <rect x="20" y="44" width="12" height="6"/>
+                <rect x="48" y="24" width="12" height="6"/>
+                <rect x="48" y="36" width="12" height="6"/>
+                <rect x="48" y="48" width="12" height="6"/>
+              </svg>
+            </div>
+            <div class="project-body">
+              <div class="project-loc mono">San Cristóbal · Edo. Táchira</div>
+              <h3>Residencias Las Nutrias</h3>
+              <p>Edificación multifamiliar ejecutada en la capital tachirense, referente del legado constructivo de la firma en la región andina.</p>
+            </div>
+          </article>
+
+          <article class="project-card">
+            <div class="project-visual">
+              <span class="project-cat-badge mono">Vialidad Nacional</span>
+              <svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M14 68L32 16"/>
+                <path d="M66 68L48 16"/>
+                <line x1="40" y1="18" x2="40" y2="26"/>
+                <line x1="40" y1="34" x2="40" y2="44"/>
+                <line x1="40" y1="52" x2="40" y2="66"/>
+              </svg>
+            </div>
+            <div class="project-body">
+              <div class="project-loc mono">Trujillo – Barinas · Venezuela</div>
+              <h3>Autopista Boconó — La Marqueseña</h3>
+              <p>Obra de infraestructura vial de alcance interurbano con ejecución de movimiento de tierras, obras de drenaje y pavimentación asfáltica.</p>
+            </div>
+          </article>
+
+          <article class="project-card">
+            <div class="project-visual">
+              <span class="project-cat-badge mono">Sector Industrial</span>
+              <svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polygon points="12 34 40 18 68 34 68 66 12 66"/>
+                <line x1="12" y1="34" x2="68" y2="34"/>
+                <line x1="26" y1="26" x2="40" y2="34"/>
+                <line x1="54" y1="26" x2="40" y2="34"/>
+                <rect x="28" y="46" width="24" height="20"/>
+              </svg>
+            </div>
+            <div class="project-body">
+              <div class="project-loc mono">Alcance Corporativo Nacional</div>
+              <h3>Complejos y Galpones Industriales</h3>
+              <p>Construcción de galpones operativos, losas industriales e instalaciones técnicas ejecutadas para corporaciones como Empresas Polar y CANTV.</p>
+            </div>
+          </article>
+
+          <article class="project-card">
+            <div class="project-visual">
+              <span class="project-cat-badge mono">Servicios Públicos</span>
+              <svg viewBox="0 0 80 80" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="12" y="28" width="36" height="24" rx="2"/>
+                <path d="M48 34h12l8 9v9H48V34z"/>
+                <circle cx="24" cy="56" r="6"/>
+                <circle cx="58" cy="56" r="6"/>
+                <line x1="8" y1="62" x2="72" y2="62"/>
+              </svg>
+            </div>
+            <div class="project-body">
+              <div class="project-loc mono">San Cristóbal &amp; Maracaibo</div>
+              <h3>Operaciones de Saneamiento Municipal</h3>
+              <p>Más de 12 años de recolección continua en San Cristóbal y operación activa con 12 compactadores JAC de 8T en el municipio Maracaibo.</p>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── TRAYECTORIA E HISTORIA (#historia) ── -->
+    <section id="historia" class="section section-stone">
+      <div class="container history-layout">
+        <div>
+          <span class="eyebrow-tag mono">Nuestra Historia</span>
+          <h2 class="section-title">Medio siglo construyendo confianza institucional</h2>
+          <p class="section-desc">
+            Desde nuestros orígenes en el Estado Táchira en 1975 hasta nuestra consolidación operativa en el Estado Zulia, mantenemos intacto el compromiso familiar y profesional con la ingeniería bien ejecutada.
+          </p>
+
+          <div class="history-summary-box">
+            <p>
+              La evolución desde <strong>Ingenieros Betancourt &amp; Asociados (INBECA)</strong> hacia <strong>Inversiones Betangar C.A.</strong> combina la solvencia técnica de dos generaciones de ingenieros y gerentes con sistemas contemporáneos de control operativo, administración de flotas y cumplimiento contractual.
+            </p>
+          </div>
+        </div>
+
+        <div class="timeline">
+          <div class="tl-card">
+            <div class="tl-marker" aria-hidden="true"></div>
+            <div class="tl-content">
+              <span class="tl-year mono">1975</span>
+              <h3>Fundación de INBECA</h3>
+              <p>La familia Betancourt funda Ingenieros Betancourt &amp; Asociados (INBECA) en San Cristóbal, Estado Táchira, dando inicio a una sólida carrera en proyectos estructurales, vialidad y edificación civil.</p>
+            </div>
+          </div>
+
+          <div class="tl-card">
+            <div class="tl-marker" aria-hidden="true"></div>
+            <div class="tl-content">
+              <span class="tl-year mono">2008</span>
+              <h3>Consolidación de Grupo BetanGar</h3>
+              <p>Máximo Betancourt junto a la nueva generación directiva constituyen Inversiones Betangar C.A., diversificando el portafolio hacia obras industriales, procura especializada y desarrollos verticales.</p>
+            </div>
+          </div>
+
+          <div class="tl-card">
+            <div class="tl-marker" aria-hidden="true"></div>
+            <div class="tl-content">
+              <span class="tl-year mono">2012</span>
+              <h3>Aseo Urbano en San Cristóbal</h3>
+              <p>Inicio de más de doce años ininterrumpidos operando el servicio municipal de recolección de residuos sólidos urbanos en la capital del Estado Táchira.</p>
+            </div>
+          </div>
+
+          <div class="tl-card">
+            <div class="tl-marker" aria-hidden="true"></div>
+            <div class="tl-content">
+              <span class="tl-year mono">2024 — Presente</span>
+              <h3>Expansión Operativa en Maracaibo</h3>
+              <p>Puesta en marcha de la operación en el Estado Zulia con 12 camiones compactadores JAC de 8 toneladas al servicio de la Alcaldía de Maracaibo, respaldados por gestión digital de flota y mantenimiento propio.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ── CONTACTO CORPORATIVO (#contacto) ── -->
+    <section id="contacto" class="section section-white">
+      <div class="container contact-layout">
+        <div>
+          <span class="eyebrow-tag mono">Contacto Institucional</span>
+          <h2 class="section-title">Canales directos de atención</h2>
+          <p class="section-desc">
+            Atendemos requerimientos de contratación pública, alianzas corporativas, proyectos civiles, suministro técnico y consultas administrativas desde nuestra sede en Maracaibo.
+          </p>
+
+          <div class="contact-cards">
+            <div class="contact-row">
+              <div class="contact-row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+                </svg>
+              </div>
+              <div>
+                <div class="contact-row-label">Teléfono y WhatsApp Corporativo</div>
+                <div class="contact-row-value mono">
+                  <a href="tel:+584126170148">+58 412-617-0148</a>
+                </div>
+                <div class="contact-inline-actions">
+                  <a href="https://wa.me/584126170148?text=Hola%2C%20me%20comunico%20desde%20la%20web%20de%20Inversiones%20Betangar%20C.A." target="_blank" rel="noopener noreferrer" class="chip-link">Escribir por WhatsApp</a>
+                  <a href="tel:+584126170148" class="chip-link">Llamar ahora</a>
+                </div>
+              </div>
+            </div>
+
+            <div class="contact-row">
+              <div class="contact-row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+                  <polyline points="22,6 12,13 2,6"/>
+                </svg>
+              </div>
+              <div>
+                <div class="contact-row-label">Correo Electrónico</div>
+                <div class="contact-row-value">
+                  <a href="mailto:betangar@gmail.com">betangar@gmail.com</a>
+                </div>
+                <div class="contact-row-sub">Recepción de propuestas, licitaciones y recaudos administrativos</div>
+              </div>
+            </div>
+
+            <div class="contact-row">
+              <div class="contact-row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/>
+                  <circle cx="12" cy="10" r="3"/>
+                </svg>
+              </div>
+              <div>
+                <div class="contact-row-label">Sede y Domicilio Fiscal</div>
+                <div class="contact-row-value">Maracaibo, Estado Zulia</div>
+                <div class="contact-row-sub">Av. 18A con Calle 96, Sector La Florida · RIF J-29566107-0</div>
+              </div>
+            </div>
+
+            <div class="contact-row">
+              <div class="contact-row-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="2" y="2" width="20" height="20" rx="5" ry="5"/>
+                  <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/>
+                  <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/>
+                </svg>
+              </div>
+              <div>
+                <div class="contact-row-label">Instagram Oficial</div>
+                <div class="contact-row-value">
+                  <a href="https://www.instagram.com/betangar_" target="_blank" rel="noopener noreferrer">@betangar_</a>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="inquiry-box">
+          <h3>Enviar requerimiento</h3>
+          <p>Complete los datos de su solicitud para canalizarla directamente con nuestra gerencia vía WhatsApp o correo electrónico.</p>
+
+          <form id="contactForm" novalidate>
+            <div class="form-grid">
+              <div class="form-field">
+                <label for="fNombre">Nombre y Apellido</label>
+                <input type="text" id="fNombre" class="form-control" placeholder="Ej. Ing. Carlos Méndez" required>
+              </div>
+
+              <div class="form-field">
+                <label for="fEmpresa">Empresa o Institución</label>
+                <input type="text" id="fEmpresa" class="form-control" placeholder="Nombre de la organización">
+              </div>
+
+              <div class="form-field">
+                <label for="fArea">División de Interés</label>
+                <select id="fArea" class="form-control">
+                  <option value="Ingeniería y Construcción">Ingeniería y Construcción</option>
+                  <option value="Transporte y Saneamiento Urbano">Transporte y Saneamiento Urbano</option>
+                  <option value="Infraestructura Vial">Infraestructura Vial</option>
+                  <option value="Proyectos Industriales">Proyectos Industriales</option>
+                  <option value="Procura y Suministros">Procura y Suministros</option>
+                  <option value="Administración / Proveedores">Administración / Proveedores</option>
+                </select>
+              </div>
+
+              <div class="form-field">
+                <label for="fRetorno">Teléfono o Correo de Contacto</label>
+                <input type="text" id="fRetorno" class="form-control" placeholder="+58 412... o correo">
+              </div>
+
+              <div class="form-field full">
+                <label for="fMensaje">Detalle de la Solicitud</label>
+                <textarea id="fMensaje" class="form-control" placeholder="Describa brevemente el alcance del proyecto, servicio requerido o consulta institucional..."></textarea>
+              </div>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn btn-wa-submit">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                </svg>
+                Enviar por WhatsApp
+              </button>
+              <button type="button" id="btnSendMail" class="btn btn-mail-submit">
+                Enviar por Correo
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ── FOOTER CORPORATIVO ── -->
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <div class="footer-logo-frame">
+            <img src="logo.png" alt="BETANGAR" width="150" height="66">
+          </div>
+          <p class="footer-about">
+            Empresa venezolana con más de 50 años de trayectoria en ingeniería, construcción de edificaciones, vialidad, obras industriales y gestión de saneamiento urbano.
+          </p>
+          <div class="footer-rif mono">Inversiones Betangar C.A. · RIF J-29566107-0</div>
+        </div>
+
+        <div class="footer-col">
+          <h4>Navegación</h4>
+          <ul class="footer-links">
+            <li><a href="#servicios">Divisiones de Negocio</a></li>
+            <li><a href="#operacion">Operación Urbana</a></li>
+            <li><a href="#proyectos">Portafolio de Obras</a></li>
+            <li><a href="#historia">Nuestra Trayectoria</a></li>
+            <li><a href="#contacto">Contacto</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Especialidades</h4>
+          <ul class="footer-links">
+            <li><a href="#servicios">Ingeniería Civil y Estructural</a></li>
+            <li><a href="#servicios">Edificaciones Multifamiliares</a></li>
+            <li><a href="#operacion">Recolección y Aseo Urbano</a></li>
+            <li><a href="#servicios">Infraestructura Vial</a></li>
+            <li><a href="#servicios">Procura y Suministros</a></li>
+          </ul>
+        </div>
+
+        <div class="footer-col">
+          <h4>Contacto Directo</h4>
+          <ul class="footer-links">
+            <li><a href="tel:+584126170148" class="mono">+58 412-617-0148</a></li>
+            <li><a href="https://wa.me/584126170148" target="_blank" rel="noopener noreferrer">WhatsApp Corporativo</a></li>
+            <li><a href="mailto:betangar@gmail.com">betangar@gmail.com</a></li>
+            <li><a href="https://www.instagram.com/betangar_" target="_blank" rel="noopener noreferrer">Instagram @betangar_</a></li>
+            <li><span>Maracaibo, Edo. Zulia</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <div>© 2026 Inversiones Betangar C.A. Todos los derechos reservados.</div>
+        <a href="app.html" class="footer-portal-link">
+          Acceso Portal Interno — Sistema de Flota →
+        </a>
+      </div>
     </div>
-  </div>
-</section>
+  </footer>
 
-<footer>
-  <div class="co">BETANGAR</div>
-  <div class="rif">Inversiones Betangar CA · J-29566107-0</div>
-  <div class="desc">Empresa venezolana con más de 50 años en ingeniería, construcción y transporte.<br>Maracaibo, Estado Zulia.</div>
-  <a href="app.html" class="portal-link">Portal Interno →</a>
-  <div style="font-size:11px;color:#7fa88a;margin-top:16px">© 2026 Inversiones Betangar CA</div>
-</footer>
+  <!-- Botón flotante de contacto directo -->
+  <a href="https://wa.me/584126170148?text=Hola%2C%20deseo%20comunicarme%20con%20Inversiones%20Betangar%20C.A." target="_blank" rel="noopener noreferrer" class="wa-float" aria-label="Contactar por WhatsApp al +58 412-617-0148">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+    </svg>
+    <span>+58 412-617-0148</span>
+  </a>
 
+  <script>
+    (function () {
+      var header = document.getElementById('top');
+      var toggle = document.getElementById('menuToggle');
+      var drawer = document.getElementById('mobileDrawer');
+      var waFloat = document.querySelector('.wa-float');
+
+      function syncScrollUI() {
+        if (window.scrollY > 12) {
+          header.classList.add('scrolled');
+        } else {
+          header.classList.remove('scrolled');
+        }
+        if (waFloat) {
+          if (window.scrollY > 360) {
+            waFloat.classList.add('visible');
+          } else {
+            waFloat.classList.remove('visible');
+          }
+        }
+      }
+
+      window.addEventListener('scroll', syncScrollUI, { passive: true });
+      syncScrollUI();
+
+      if (toggle && drawer) {
+        toggle.addEventListener('click', function () {
+          var isOpen = drawer.classList.toggle('open');
+          toggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+        });
+
+        var drawerLinks = drawer.querySelectorAll('a');
+        for (var i = 0; i < drawerLinks.length; i++) {
+          drawerLinks[i].addEventListener('click', function () {
+            drawer.classList.remove('open');
+            toggle.setAttribute('aria-expanded', 'false');
+          });
+        }
+
+        document.addEventListener('keydown', function (e) {
+          if (e.key === 'Escape' && drawer.classList.contains('open')) {
+            drawer.classList.remove('open');
+            toggle.setAttribute('aria-expanded', 'false');
+          }
+        });
+      }
+
+      function armarResumen() {
+        var nombre = (document.getElementById('fNombre').value || '').trim();
+        var empresa = (document.getElementById('fEmpresa').value || '').trim();
+        var area = document.getElementById('fArea').value || 'Consulta General';
+        var retorno = (document.getElementById('fRetorno').value || '').trim();
+        var mensaje = (document.getElementById('fMensaje').value || '').trim();
+
+        var lineas = ['Solicitud desde betangar.com:'];
+        if (nombre) lineas.push('Nombre: ' + nombre);
+        if (empresa) lineas.push('Empresa/Ente: ' + empresa);
+        lineas.push('División: ' + area);
+        if (retorno) lineas.push('Contacto: ' + retorno);
+        if (mensaje) lineas.push('Detalle: ' + mensaje);
+        return { texto: lineas.join('\n'), area: area, nombre: nombre };
+      }
+
+      var form = document.getElementById('contactForm');
+      var btnMail = document.getElementById('btnSendMail');
+
+      if (form) {
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          var r = armarResumen();
+          var url = 'https://wa.me/584126170148?text=' + encodeURIComponent(r.texto);
+          window.open(url, '_blank', 'noopener,noreferrer');
+        });
+      }
+
+      if (btnMail) {
+        btnMail.addEventListener('click', function () {
+          var r = armarResumen();
+          var asunto = 'Consulta corporativa — ' + r.area + (r.nombre ? ' (' + r.nombre + ')' : '');
+          window.location.href = 'mailto:betangar@gmail.com?subject=' + encodeURIComponent(asunto) + '&body=' + encodeURIComponent(r.texto);
+        });
+      }
+    })();
+  </script>
 </body>
 </html>
