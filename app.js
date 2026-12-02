@@ -20130,7 +20130,7 @@ function _resumenCotejoSurtidas(arr){
     porUnidad[u].litros+=l;
     porUnidad[u].cargas++;
     porUnidad[u].costoUsd+=(typeof _surCostoUsd==='function'?_surCostoUsd(s):(parseFloat(s.costo_usd)||0));
-    if(s.foto_url){
+    if(s.foto_url || (s.foto_url === undefined && s.id)){
       porUnidad[u].fotos++;
       porUnidad[u].fotoItems.push({url:s.foto_url, id:s.id||'', hora:s.hora||'', litros:l});
     }
@@ -20350,7 +20350,7 @@ function _renderCotejoSurtidasEn(opts){
       ? (' <span title="'+_surEscC('Anulada por '+(s.corregido_por||'')+(_motivoAnul?(' — '+_motivoAnul):''))+'" style="font-size:9px;color:var(--red);font-weight:700">⛔ ANULADA</span>')
       : (' <span title="Corregido por '+_surEscC(s.corregido_por)+'" style="font-size:9px;color:var(--yellow)">✏️ corregida</span>')):'';
     var btnCor=_surPuedeCorregir()?(' <a href="#" onclick="surCorregir(\''+_surEscC(s.id)+'\');return false" style="color:var(--yellow)" title="Corregir los litros">✏️</a>'):'';
-    var btnFoto=s.foto_url
+    var btnFoto=(s.foto_url || (s.foto_url === undefined && s.id))
       ? '<a href="#" onclick="_surVerFoto(\''+_mEsc(s.foto_url)+'\');return false" style="color:var(--teal);text-decoration:none;font-weight:700;font-size:11px" title="Abrir foto subida por el chofer">📷 Ver</a>'
       : '<span style="color:var(--text3);font-size:10px">—</span>';
     return '<tr'+(_anulada?' style="opacity:.55"':'')+'><td style="font-size:11px">'+(s.hora||'')+'</td><td style="font-weight:700;font-size:11px">'+(s.cam||'')+'</td><td style="font-size:11px">'+_surLbl(s.tanque)+'</td><td style="font-family:var(--m);text-align:right'+(_anulada?';text-decoration:line-through':'')+'">'+l.toLocaleString('es-VE')+' L'+corr+'</td>'+(verPlata?('<td style="font-family:var(--m);text-align:right;color:var(--green)">$'+cu.toFixed(2)+'</td>'):'')+'<td style="text-align:center">'+btnFoto+btnCor+'</td></tr>';
