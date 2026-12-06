@@ -1285,11 +1285,21 @@ function _resolverJornada(){
   var cal = new Date(ms).toISOString().slice(0,10);
   var horaVE = new Date(ms).getUTCHours();
   var j = _jornAbierta();
-  if(j && j.turno==='nocturno' && j.fecha!==cal && horaVE < JORNADA_CORTE_H){
+  if(horaVE < JORNADA_CORTE_H){
     var ayer = new Date(ms-86400000).toISOString().slice(0,10);
-    // Solo la de ANOCHE. Una jornada de hace tres días es un teléfono que nadie cerró, no
-    // un chofer trabajando: ésa no puede seguir mandando.
-    if(j.fecha===ayer) return {fecha:j.fecha, turno:'nocturno', heredada:true};
+    if(j && j.turno==='nocturno' && j.fecha===ayer){
+      return {fecha:j.fecha, turno:'nocturno', heredada:true};
+    }
+    // ⛔ 06/12/2026: si un chofer abre turno NOCTURNO entre 00:00 y 04:59, ese turno
+    //    pertenece a la noche de AYER, no al día calendario que acaba de empezar.
+    try{
+      if(localStorage.getItem('btg_turno_'+cam+'_'+cal)==='nocturno'){
+        localStorage.removeItem('btg_turno_'+cam+'_'+cal);
+        localStorage.setItem('btg_turno_'+cam+'_'+ayer, 'nocturno');
+        _jornAbrir(ayer, 'nocturno');
+        return {fecha:ayer, turno:'nocturno', heredada:true};
+      }
+    }catch(e){}
   }
   return {fecha:cal, turno:null, heredada:false};
 }
@@ -1326,16 +1336,26 @@ function soltarUnidadTurno(){
   if(CL_TURNO==='nocturno'){
     if(!confirm('Ya esta en el turno NOCTURNO.\n\n¿Volver al turno diurno?')) return;
     _setTurno('diurno');
+    _jornCerrar();
   } else {
     if(!confirm('🌙 EMPEZAR EL TURNO NOCTURNO\n\nLa unidad queda libre para el chofer que entra:\n'+
                 '• se le va a pedir identificarse\n'+
                 '• declara su propia cuadrilla\n'+
                 '• hace su propio checklist de salida y llegada\n\n'+
                 'Lo del turno de hoy en la mañana NO se borra ni se toca.')) return;
-    _setTurno('nocturno');
+    // ⛔ 06/12/2026: si se abre turno nocturno entre 00:00 y 04:59, pertenece a AYER.
+    var _msN = Date.now()-14400000;
+    var _hVE = new Date(_msN).getUTCHours();
+    if(_hVE < JORNADA_CORTE_H){
+      var _ayerN = new Date(_msN-86400000).toISOString().slice(0,10);
+      CL_TURNO = 'nocturno';
+      try{ localStorage.setItem('btg_turno_'+cam+'_'+_ayerN, 'nocturno'); }catch(e){}
+      _jornAbrir(_ayerN, 'nocturno');
+    } else {
+      _setTurno('nocturno');
+      _jornCerrar();
+    }
   }
-  // La unidad cambia de manos: la jornada que venia abierta deja de mandar.
-  _jornCerrar();
   try{ localStorage.removeItem(_cgKey()); localStorage.removeItem(_cqKey()); }catch(e){}
   window.location.reload();
 }
