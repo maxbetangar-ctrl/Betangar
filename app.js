@@ -19451,7 +19451,10 @@ function renderSurtidasCosteo(){
     var cl=pend?'—':('$'+(parseFloat(s.costo_litro_usd)||0).toFixed(3));
     var co=pend?'<span style="color:#ffb020">⏳ por definir</span>':usd(parseFloat(s.costo_usd)||0);
     var est=pend?'<span style="color:#ffb020">pendiente</span>':'<span style="color:#7dc941">✅ costeado</span>';
-    return '<tr><td>'+formatFecha(s.fecha)+'</td><td style="font-weight:700">'+_surEsc(s.cam||'')+'</td><td>'+_surEsc(_surLbl(s.tanque))+'</td><td style="text-align:right;font-family:var(--m)">'+l.toLocaleString('es-VE')+'</td><td style="text-align:right;font-family:var(--m)">'+cl+'</td><td style="text-align:right;font-family:var(--m)">'+co+'</td><td>'+est+'</td></tr>';
+    var gpsBadge = (s.ubicacion_como==='contradice_gps')
+      ? ' <span style="background:rgba(255,107,107,.18);color:#ff6b6b;border:1px solid rgba(255,107,107,.4);border-radius:6px;padding:1px 5px;font-size:10px;font-weight:700" title="El lugar elegido por el chofer no coincide con el GPS">⚠️ contradice GPS</span>'
+      : (s.ubicacion_como==='en_base' ? ' <span style="color:#7dc941;font-size:10px" title="Confirmado en Patio Betangar por GPS">📍 patio</span>' : '');
+    return '<tr><td>'+formatFecha(s.fecha)+'</td><td style="font-weight:700">'+_surEsc(s.cam||'')+'</td><td>'+_surEsc(_surLbl(s.tanque))+gpsBadge+'</td><td style="text-align:right;font-family:var(--m)">'+l.toLocaleString('es-VE')+'</td><td style="text-align:right;font-family:var(--m)">'+cl+'</td><td style="text-align:right;font-family:var(--m)">'+co+'</td><td>'+est+'</td></tr>';
   }).join('');
   // Períodos
   var tp=g('sc-periodos'); if(tp){ if(!(COMB_PERIODOS||[]).length){ tp.innerHTML='<tr><td colspan="6" style="text-align:center;color:#9fb3c8">Ninguno todavía.</td></tr>'; }
@@ -33878,6 +33881,8 @@ async function devLista(){
   if(tb){
     tb.innerHTML=d.map(function(x){
       var obs = [x.motivo, x.nota].filter(Boolean).join(' · ') || '—';
+      var gWarn = (x.ubicacion_como==='contradice_gps') ? ' <span style="color:var(--red);font-weight:700" title="Registrada fuera del Patio Betangar según GPS">⚠️ fuera de patio</span>' : '';
+      obs = obs + gWarn;
       return '<tr><td>'+formatFecha(x.fecha)+'</td><td style="font-weight:700">'+_mEsc(x.cam)+'</td>'+
         '<td>🛢️ '+_mEsc(_devTanqueLbl(x.tanque))+'</td>'+
         '<td style="text-align:right;font-family:var(--m);color:var(--green2)">'+(parseFloat(x.litros)||0).toLocaleString('es-VE')+' L</td>'+

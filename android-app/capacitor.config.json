@@ -1,0 +1,24 @@
+{
+  "appId": "com.betangar.chofer",
+  "appName": "Betangar Chofer",
+  "webDir": "www",
+  "server": {
+    "url": "https://betangar.com/chofer.html",
+    "cleartext": false,
+    "allowNavigation": [
+      "betangar.com",
+      "*.betangar.com",
+      "hrkjddehqnzcqwlkklqm.supabase.co",
+      "imau-flota-production.up.railway.app"
+    ]
+  },
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#0f1923"
+  },
+  "plugins": {
+    "LocalNotifications": {
+      "iconColor": "#7dc941"
+    }
+  }
+}

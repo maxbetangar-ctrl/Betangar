@@ -1,0 +1,73 @@
+name: Compilar APK App Chofer (Android)
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_name:
+        description: 'Nombre visible de la app'
+        required: false
+        default: 'Betangar Chofer'
+      app_id:
+        description: 'Application ID Android'
+        required: false
+        default: 'com.betangar.chofer'
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Instalar dependencias Capacitor
+        working-directory: android-app
+        run: npm install
+
+      - name: Generar proyecto Android y sincronizar plugins
+        working-directory: android-app
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Asegurar permisos de Cámara, GPS y Notificaciones en AndroidManifest
+        working-directory: android-app
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = "android/app/src/main/AndroidManifest.xml";
+            let xml = fs.readFileSync(p, "utf8");
+            const perms = [
+              "android.permission.CAMERA",
+              "android.permission.ACCESS_FINE_LOCATION",
+              "android.permission.ACCESS_COARSE_LOCATION",
+              "android.permission.POST_NOTIFICATIONS",
+              "android.permission.WAKE_LOCK"
+            ];
+            const tags = perms.filter(k => !xml.includes(k)).map(k => `    <uses-permission android:name="${k}" />`).join("\n");
+            if (tags) {
+              xml = xml.replace("</manifest>", tags + "\n</manifest>");
+              fs.writeFileSync(p, xml);
+            }
+          '
+
+      - name: Compilar APK debug instalable
+        working-directory: android-app/android
+        run: ./gradlew assembleDebug
+
+      - name: Subir APK como artefacto descargable
+        uses: actions/upload-artifact@v4
+        with:
+          name: Betangar-Chofer-APK
+          path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 30

@@ -300,61 +300,72 @@ body{background:#0f1923;color:#fff;font-family:-apple-system,BlinkMacSystemFont,
   </div>
 
   <!-- ══════ TAB VIAJES ══════ -->
-  <!-- ══════ TAB SURTIR (combustible por surtida) ══════ -->
+  <!-- ══════ TAB SURTIR (combustible: 4 operaciones con foto obligatoria) ══════ -->
   <div class="tab-page" id="tab-surtir">
     <div class="content">
       <div class="card" style="background:#12233b;border:1px solid #24405f;border-radius:12px;padding:16px;margin-bottom:10px">
-        <div style="font-weight:800;font-size:16px;color:#fff;margin-bottom:2px">⛽ Surtir combustible</div>
-        <!-- ⚠️ Decía «de qué tanque» y ya no se pregunta. Un texto que describe un campo que no
-             existe manda a buscar algo que no está. -->
-        <div style="font-size:12px;color:#9fb3c8;margin-bottom:14px">Registre cada surtida de su unidad: litros, foto del surtidor/recibo y ubicación.</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
+          <div style="font-weight:800;font-size:16px;color:#fff">⛽ Combustible de la unidad</div>
+          <button type="button" onclick="surToggleGuia()" style="background:#0e2038;color:#9fb3c8;border:1px solid #24405f;border-radius:8px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer">❓ Guía</button>
+        </div>
+        <div id="sur-guia-box" style="display:none;background:#0b192c;border:1px solid #24405f;border-radius:10px;padding:10px 12px;margin-bottom:12px;font-size:12px;color:#cfe0f0;line-height:1.45">
+          <b>Finalidad:</b> Registrar cualquier carga o traslado de gasoil que involucre su unidad.<br>
+          <b>Procedimiento:</b> 1) Toque el tipo de operación · 2) Si aplica, elija el tanque o el otro camión · 3) Escriba los litros · 4) Tome la foto en vivo (obligatoria en las 4 operaciones) y marque su ubicación · 5) Toque Registrar.<br>
+          <b>Responsables:</b> Chofer de turno (registro en sitio) y Administración/Operativo (auditoría).
+        </div>
+        <div style="font-size:12px;color:#9fb3c8;margin-bottom:12px">Elija qué operación de combustible está haciendo. Todas llevan foto en vivo obligatoria.</div>
 
-        <!-- ⛔ NINGUNO VIENE MARCADO, y el aviso de arriba lo dice. Antes «Galpón 1» arrancaba
-             preseleccionado con el borde verde: si el chofer no tocaba nada, la surtida se
-             guardaba como salida del tanque del galpón. Medido el 29/08: 8 cargas quedaron mal
-             atribuidas —1.811 litros— y fueron 8 choferes distintos, UNA vez cada uno, todos los
-             cuales usan «Estación» el resto del tiempo. No fue gente despistada: fue la marca que
-             ya venía puesta, que nadie lee como una elección pendiente.
-             ⚠️ El primer intento de arreglar esto (v47) puso un candado que rechazaba al guardar,
-             y los choferes se encontraron un error rojo donde antes daba Registrar y listo: hubo
-             que revertirlo en caliente. Por eso ahora NO se rechaza nada — se avisa ANTES, el
-             botón de guardar dice qué falta, y los tres quedan en ámbar hasta que se elija. -->
-        <!-- ⛔ YA NO SE PREGUNTA DE DÓNDE SURTIÓ: LO DICE EL GPS. (08/11/2026)
-             Acá había tres botones —Galpón 1, Galpón 2, Estación— y el chofer tenía que elegir.
-             Lo que pasó, medido sobre las 213 surtidas reales:
-               · 11 cargas (2.101 L) quedaron marcadas «galpón» siendo de estación. El tanque del
-                 galpón terminó con un saldo en libros de −1.561 L, que es IMPOSIBLE.
-               · 8 de esas 11 son anteriores al 29/08, cuando este selector venía con `galpon_1`
-                 PUESTO POR OMISIÓN: el que no tocaba nada registraba galpón.
-             Máximo, 08/11: «que ellos no escojan de dónde, que no se los pregunte sino lo tome
-             del gps... ellos simplemente ponen cuántos litros».
-             ⇒ La app manda SIEMPRE `estacion` y el disparador `tg_surtidas_ubicar` de la base lo
-               refina con el GPS. El galpón pasó a ser una acción deliberada de la oficina.
-             ⚠️ El candado vive en la BASE y no acá: una pestaña vieja en caché o la cola offline
-               escriben directo, y si la regla viviera en esta pantalla la saltarían sin avisar. -->
-        <div style="font-size:12px;color:#9fb3c8;background:#0e2038;border-radius:10px;padding:8px 10px;margin-bottom:14px">
-          📍 <b style="color:#cfe0f0">El lugar lo toma el GPS</b> — no hace falta elegir nada. Solo ponga los litros.
+        <!-- ⛔ NINGUNA OPCIÓN VIENE PRESELECCIONADA (cero defaults silenciosos) -->
+        <div id="sur-op-pide" style="font-size:12px;color:#f4a300;font-weight:700;margin-bottom:6px">👆 Toque una de las 4 operaciones:</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px">
+          <button type="button" id="sur-op-estacion" onclick="surSetOp('estacion')" style="background:#0e2038;border:2px solid #f4a300;border-radius:10px;padding:10px 8px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;text-align:left;line-height:1.3">⛽ Estación<br><span style="font-weight:400;color:#9fb3c8;font-size:11px">Estación → Mi Camión</span></button>
+          <button type="button" id="sur-op-galpon_a_camion" onclick="surSetOp('galpon_a_camion')" style="background:#0e2038;border:2px solid #f4a300;border-radius:10px;padding:10px 8px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;text-align:left;line-height:1.3">🛢️ Tanque → Camión<br><span style="font-weight:400;color:#9fb3c8;font-size:11px">Galpón → Mi Camión</span></button>
+          <button type="button" id="sur-op-camion_a_galpon" onclick="surSetOp('camion_a_galpon')" style="background:#0e2038;border:2px solid #f4a300;border-radius:10px;padding:10px 8px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;text-align:left;line-height:1.3">↩️ Camión → Tanque<br><span style="font-weight:400;color:#9fb3c8;font-size:11px">Mi Camión → Galpón</span></button>
+          <button type="button" id="sur-op-camion_a_camion" onclick="surSetOp('camion_a_camion')" style="background:#0e2038;border:2px solid #f4a300;border-radius:10px;padding:10px 8px;color:#fff;font-size:12px;font-weight:700;cursor:pointer;text-align:left;line-height:1.3">🔁 Camión → Camión<br><span style="font-weight:400;color:#9fb3c8;font-size:11px">Trasvase entre unidades</span></button>
         </div>
 
-        <div style="font-size:13px;color:#cfe0f0;font-weight:700;margin-bottom:6px">Litros surtidos</div>
+        <!-- Selector de Tanque Galpón (solo para Galpón→Camión o Camión→Galpón) -->
+        <div id="sur-galpon-wrap" style="display:none;margin-bottom:12px">
+          <div style="font-size:12px;color:#cfe0f0;font-weight:700;margin-bottom:6px" id="sur-galpon-lbl">¿Cuál tanque del galpón?</div>
+          <div style="display:flex;gap:8px">
+            <button type="button" id="sur-tanque-galpon_1" onclick="surSetGalpon('galpon_1')" style="flex:1;background:#0e2038;border:2px solid #f4a300;border-radius:10px;padding:10px;color:#fff;font-size:13px;font-weight:700;cursor:pointer">🛢️ Galpón 1</button>
+            <button type="button" id="sur-tanque-galpon_2" onclick="surSetGalpon('galpon_2')" style="flex:1;background:#0e2038;border:2px solid #f4a300;border-radius:10px;padding:10px;color:#fff;font-size:13px;font-weight:700;cursor:pointer">🛢️ Galpón 2</button>
+          </div>
+        </div>
+
+        <!-- Selector de Trasvase (solo para Camión→Camión) -->
+        <div id="sur-trasvase-wrap" style="display:none;margin-bottom:12px">
+          <div style="font-size:12px;color:#cfe0f0;font-weight:700;margin-bottom:6px">¿Su camión DA o RECIBE gasoil?</div>
+          <div style="display:flex;gap:8px;margin-bottom:10px">
+            <button type="button" id="sur-trs-da" onclick="surSetTrsDir('da')" style="flex:1;background:#0e2038;border:2px solid #f4a300;border-radius:10px;padding:10px;color:#fff;font-size:12px;font-weight:700;cursor:pointer">📤 Mi camión DA</button>
+            <button type="button" id="sur-trs-recibe" onclick="surSetTrsDir('recibe')" style="flex:1;background:#0e2038;border:2px solid #f4a300;border-radius:10px;padding:10px;color:#fff;font-size:12px;font-weight:700;cursor:pointer">📥 Mi camión RECIBE</button>
+          </div>
+          <div style="font-size:12px;color:#cfe0f0;font-weight:700;margin-bottom:6px">Otra unidad involucrada</div>
+          <select id="sur-otro-cam" onchange="surPintarPide()" style="width:100%;box-sizing:border-box;background:#0e2038;border:2px solid #f4a300;border-radius:10px;padding:11px;color:#fff;font-size:14px">
+            <option value="">— Seleccione el otro camión —</option>
+          </select>
+        </div>
+
+        <div style="font-size:13px;color:#cfe0f0;font-weight:700;margin-bottom:6px">Litros</div>
         <input type="text" inputmode="decimal" id="sur-litros" placeholder="0" oninput="surLitrosInput(this)" style="width:100%;box-sizing:border-box;background:#0e2038;border:1px solid #24405f;border-radius:10px;padding:12px;color:#fff;font-size:18px;font-family:monospace">
         <div id="sur-litros-hint" style="font-size:12px;color:#9fb3c8;margin-top:4px"></div>
-        <div id="sur-costo" style="font-size:12px;color:#7dc941;margin:6px 0 14px">≈ $0.00</div>
+        <div id="sur-costo" style="font-size:12px;color:#7dc941;margin:6px 0 12px">Seleccione una operación</div>
 
-        <div style="font-size:13px;color:#cfe0f0;font-weight:700;margin-bottom:6px">Foto del surtidor / recibo</div>
-        <!-- CÁMARA EN VIVO, NO <input type="file">: ver abrirCamara(). El atributo capture es solo una
-             SUGERENCIA y los Android nuevos abren la BIBLIOTECA → se podía cargar un recibo viejo o ajeno. -->
+        <div style="font-size:13px;color:#cfe0f0;font-weight:700;margin-bottom:6px">Nota (opcional)</div>
+        <input type="text" id="sur-nota" placeholder="Ej: reserva en galpón, apoyo en ruta…" style="width:100%;box-sizing:border-box;background:#0e2038;border:1px solid #24405f;border-radius:10px;padding:10px 12px;color:#fff;font-size:13px;margin-bottom:12px">
+
+        <div style="font-size:13px;color:#cfe0f0;font-weight:700;margin-bottom:6px">Foto en vivo (obligatoria)</div>
         <button type="button" onclick="surAbrirCamara()" style="display:block;box-sizing:border-box;text-align:center;width:100%;background:#1e3a5f;border:1px solid #4d94ff;border-radius:10px;padding:12px;color:#cfe0f0;font-weight:700;cursor:pointer;margin-bottom:8px;font-family:inherit;font-size:inherit">📷 Tomar foto</button>
         <img id="sur-foto-prev" style="display:none;max-width:100%;border-radius:8px;margin-bottom:10px">
 
         <button type="button" onclick="surTomarGPS()" style="width:100%;background:#1e3a5f;border:1px solid #4d94ff;border-radius:10px;padding:12px;color:#cfe0f0;font-weight:700;cursor:pointer">📍 Ubicar</button>
         <div id="sur-gps-txt" style="font-size:12px;color:#9fb3c8;margin:8px 0 4px"></div>
 
-        <button class="btn-guardar" id="sur-btn" onclick="surGuardar()" style="margin-top:8px">✅ Registrar surtida</button>
+        <button class="btn-guardar" id="sur-btn" onclick="surGuardar()" style="margin-top:8px">👆 Primero elija el tipo de operación</button>
       </div>
       <div class="card" style="background:#12233b;border:1px solid #24405f;border-radius:12px;padding:14px">
-        <div style="font-weight:700;color:#fff;margin-bottom:8px">Sus surtidas de hoy</div>
-        <div id="sur-hoy-lista" style="font-size:12px;color:#9fb3c8">Todavía no ha registrado ninguna.</div>
+        <div style="font-weight:700;color:#fff;margin-bottom:8px">Sus registros de combustible hoy</div>
+        <div id="sur-hoy-lista" style="font-size:12px;color:#9fb3c8">Todavía no ha registrado ninguno.</div>
       </div>
     </div>
   </div>
@@ -383,6 +394,31 @@ body{background:#0f1923;color:#fff;font-family:-apple-system,BlinkMacSystemFont,
           <div class="status-sem-label">Esta semana</div>
         </div>
         <div class="status-pill pill-offline" id="status-pill">Sin conexión</div>
+      </div>
+
+      <!-- Horómetro automático del camión (desde GPS ignicion) -->
+      <div id="horometro-card" style="background:#12233b;border:1px solid #24405f;border-radius:12px;padding:12px 14px;margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px">
+          <div style="font-size:12px;font-weight:800;color:#cfe0f0">⏱️ Horómetro de la unidad (hoy)</div>
+          <button type="button" onclick="cargarHorometroCam(true)" style="background:#0e2038;color:#9fb3c8;border:1px solid #24405f;border-radius:8px;padding:3px 8px;font-size:11px;cursor:pointer">🔄</button>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;text-align:center">
+          <div style="background:#0e2038;border-radius:8px;padding:8px 4px">
+            <div id="hor-encendido" style="font-size:17px;font-weight:900;color:#7dc941">—</div>
+            <div style="font-size:10px;color:#9fb3c8">Prendido</div>
+          </div>
+          <div style="background:#0e2038;border-radius:8px;padding:8px 4px">
+            <div id="hor-marcha" style="font-size:15px;font-weight:800;color:#5aa2ff">—</div>
+            <div style="font-size:10px;color:#9fb3c8">En marcha</div>
+          </div>
+          <div style="background:#0e2038;border-radius:8px;padding:8px 4px">
+            <div id="hor-ralenti" style="font-size:15px;font-weight:800;color:#ffc24a">—</div>
+            <div style="font-size:10px;color:#9fb3c8">Detenido</div>
+          </div>
+        </div>
+        <div id="hor-meta" style="font-size:11px;color:#9fb3c8;margin-top:7px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px">
+          <span>Consultando GPS de la unidad…</span>
+        </div>
       </div>
 
       <!-- Grid de viajes -->
@@ -733,6 +769,7 @@ body{background:#0f1923;color:#fff;font-family:-apple-system,BlinkMacSystemFont,
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <!-- Qué decirle a la persona cuando el teléfono niega cámara o ubicación. Misma pieza en todos los productos. -->
 <script src="permisos.js?v=20260811-medir"></script>
+<script src="nativo-bridge.js?v=20261206"></script>
 <script>
 // CRÍTICO: guardar la librería ANTES de que `var supabase` (global, más abajo) sobrescriba
 // window.supabase con null. Ese choque de nombres dejaba el cliente sin crear → NADA subía.
@@ -2181,7 +2218,7 @@ function switchTab(tab){
   });
   if(tab==='checklist') renderChecklistModo();
   if(tab==='entrega') renderEntregasHoy();
-  if(tab==='surtir'){ surRenderHoy(); surPintarPide(); }   // el botón dice qué falta desde que se abre
+  if(tab==='surtir'){ surRenderHoy(); surPintarPide(); surSincronizarHoyDB(); }   // el botón dice qué falta y sincroniza con BD
 }
 
 // ════════════════════════════════
@@ -2732,7 +2769,7 @@ async function subirColaEntregas(){
 //    (hoy ["galpon_1"]) — con 'estacion' el costo queda NULL y lo pone administración al cierre,
 //    que es lo correcto. Mandar null lo volvería 'principal' dentro del RPC y también andaría,
 //    pero 'estacion' es lo que de verdad está declarando la app.
-var SUR_FOTO_FILE=null, SUR_GPS=null, SUR_GPS_FAILS=0, SUR_TANQUE='estacion', SUR_HOY=[];
+var SUR_FOTO_FILE=null, SUR_GPS=null, SUR_GPS_FAILS=0, SUR_OP=null, SUR_GALPON=null, SUR_TRS_DIR=null, SUR_TANQUE=null, SUR_TANQUE_COSTO=null, SUR_HOY=[];
 function _surHoyKey(){ return 'btg_sur_hoy_'+(cam||'')+'_'+(hoy||''); }
 function _surCargarHoyLocal(){
   try{
@@ -2743,7 +2780,74 @@ function _surCargarHoyLocal(){
 function _surGuardarHoyLocal(){
   try{ localStorage.setItem(_surHoyKey(), JSON.stringify(SUR_HOY.slice(0,30))); }catch(e){}
 }
-var SUR_TANQUE_LBL={galpon_1:'🛢️ Galpón 1', galpon_2:'🛢️ Galpón 2', estacion:'⛽ Estación de servicio'};
+var SUR_TANQUE_LBL={
+  galpon_1:'🛢️ Galpón 1 → Camión',
+  galpon_2:'🛢️ Galpón 2 → Camión',
+  estacion:'⛽ Estación → Camión',
+  'tanque-galpon-1':'↩️ Camión → Galpón 1',
+  'tanque-galpon-2':'↩️ Camión → Galpón 2'
+};
+function surToggleGuia(){
+  var box=document.getElementById('sur-guia-box'); if(!box) return;
+  var ab = (box.style.display==='none' || !box.style.display);
+  box.style.display = ab ? 'block' : 'none';
+  try{ localStorage.setItem('btg_guia_surtir', ab ? '1' : '0'); }catch(e){}
+}
+function surPoblarOtrasUnidades(){
+  var sel=document.getElementById('sur-otro-cam'); if(!sel) return;
+  var prev=sel.value;
+  var lista=(typeof FLOTA_JAC!=='undefined' && FLOTA_JAC)
+    ? (Array.isArray(FLOTA_JAC) ? FLOTA_JAC : Object.keys(FLOTA_JAC))
+    : [];
+  sel.innerHTML='<option value="">— Seleccione el otro camión —</option>' +
+    lista.filter(function(u){ return u!==cam; }).sort().map(function(u){
+      return '<option value="'+u+'">'+u+'</option>';
+    }).join('');
+  if(prev && prev!==cam) sel.value=prev;
+}
+function surSetOp(op){
+  SUR_OP=op;
+  SUR_GALPON=null;
+  SUR_TRS_DIR=null;
+  SUR_TANQUE=(op==='estacion' ? 'estacion' : null);
+  ['estacion','galpon_a_camion','camion_a_galpon','camion_a_camion'].forEach(function(k){
+    var b=document.getElementById('sur-op-'+k);
+    if(b) b.style.border='2px solid '+(k===op ? '#7dc941' : '#24405f');
+  });
+  var gw=document.getElementById('sur-galpon-wrap');
+  var tw=document.getElementById('sur-trasvase-wrap');
+  if(gw) gw.style.display=(op==='galpon_a_camion' || op==='camion_a_galpon') ? 'block' : 'none';
+  if(tw) tw.style.display=(op==='camion_a_camion') ? 'block' : 'none';
+  var gl=document.getElementById('sur-galpon-lbl');
+  if(gl) gl.textContent=(op==='camion_a_galpon' ? '¿A cuál tanque del galpón va?' : '¿De cuál tanque del galpón sale?');
+  ['galpon_1','galpon_2'].forEach(function(g){
+    var b=document.getElementById('sur-tanque-'+g); if(b) b.style.border='2px solid #f4a300';
+  });
+  ['da','recibe'].forEach(function(d){
+    var b=document.getElementById('sur-trs-'+d); if(b) b.style.border='2px solid #f4a300';
+  });
+  if(op==='camion_a_camion') surPoblarOtrasUnidades();
+  surPintarPide();
+  surCalc();
+}
+function surSetGalpon(g){
+  SUR_GALPON=g;
+  SUR_TANQUE=(SUR_OP==='galpon_a_camion' ? g : (g==='galpon_1' ? 'tanque-galpon-1' : 'tanque-galpon-2'));
+  ['galpon_1','galpon_2'].forEach(function(x){
+    var b=document.getElementById('sur-tanque-'+x);
+    if(b) b.style.border='2px solid '+(x===g ? '#7dc941' : '#24405f');
+  });
+  surPintarPide();
+  surCalc();
+}
+function surSetTrsDir(d){
+  SUR_TRS_DIR=d;
+  ['da','recibe'].forEach(function(x){
+    var b=document.getElementById('sur-trs-'+x);
+    if(b) b.style.border='2px solid '+(x===d ? '#7dc941' : '#24405f');
+  });
+  surPintarPide();
+}
 var COLA_SUR=[];
 function cargarColaSur(){ try{ var s=localStorage.getItem('btg_cola_sur'); if(s) COLA_SUR=_colaSana(JSON.parse(s)); }catch(e){ COLA_SUR=[]; } }
 function persistColaSur(){ try{ if(COLA_SUR.length) localStorage.setItem('btg_cola_sur',JSON.stringify(COLA_SUR)); else localStorage.removeItem('btg_cola_sur'); }catch(e){} }
@@ -2817,17 +2921,20 @@ async function subirColaSurtidas(){
   var pend=COLA_SUR.slice(); COLA_SUR=[];
   for(var i=0;i<pend.length;i++){
     try{
-      var fila=pend[i], _int=(fila._int||0)+1, envio={};
-      for(var k in fila){ if(k!=='_int') envio[k]=fila[k]; }
-      var r=await supabase.rpc('surtida_registrar',{ p:envio });
+      var fila=pend[i], _int=(fila._int||0)+1, _op=fila._op||'surtida', envio={};
+      for(var k in fila){ if(k!=='_int' && k!=='_op' && k!=='_lbl') envio[k]=fila[k]; }
+      var rpcName = (_op==='devolucion') ? 'chofer_devolucion_registrar'
+                  : (_op==='trasvase')   ? 'chofer_trasvase_registrar'
+                  : 'surtida_registrar';
+      var r=await supabase.rpc(rpcName,{ p:envio });
       if(r&&r.error){
         if(/^DUPLICADA/i.test(r.error.message||'')){
           // Ya estaba registrada en el servidor: no reencolar infinito.
         } else if(/litros/i.test(r.error.message||'')){
-          try{ mostrarToast('Se descartó una surtida con litros imposibles ('+(fila.litros)+' L). Regístrela de nuevo con el número correcto.','error'); }catch(e2){}
+          try{ mostrarToast('Se descartó un registro con litros imposibles ('+(fila.litros)+' L). Regístrelo de nuevo con el número correcto.','error'); }catch(e2){}
         } else if(_int >= 3){
           fila._int=_int; COLA_SUR.push(fila);
-          try{ mostrarToast('⚠️ Una surtida de las '+(fila.hora||'')+' lleva '+_int+' intentos y el sistema la sigue rechazando ('+(r.error.message||'').slice(0,60)+'). NO es falta de señal: avísele a la oficina.','error'); }catch(e2){}
+          try{ mostrarToast('⚠️ Un registro de combustible de las '+(fila.hora||'')+' lleva '+_int+' intentos y el sistema lo sigue rechazando ('+(r.error.message||'').slice(0,60)+'). NO es falta de señal: avísele a la oficina.','error'); }catch(e2){}
         } else {
           fila._int=_int; COLA_SUR.push(fila);
         }
@@ -2841,32 +2948,24 @@ async function subirColaSurtidas(){
   try{ if(typeof actualizarBannerCola==='function') actualizarBannerCola(); }catch(e){}
   try{ surRenderHoy(); }catch(e){}
 }
-function surSetTanque(t){
-  SUR_TANQUE=t;
-  ['galpon_1','galpon_2','estacion'].forEach(function(x){ var b=document.getElementById('sur-tanque-'+x); if(b)b.style.border='2px solid '+(x===t?'#7dc941':'#24405f'); });
-  surPintarPide();
-  surCalc();
-}
+function surSetTanque(t){ surSetGalpon(t); }
 
-/**
- * Mientras no se haya elegido de dónde salió el combustible, el BOTÓN DE GUARDAR lo dice.
- * ⛔ No se deshabilita ni se rechaza al final: la v47 rechazaba al guardar y el chofer se
- * encontraba un error rojo donde antes daba Registrar y listo — hubo que revertirla en
- * caliente un sábado. Un requisito nuevo se avisa ANTES de que la persona empuje, no
- * después; y el botón sigue siendo tocable para que, si algo de esto falla, quien esté en
- * la bomba igual pueda intentar y ver el motivo, en vez de quedarse con un botón muerto.
- */
 function surPintarPide(){
-  // ⛔ YA NO HAY NADA QUE ELEGIR, así que nunca falta nada. Se deja la función y sus llamadas
-  //    en su lugar a propósito: devolver siempre el botón listo es más seguro que arrancar las
-  //    llamadas de todos lados y que alguna quede colgando.
-  var falta = false;
-  var p = document.getElementById('sur-tanque-pide');
-  if(p) p.style.display = falta ? '' : 'none';
+  var otroSel = document.getElementById('sur-otro-cam');
+  var otroVal = otroSel ? otroSel.value : '';
+  if(otroSel) otroSel.style.border='2px solid '+(otroVal ? '#7dc941' : '#f4a300');
+  var msg = '';
+  if(!SUR_OP) msg = '👆 Primero elija el tipo de operación';
+  else if((SUR_OP==='galpon_a_camion' || SUR_OP==='camion_a_galpon') && !SUR_GALPON) msg = '👆 Elija Galpón 1 o Galpón 2';
+  else if(SUR_OP==='camion_a_camion' && !SUR_TRS_DIR) msg = '👆 Indique si su camión DA o RECIBE';
+  else if(SUR_OP==='camion_a_camion' && !otroVal) msg = '👆 Seleccione la otra unidad';
+
+  var p = document.getElementById('sur-op-pide');
+  if(p) p.style.display = SUR_OP ? 'none' : '';
   var b = document.getElementById('sur-btn');
   if(b){
-    b.textContent = falta ? '👆 Primero toque de dónde surtió' : '✅ Registrar surtida';
-    b.style.opacity = falta ? '.65' : '';
+    b.textContent = msg || '✅ Registrar operación';
+    b.style.opacity = msg ? '.7' : '';
   }
 }
 // ── LITROS: miles automáticos + tope duro (ver _milesVE arriba) ──
@@ -2888,19 +2987,28 @@ function _surLit(){
   var n=parseFloat(String(el.value||'').replace(/\./g,'').replace(',','.'));
   return (isFinite(n)&&n>0)?n:0;
 }
+function _surMaxActual(){
+  return (SUR_OP==='camion_a_galpon' || SUR_OP==='camion_a_camion') ? 600 : SUR_MAX_L;
+}
 function _surHint(l){
   var h=document.getElementById('sur-litros-hint'); if(!h)return;
   if(!l){ h.textContent=''; return; }
-  if(l>SUR_MAX_L){ h.style.color='#ff6b6b'; h.textContent='⛔ '+_fmtVE(l,2)+' litros — eso es imposible. Revise el tipeo.'; }
+  var mx=_surMaxActual();
+  if(l>mx){ h.style.color='#ff6b6b'; h.textContent='⛔ '+_fmtVE(l,2)+' L supera el máximo permitido para esta operación ('+mx+' L). Revise el tipeo.'; }
   else if(l>SUR_AVISO_L){ h.style.color='#ffc107'; h.textContent='⚠️ '+_fmtVE(l,2)+' litros — ¿seguro que es tanto?'; }
   else { h.style.color='#9fb3c8'; h.textContent='= '+_fmtVE(l,2)+' litros'; }
 }
 function surCalc(){
   var l=_surLit(); _surHint(l);
   var el=document.getElementById('sur-costo'); if(!el)return;
-  // Estación: el costo lo define administración al cierre del período (convenio). Galpón: estimado referencial.
-  if(SUR_TANQUE==='estacion'){ el.textContent='💵 El costo lo define administración al cierre'; }
-  else { el.textContent='≈ $'+_fmtVE(l*0.812,2)+'   (referencial · '+_fmtVE(l,2)+' L)'; }
+  if(!SUR_OP){ el.textContent='Seleccione una de las 4 operaciones'; return; }
+  if(SUR_OP==='estacion'){ el.textContent='⛽ Estación → '+cam+' · costo lo define administración al cierre'; }
+  else if(SUR_OP==='galpon_a_camion'){
+    var refTxt = (SUR_TANQUE_COSTO && SUR_TANQUE_COSTO>0) ? (' · ≈ $'+_fmtVE(l*SUR_TANQUE_COSTO,2)+' (referencial)') : ' · costo según inventario del galpón';
+    el.textContent='🛢️ '+(SUR_GALPON==='galpon_2'?'Galpón 2':'Galpón 1')+' → '+cam+refTxt;
+  }
+  else if(SUR_OP==='camion_a_galpon'){ el.textContent='↩️ '+cam+' → '+(SUR_GALPON==='galpon_2'?'Galpón 2':'Galpón 1')+' · entra a reserva del galpón'; }
+  else if(SUR_OP==='camion_a_camion'){ el.textContent='🔁 Trasvase entre unidades · no toca el tanque del galpón'; }
 }
 function surAbrirCamara(){ abrirCamara(surUsarFoto); }
 function surUsarFoto(f){
@@ -2909,8 +3017,15 @@ function surUsarFoto(f){
 }
 function surTomarGPS(){
   var el=document.getElementById('sur-gps-txt');
-  if(!navigator.geolocation){ if(el)el.textContent='📍 GPS no disponible en este equipo'; return; }
   if(el)el.textContent='📍 Ubicando…';
+  if(window.MaxwareBridge && window.MaxwareBridge.obtenerGPS){
+    window.MaxwareBridge.obtenerGPS(function(pos){
+      SUR_GPS={lat:pos.lat,lng:pos.lng,acc:pos.acc};
+      if(el)el.textContent='📍 Ubicación lista ('+Math.round(pos.acc||0)+' m)';
+    }, function(){ if(el)el.textContent='📍 No se pudo ubicar — toque de nuevo'; });
+    return;
+  }
+  if(!navigator.geolocation){ if(el)el.textContent='📍 GPS no disponible en este equipo'; return; }
   navigator.geolocation.getCurrentPosition(function(pos){
     SUR_GPS={lat:pos.coords.latitude,lng:pos.coords.longitude,acc:pos.coords.accuracy};
     if(el)el.textContent='📍 Ubicación lista ('+Math.round(pos.coords.accuracy)+' m)';
@@ -2931,154 +3046,197 @@ function _surCompress(file){
 async function surGuardar(){
   if(typeof CL_MODO!=='undefined' && CL_MODO==='ocupado_otro_chofer'){
     var _oc = (typeof CL_OTRO_CHOFER!=='undefined' && CL_OTRO_CHOFER && CL_OTRO_CHOFER.conductor) ? CL_OTRO_CHOFER.conductor : 'otro chofer';
-    mostrarToast('Unidad ocupada por '+_oc+'. No puede registrar surtidas en este turno.','error');
+    mostrarToast('Unidad ocupada por '+_oc+'. No puede registrar combustible en este turno.','error');
     return;
   }
-  // De dónde salió el combustible decide de qué inventario se descuenta y contra qué
-  // factura se concilia: si no se eligió, se pregunta — no se supone.
-  // El botón ya venía diciéndolo; esto es la última red, y lleva al chofer hasta los
-  // botones en vez de dejarlo adivinando qué le falta.
-  // ⛔ ACÁ ESTABA LA RED QUE PEDÍA ELEGIR EL TANQUE. Se quitó el 08/11/2026 junto con la
-  //    pregunta: un candado que ya no puede dispararse no protege nada y engaña al que lo lee.
-  //    Lo que SÍ sigue siendo obligatorio es el GPS — se exige unas líneas más abajo — porque
-  //    ahora es el ÚNICO dato que dice dónde se surtió.
+  if(!SUR_OP){ mostrarToast('Primero elija cuál de las 4 operaciones está haciendo','error'); surPintarPide(); return; }
+  if((SUR_OP==='galpon_a_camion' || SUR_OP==='camion_a_galpon') && !SUR_GALPON){
+    mostrarToast('Elija Galpón 1 o Galpón 2','error'); surPintarPide(); return;
+  }
+  var otroCam = (document.getElementById('sur-otro-cam')||{}).value || '';
+  if(SUR_OP==='camion_a_camion'){
+    if(!SUR_TRS_DIR){ mostrarToast('Indique si su camión DA o RECIBE combustible','error'); surPintarPide(); return; }
+    if(!otroCam || otroCam===cam){ mostrarToast('Seleccione la otra unidad del trasvase','error'); surPintarPide(); return; }
+  }
   var lit=_surLit();
-  if(!(lit>0)){ mostrarToast('Ingrese los litros surtidos','error'); return; }
-  // TOPE DURO (no se puede confirmar para pasarlo): un dígito de más corrompe el gasto de combustible.
-  if(lit>SUR_MAX_L){
-    mostrarToast('Litros inválidos: '+_fmtVE(lit,2)+' L es demasiado. Revise el tipeo (sobran dígitos).','error');
+  if(!(lit>0)){ mostrarToast('Ingrese los litros','error'); return; }
+  var maxOp=_surMaxActual();
+  if(lit>maxOp){
+    mostrarToast('Litros inválidos: '+_fmtVE(lit,2)+' L supera el máximo físico de esta operación ('+maxOp+' L). Revise el tipeo.','error');
     var _fh=document.getElementById('sur-litros'); if(_fh){ try{ _fh.focus(); _fh.select(); }catch(e){} }
     return;
   }
   if(lit>SUR_AVISO_L){
     if(!confirm('⚠️ Está registrando '+_fmtVE(lit,2)+' LITROS.\n\n'+
-      '¿Seguro que surtió esa cantidad?\n\n'+
+      '¿Seguro que esa cantidad es correcta?\n\n'+
       '• Aceptar → el número es correcto.\n'+
       '• Cancelar → me equivoqué, pongo el real.')){
       var _f=document.getElementById('sur-litros'); if(_f){ try{ _f.focus(); _f.select(); }catch(e){} }
       return;
     }
   }
-  // ⛔ ACÁ NO VA NINGÚN CANDADO DE PRECIO, Y BORRARLO FUE URGENTE (29/08/2026).
-  //
-  // El 26/08 se agregó uno por un caso real: en el una unidad se escribió 100 en la casilla
-  // del precio —era 1— y quedó una surtida de 100 L por $10.000, que entra derecho al
-  // costo por kilómetro. Lo reportó el jefe de operaciones de otra empresa y el problema es de verdad.
-  //
-  // 🔴 PERO SE PUSO EN EL ARCHIVO EQUIVOCADO. El chofer NO escribe el precio: acá el
-  // costo sale solo (`null` si surtió en estación —lo define administración al cierre—
-  // y 0,812 si fue del galpón). La casilla `sur-precio` que ese candado buscaba NO
-  // EXISTE en esta app; el precio se teclea en la de OFICINA (`app.js`, al conciliar).
-  //
-  // Resultado: `_surPrecioSel()` no estaba definida en ningún lado, y como esta línea
-  // corre ANTES de la foto y del GPS, tocar «Registrar surtida» lanzaba un
-  // ReferenceError y NO PASABA NADA. Sin mensaje, sin error a la vista: el botón
-  // simplemente no hacía nada.
-  //
-  // ⚠️ Estuvo así **tres días**, del 26 al 29, y no se notó porque se surte los
-  // sábados: la última surtida cargada es del 22/08. El sábado 29 llamaron todos los
-  // choferes juntos.
-  //
-  // 📌 Y lo que más costó: ese mismo sábado se había tocado esta pantalla por otra cosa
-  // una hora antes, así que la sospecha se fue derecho al cambio nuevo. Se revirtió, se
-  // rehizo, y el módulo seguía roto — porque la causa llevaba tres días adentro. Lo que
-  // lo encontró fue abrir la consola del navegador; ninguna lectura del código lo dio.
-  //
-  // 🔴 EL CANDADO SIGUE HACIENDO FALTA DONDE SÍ SE ESCRIBE EL PRECIO: `app.js`, en la
-  // conciliación de la surtida. Ahí no hay ninguno, y desde el 26/08 se creyó que sí.
-  if(!SUR_FOTO_FILE){ mostrarToast('Tome la foto del surtidor/recibo','error'); return; }
+  if(!SUR_FOTO_FILE){ mostrarToast('Tome la foto en vivo (obligatoria en las 4 operaciones)','error'); return; }
   if(!SUR_GPS){
     SUR_GPS_FAILS++;
     if(SUR_GPS_FAILS<2){ mostrarToast('Falta la ubicación — toque "Ubicar"','error'); surTomarGPS(); return; }
-    if(!confirm('No se pudo obtener el GPS. ¿Registrar la surtida SIN ubicación?')){ surTomarGPS(); return; }
+    if(!confirm('No se pudo obtener el GPS. ¿Registrar la operación SIN ubicación?')){ surTomarGPS(); return; }
   }
   var btn=document.getElementById('sur-btn'); btn.disabled=true; var t0=btn.textContent; btn.textContent='Guardando…';
   try{
     var tok=Math.random().toString(36).slice(2)+Date.now().toString(36);
     var dataURL=await _surCompress(SUR_FOTO_FILE);
-    var fotoUrl=await subirFotoSegura(dataURL, 'surtida', cam, tok);   // nunca base64 en la fila
+    var fotoUrl=await subirFotoSegura(dataURL, 'surtida', cam, tok);
     var now=new Date(), p2=function(n){return String(n).padStart(2,'0');};
-    var row={
-      // ⛔ EL ID NO PUEDE SER EL RELOJ, Y ESTO ES PLATA.
-      // 🔴 Eduardo Gotopo, 09/09: surtio UNA vez el una unidad y le quedaron TRES cargas de 56,94 L
-      //    a las 12:27, 12:28 y 12:29. Le dio a Registrar, no le confirmo, y volvio a darle —
-      //    que es lo que haria cualquiera. Con `Date.now()` cada toque generaba un id NUEVO,
-      //    asi que la cola no los reconocia como el mismo y la clave primaria tampoco: iban a
-      //    entrar las tres. 56,94 L reales se habrian contado como 170,82.
-      // ⇒ El id se arma con lo que IDENTIFICA la carga —unidad, dia, tanque y litros— mas un
-      //    BLOQUE DE 10 MINUTOS. Dos toques seguidos dan el MISMO id: la cola lo dedupe y, si
-      //    llegara a subir, la clave primaria lo rechaza.
-      // ⚠️ Y lleva el bloque de tiempo a proposito, en vez de ser solo unidad+dia+litros: un
-      //    chofer PUEDE surtir los mismos litros dos veces en el dia. Diez minutos separan el
-      //    doble toque de una carga de verdad, y no le tranca el registro a nadie.
-      //    [[norma-catalogo-no-puede-trancar-el-registro]]
-      id:(cam||'X')+'-S-'+hoy+'-'+String(SUR_TANQUE||'').replace(/[^A-Za-z0-9]/g,'').slice(0,10)+'-'+String(lit).replace('.','_')+'-'+Math.floor(now.getTime()/600000),
-      fecha:hoy, hora:p2(now.getHours())+':'+p2(now.getMinutes()), turno:(typeof CL_TURNO!=='undefined'&&CL_TURNO?CL_TURNO:'diurno'),
-      cam:cam||'', chofer:chofer||'', tanque:SUR_TANQUE, litros:lit, costo_litro_usd:null,
-      foto_url:fotoUrl, lat:(SUR_GPS?SUR_GPS.lat:null), lng:(SUR_GPS?SUR_GPS.lng:null),
-      precision_gps:(SUR_GPS?SUR_GPS.acc:null), token:tok
-    };
-    // ⛔ NO ES LO MISMO «NO PUDE LLEGAR» QUE «ME DIJERON QUE NO», Y ANTES SE MOSTRABAN IGUAL.
-    // El código viejo sacaba el error del servidor y **acto seguido lo pisaba** con un toast
-    // de éxito: «📵 Guardada (se sube al reconectar)». O sea que un rechazo del servidor se le
-    // presentaba al chofer como falta de internet.
-    // 🔴 Eso escondió una falla real TRES DÍAS (26 al 29/08): las surtidas se rechazaban, se
-    // encolaban en el teléfono y nunca subían, y nadie reportó nada — porque a nadie le
-    // aparece un problema cuando la pantalla le dice «guardada». Un fallo disfrazado de éxito
-    // es peor que un error: no se reporta.
+    var horaTxt = p2(now.getHours())+':'+p2(now.getMinutes());
+    var turnoAct = (typeof CL_TURNO!=='undefined'&&CL_TURNO?CL_TURNO:'diurno');
+    var notaTxt = String((document.getElementById('sur-nota')||{}).value||'').trim() || null;
+    var bloque10m = Math.floor(now.getTime()/600000);
+    var rpcName = 'surtida_registrar', opCola = 'surtida', lblOp = '', row = null;
+
+    if(SUR_OP==='estacion' || SUR_OP==='galpon_a_camion'){
+      var tq = (SUR_OP==='estacion') ? 'estacion' : SUR_GALPON;
+      lblOp = SUR_TANQUE_LBL[tq] || tq;
+      row = {
+        id:(cam||'X')+'-S-'+hoy+'-'+tq.replace(/[^A-Za-z0-9]/g,'').slice(0,10)+'-'+String(lit).replace('.','_')+'-'+bloque10m,
+        fecha:hoy, hora:horaTxt, turno:turnoAct,
+        cam:cam||'', chofer:chofer||'', tanque:tq, litros:lit, costo_litro_usd:null,
+        foto_url:fotoUrl, lat:(SUR_GPS?SUR_GPS.lat:null), lng:(SUR_GPS?SUR_GPS.lng:null),
+        precision_gps:(SUR_GPS?SUR_GPS.acc:null), nota:notaTxt, token:tok
+      };
+    } else if(SUR_OP==='camion_a_galpon'){
+      rpcName = 'chofer_devolucion_registrar'; opCola = 'devolucion';
+      var tqDest = (SUR_GALPON==='galpon_2') ? 'tanque-galpon-2' : 'tanque-galpon-1';
+      lblOp = SUR_TANQUE_LBL[tqDest] || tqDest;
+      row = {
+        id:(cam||'X')+'-D-'+hoy+'-'+tqDest.replace(/[^A-Za-z0-9]/g,'').slice(0,10)+'-'+String(lit).replace('.','_')+'-'+bloque10m,
+        fecha:hoy, hora:horaTxt, turno:turnoAct,
+        cam:cam||'', chofer:chofer||'', tanque:tqDest, litros:lit, motivo:'chofer_app',
+        foto_url:fotoUrl, lat:(SUR_GPS?SUR_GPS.lat:null), lng:(SUR_GPS?SUR_GPS.lng:null),
+        precision_gps:(SUR_GPS?SUR_GPS.acc:null), nota:notaTxt
+      };
+    } else if(SUR_OP==='camion_a_camion'){
+      rpcName = 'chofer_trasvase_registrar'; opCola = 'trasvase';
+      var cOrig = (SUR_TRS_DIR==='da') ? cam : otroCam;
+      var cDest = (SUR_TRS_DIR==='da') ? otroCam : cam;
+      lblOp = '🔁 '+cOrig+' → '+cDest;
+      row = {
+        id:cOrig+'-T-'+cDest+'-'+hoy+'-'+String(lit).replace('.','_')+'-'+bloque10m,
+        fecha:hoy, hora:horaTxt, turno:turnoAct,
+        cam:cam||'', cam_origen:cOrig, cam_destino:cDest, chofer:chofer||'', litros:lit,
+        foto_url:fotoUrl, lat:(SUR_GPS?SUR_GPS.lat:null), lng:(SUR_GPS?SUR_GPS.lng:null),
+        precision_gps:(SUR_GPS?SUR_GPS.acc:null), nota:notaTxt
+      };
+    }
+
     var ok=false, rechazo=null;
     if(isOnline && supabase){
-      var res=await supabase.rpc('surtida_registrar',{ p:row });
+      var res=await supabase.rpc(rpcName,{ p:row });
       if(res && res.error) rechazo = res.error.message || 'el servidor la rechazó';
       else ok=true;
     }
-    // ⛔ UN DUPLICADO NO SE ENCOLA: YA ESTÁ REGISTRADO.
-    // Si se encolara, la cola lo reintentaría para siempre y el servidor lo rechazaría para
-    // siempre, en silencio. Y tampoco se agrega a la lista del día: la carga ya está ahí una vez,
-    // y verla dos veces es lo que hace que alguien crea que cargó dos veces.
-    // El candado vive en la base (`surtida_registrar`, 08/09/2026): mismo camión, mismos litros,
-    // mismo tanque, menos de una hora. Un camión que acaba de recibir 350 L no puede recibir otros
-    // 350 una hora después. Acá solo se traduce a algo que la persona entienda.
     var duplicada = !!rechazo && /^DUPLICADA/i.test(String(rechazo));
-    // Se encola igual aunque la hayan rechazado por OTRA cosa: la foto ya se subió y el trabajo
-    // está hecho, así que el dato NO se tira. Lo que cambia es lo que se le dice a la persona.
-    if(!ok && !duplicada) surEncolar(row);
-    if(!duplicada){ SUR_HOY.unshift(row); _surGuardarHoyLocal(); }
+    var entraUnidad = (SUR_OP==='estacion' || SUR_OP==='galpon_a_camion' || (SUR_OP==='camion_a_camion' && SUR_TRS_DIR==='recibe'));
+    var rowLocal = Object.assign({}, row, { _op: opCola, _lbl: lblOp, entra_unidad: entraUnidad });
+    if(!ok && !duplicada) surEncolar(rowLocal);
+    if(!duplicada){ SUR_HOY.unshift(rowLocal); _surGuardarHoyLocal(); }
     surRenderHoy();
     if(ok){
-      mostrarToast('✅ Surtida registrada','exito');
+      mostrarToast('✅ Operación de combustible registrada','exito');
     }else if(duplicada){
-      mostrarToast('✅ Esa carga ya estaba registrada — no se cargó dos veces. Revise la lista de abajo.','exito');
+      mostrarToast('✅ Esa operación ya estaba registrada — no se cargó dos veces.','exito');
     }else if(rechazo){
-      // Un solo mensaje, y dice la verdad: no quedó registrada, quedó en el teléfono, y hay
-      // que avisar — porque esto NO se arregla solo esperando señal.
       mostrarToast('⚠️ NO quedó registrada: '+rechazo+'. Quedó guardada en el teléfono; avísele a la oficina.','error');
     }else{
       mostrarToast('📵 Sin señal: guardada en el teléfono, se sube sola al reconectar','exito');
     }
-    document.getElementById('sur-litros').value=''; SUR_FOTO_FILE=null; SUR_GPS=null; SUR_GPS_FAILS=0;
-    // El tanque tambien se limpia: cada surtida es una declaracion propia. Dejar puesto el
-    // de la anterior seria volver a poner un valor por defecto, con otro nombre.
-    SUR_TANQUE='estacion';   // no vuelve a null: ya no hay nada que elegir
-    ['galpon_1','galpon_2','estacion'].forEach(function(x){ var bb=document.getElementById('sur-tanque-'+x); if(bb)bb.style.border='2px solid #f4a300'; });
-    var pv=document.getElementById('sur-foto-prev'); if(pv)pv.style.display='none';
-    var gt=document.getElementById('sur-gps-txt'); if(gt)gt.textContent='';
+    document.getElementById('sur-litros').value='';
+    var nt=document.getElementById('sur-nota'); if(nt) nt.value='';
+    SUR_FOTO_FILE=null; SUR_GPS=null; SUR_GPS_FAILS=0;
+    SUR_OP=null; SUR_GALPON=null; SUR_TRS_DIR=null; SUR_TANQUE=null;
+    ['estacion','galpon_a_camion','camion_a_galpon','camion_a_camion'].forEach(function(k){
+      var bb=document.getElementById('sur-op-'+k); if(bb) bb.style.border='2px solid #f4a300';
+    });
+    var gw=document.getElementById('sur-galpon-wrap'); if(gw) gw.style.display='none';
+    var tw=document.getElementById('sur-trasvase-wrap'); if(tw) tw.style.display='none';
+    var pv=document.getElementById('sur-foto-prev'); if(pv) pv.style.display='none';
+    var gt=document.getElementById('sur-gps-txt'); if(gt) gt.textContent='';
     surCalc();
   }catch(e){ mostrarToast('Error al registrar: '+(e&&e.message?e.message:e),'error'); }
-  finally{ btn.disabled=false; btn.textContent=t0; surPintarPide(); }   // t0 puede ser el texto viejo: esto lo deja coherente
+  finally{ btn.disabled=false; btn.textContent=t0; surPintarPide(); }
+}
+async function surSincronizarHoyDB(){
+  if(!isOnline || !supabase || !cam || !hoy) return;
+  try{
+    var r = await supabase.rpc('chofer_combustible_hoy', { p_cam: cam, p_fecha: hoy });
+    if(r && !r.error && r.data && r.data.ok){
+      if(r.data.tanque_costo != null) SUR_TANQUE_COSTO = parseFloat(r.data.tanque_costo) || null;
+      if(Array.isArray(r.data.items)){
+        SUR_HOY = r.data.items;
+        _surGuardarHoyLocal();
+        surRenderHoy();
+        surCalc();
+      }
+    }
+  }catch(e){}
 }
 function surRenderHoy(){
   if(!SUR_HOY.length) _surCargarHoyLocal();
   var cont=document.getElementById('sur-hoy-lista'); if(!cont)return;
   var lista=SUR_HOY.slice();
-  COLA_SUR.forEach(function(c){ if(c.cam===cam && c.fecha===hoy && !lista.some(function(x){return x.id===c.id;})) lista.push(c); });
+  COLA_SUR.forEach(function(c){ if((c.cam===cam || c.cam_origen===cam || c.cam_destino===cam) && c.fecha===hoy && !lista.some(function(x){return x.id===c.id;})) lista.push(c); });
   if(!lista.length){ cont.innerHTML='Todavía no ha registrado ninguna.'; return; }
   cont.innerHTML=lista.map(function(s){
-    return '<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #1c3350">'+
-      '<span>'+(s.hora||'')+' · '+(SUR_TANQUE_LBL[s.tanque]||s.tanque)+'</span>'+
-      '<b style="color:#cfe0f0">'+_fmtVE(parseFloat(s.litros)||0,2)+' L · '+(s.tanque==='estacion'?'$ lo define admin':'$'+_fmtVE((parseFloat(s.litros)||0)*0.812,2))+'</b></div>';
+    var lbl = s._lbl || SUR_TANQUE_LBL[s.tanque] || (s.cam_origen ? ('🔁 '+s.cam_origen+' → '+s.cam_destino) : (s.tanque||'Combustible'));
+    return '<div style="display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #1c3350">'+
+      '<span>'+(s.hora||'')+' · '+lbl+'</span>'+
+      '<b style="color:#cfe0f0;white-space:nowrap">'+_fmtVE(parseFloat(s.litros)||0,2)+' L</b></div>';
   }).join('');
 }
+
+// ── HORÓMETRO AUTOMÁTICO DEL CAMIÓN (desde `gps_posiciones.ignicion`) ──
+function _fmtHorasMin(minTot){
+  var m = Math.max(0, Math.round(Number(minTot)||0));
+  var h = Math.floor(m/60), rm = m%60;
+  return h+'h '+String(rm).padStart(2,'0')+'m';
+}
+async function cargarHorometroCam(manual){
+  var elOn=document.getElementById('hor-encendido');
+  var elMa=document.getElementById('hor-marcha');
+  var elRa=document.getElementById('hor-ralenti');
+  var elMe=document.getElementById('hor-meta');
+  if(!elOn || !cam) return;
+  if(!isOnline || !supabase){
+    if(elMe) elMe.innerHTML='<span>📵 Sin conexión para consultar el horómetro GPS</span>';
+    return;
+  }
+  try{
+    var r = await supabase.rpc('chofer_horometro_cam', { p_cam: cam });
+    if(r && !r.error && r.data && r.data.ok){
+      var d = r.data;
+      elOn.textContent = _fmtHorasMin(d.min_encendido);
+      if(elMa) elMa.textContent = _fmtHorasMin(d.min_marcha);
+      if(elRa) elRa.textContent = _fmtHorasMin(d.min_ralenti);
+      var ant = d.antiguedad_seg;
+      var antTxt = (ant===null || ant===undefined) ? 'sin señal GPS'
+                 : (ant < 90) ? ('hace '+ant+' s')
+                 : (ant < 3600) ? ('hace '+Math.round(ant/60)+' min')
+                 : ('hace '+Math.round(ant/3600)+' h');
+      var estMotor = (ant!==null && ant<=600 && d.ignicion_actual===true) ? '🟢 Motor encendido'
+                   : (ant!==null && ant<=600 && d.ignicion_actual===false) ? '⚪ Motor apagado'
+                   : '🟡 Sin reporte reciente';
+      var srvTxt = (d.horas_para_servicio!==null && d.horas_para_servicio!==undefined)
+                 ? (' · Servicio: '+d.horas_para_servicio+' h') : '';
+      if(elMe) elMe.innerHTML = '<span>'+estMotor+srvTxt+'</span><span>GPS: '+antTxt+'</span>';
+      if(manual && typeof mostrarToast==='function') mostrarToast('⏱️ Horómetro actualizado','exito');
+    } else {
+      if(elMe) elMe.innerHTML='<span>⚠️ No se pudo leer el horómetro</span>';
+    }
+  }catch(e){
+    if(elMe) elMe.innerHTML='<span>⚠️ Sin conexión con el horómetro</span>';
+  }
+}
+setInterval(function(){ if(cam && isOnline) cargarHorometroCam(false); }, 60000);
+setTimeout(function(){ if(cam){ cargarHorometroCam(false); surSincronizarHoyDB(); } }, 2500);
 
 // Visor de foto (lightbox) — funciona con URL del bucket Y con imágenes embebidas (dataURL),
 // que window.open bloquea (por eso "en grande no abría").
@@ -4536,7 +4694,8 @@ async function _guardarChecklist(){
     var _cmSalRef = parseFloat(gv('cl-cm-salida'));
     if(!isNaN(_cmSalRef) && _cmVal > (_cmSalRef + 1.5)){
       var _subioL = Math.round(((clLitrosJac(_cmVal)||(_cmVal*9)) - (clLitrosJac(_cmSalRef)||(_cmSalRef*9))) * 10) / 10;
-      var _cantSurtidas = (typeof SUR_HOY !== 'undefined' && Array.isArray(SUR_HOY)) ? SUR_HOY.length : 0;
+      var _cantSurtidas = (typeof SUR_HOY !== 'undefined' && Array.isArray(SUR_HOY))
+        ? SUR_HOY.filter(function(x){ return x && x.entra_unidad !== false; }).length : 0;
       if(_cantSurtidas === 0){
         var _pregLle = 'ℹ️ ATENCIÓN: El tanque marca más que al salir\n\n' +
           'Salió con ' + _cmSalRef.toFixed(1).replace('.0','') + ' cm y está marcando llegada con ' + _cmVal.toFixed(1).replace('.0','') + ' cm (+' + _subioL + ' L),\n' +

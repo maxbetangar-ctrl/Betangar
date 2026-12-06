@@ -1,0 +1,19 @@
+{
+  "name": "betangar-chofer-apk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Carcasa Android (Capacitor) marca blanca para la App del Chofer Betangar / FlotaMax",
+  "scripts": {
+    "cap:add:android": "npx cap add android",
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.0",
+    "@capacitor/core": "^6.2.0",
+    "@capacitor/geolocation": "^6.0.1",
+    "@capacitor/local-notifications": "^6.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.0"
+  }
+}
