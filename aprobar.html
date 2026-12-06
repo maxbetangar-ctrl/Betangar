@@ -217,6 +217,7 @@ function pintarReq(){
       '<input type="radio" name="ofe"' + (o.id === OFE_SEL ? ' checked' : '') + '>' +
       '<div class="pn"><span>' + esc(o.proveedor) + '</span><span class="pm">' + money(o.monto_usd) + '</span></div>' +
       '<div class="pd">' +
+        (o.num_presupuesto ? 'Presupuesto N° <b>' + esc(o.num_presupuesto) + '</b> · ' : '') +
         (o.dias_entrega != null ? 'Entrega en ' + o.dias_entrega + ' día' + (o.dias_entrega === 1 ? '' : 's') : 'Entrega sin definir') +
         (o.nota ? ' · ' + esc(o.nota) : '') +
       '</div>' +

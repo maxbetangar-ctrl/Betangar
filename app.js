@@ -15306,7 +15306,7 @@ var _ordServCargadas=false;
 async function cargarOrdenesServicio(){
   if(!(DB_READY&&supabase))return;
   try{var r=await supabase.from('ordenes_servicio').select('*').order('creado_en',{ascending:false}).limit(2000);
-    if(!r.error&&Array.isArray(r.data))ORDENES_SERV=r.data.map(function(x){return{id:x.id,fecha:x.fecha,cams:Array.isArray(x.cams)?x.cams:[],proveedor:x.proveedor||'',proveedorId:x.proveedor_id||'',tipo:x.tipo_servicio||'',tipoOrden:x.tipo_orden||'servicio',item:x.item||'',notas:x.notas||'',estado:x.estado||'emitida',fechaCierre:x.fecha_cierre||null,costo:parseFloat(x.costo_usd)||0,codigoVerificacion:x.codigo_verificacion||'',reqId:x.req_id||'',aprobadaPor:x.aprobada_por||'',aprobadaAt:x.aprobada_at||null,aprobadaNota:x.aprobada_nota||'',creadoEn:x.creado_en||null};});
+    if(!r.error&&Array.isArray(r.data))ORDENES_SERV=r.data.map(function(x){return{id:x.id,fecha:x.fecha,cams:Array.isArray(x.cams)?x.cams:[],proveedor:x.proveedor||'',proveedorId:x.proveedor_id||'',tipo:x.tipo_servicio||'',tipoOrden:x.tipo_orden||'servicio',item:x.item||'',notas:x.notas||'',estado:x.estado||'emitida',fechaCierre:x.fecha_cierre||null,costo:parseFloat(x.costo_usd)||0,codigoVerificacion:x.codigo_verificacion||'',reqId:x.req_id||'',numPresupuesto:x.num_presupuesto||'',aprobadaPor:x.aprobada_por||'',aprobadaAt:x.aprobada_at||null,aprobadaNota:x.aprobada_nota||'',creadoEn:x.creado_en||null};});
   }catch(e){console.log('[ordenes_servicio]',e&&e.message);}
   // LA REGLA LA DECLARA LA EMPRESA, no este archivo: en Tony Gas la firma del jefe es
   // obligatoria (Máximo, 19/09), en el resto se registra y no traba.
@@ -15624,7 +15624,7 @@ function _osImprimirOrden(o){
   // El NÚMERO de la orden va UNA sola vez (arriba a la derecha, junto al membrete). Antes salía
   // cuatro veces en la misma hoja —cabecera, título, esta línea— y "Inversiones Betangar C.A."
   // tres. El papel se lee peor cuando repite lo mismo que cuando le falta algo.
-  var info='<div style="margin-bottom:10px;font-size:12px"><b>Proveedor / taller:</b> '+_mEsc(o.proveedor||'—')+'</div>';
+  var info='<div style="margin-bottom:10px;font-size:12px"><b>Proveedor / taller:</b> '+_mEsc(o.proveedor||'—')+(o.numPresupuesto?(' &nbsp;·&nbsp; <b>N° Presupuesto aprobado:</b> <span class="mono">'+_mEsc(o.numPresupuesto)+'</span>'):'')+'</div>';
   var _tabla=_sinUnidad
     ? '<table><tbody><tr><td style="font-weight:700;width:38%">Destino</td><td><b>'+
       _mEsc((o.cams||[])[0]==='INVENTARIO'?'📦 Inventario (existencia)':'🏭 Patio / uso general')+
@@ -15650,6 +15650,7 @@ function _osImprimirCompra(o){
   var info='<table><tbody>'+
     '<tr><td style="font-weight:700;width:38%">Destino</td><td><b>'+_mEsc(destino)+'</b></td></tr>'+
     '<tr><td style="font-weight:700">Proveedor</td><td>'+(o.proveedor?_mEsc(o.proveedor):'<b style="color:#b45309">A DEFINIR (el encargado anota dónde compró)</b>')+'</td></tr>'+
+    (o.numPresupuesto?('<tr><td style="font-weight:700">N° Presupuesto aprobado</td><td><b class="mono">'+_mEsc(o.numPresupuesto)+'</b></td></tr>'):'')+
     (o.notas?('<tr><td style="font-weight:700">Notas</td><td>'+_mEsc(o.notas)+'</td></tr>'):'')+
   '</tbody></table>';
   var pie='<p style="margin-top:14px;font-size:11px;color:#374151">Al regresar con la compra, marcá <b>✅ Hecho</b> en el sistema para registrar el <b>costo, proveedor real, foto de la factura, garantía</b> y el destino (unidad / inventario).</p>';
@@ -15719,7 +15720,7 @@ function _osCoincide(o,q){
     // "b007" / "007" / "7" → también encuentra por unidad
     if((o.cams||[]).some(function(c){var cn=String(c).replace(/\D/g,'');return cn&&(cn===solo||cn.replace(/^0+/,'')===solo.replace(/^0+/,''));}))return true;
   }
-  var txt=[o.id,o.proveedor,o.item,o.notas,(o.cams||[]).join(' '),_OS_TIPO_LBL[o.tipo]||o.tipo].join(' ').toLowerCase();
+  var txt=[o.id,o.proveedor,o.item,o.notas,o.numPresupuesto||'',(o.cams||[]).join(' '),_OS_TIPO_LBL[o.tipo]||o.tipo].join(' ').toLowerCase();
   return txt.indexOf(q.toLowerCase())>=0;
 }
 function _osLimpiarBusqueda(){ sv('os-buscar',''); sv('os-buscar-est',''); renderOrdenesServicio(); }
@@ -15749,7 +15750,7 @@ function renderOrdenesServicio(){
         '<td style="font-size:11px">'+destino+'</td>'+
         '<td style="font-size:11px">'+tipoCel+'</td>'+
         '<td style="font-size:11px">'+_mEsc(o.proveedor||'—')+'</td>'+
-        '<td style="font-size:11px">'+_mEsc(o.item||'—')+'</td>'+
+        '<td style="font-size:11px">'+_mEsc(o.item||'—')+(o.numPresupuesto?('<div style="font-size:10px;color:var(--teal);margin-top:2px">📄 Presup. N° '+_mEsc(o.numPresupuesto)+'</div>'):'')+'</td>'+
         '<td>'+(_OS_EST_BADGE[o.estado]||o.estado)+'</td>'+
         '<td>'+
         // Firmada: se ve quién. Sin firmar: el botón, y solo a quien puede ponerla —
@@ -40549,9 +40550,9 @@ function reqPintarFicha(id){
         // Acá SÍ hay sesión, así que la URL se firma en el navegador. La ruta viaja en
         // `data-r` y no interpolada dentro del onclick: una ruta con una comilla no
         // puede romper el atributo.
-        '<td style="font-size:11px">'+(o.archivo_url
+        '<td style="font-size:11px">'+(o.num_presupuesto?'<div class="mono" style="font-weight:600">N° '+_rqE(o.num_presupuesto)+'</div>':'')+(o.archivo_url
           ? ('<a href="javascript:void(0)" data-r="'+_rqE(o.archivo_url)+'" onclick="verFotoPrivada(&#39;documentos&#39;,this.getAttribute(&#39;data-r&#39;))" style="color:var(--teal)">📄 ver</a>')
-          : '<span style="color:var(--text3)">—</span>')+'</td></tr>';
+          : (!o.num_presupuesto?'<span style="color:var(--text3)">—</span>':''))+'</td></tr>';
     }).join('')+'</tbody></table></div>') : '';
 
   // Los botones dependen del estado Y del rol. Un botón que se muestra y después
@@ -40769,25 +40770,32 @@ function reqCotizarUI(id){
   var provs = (typeof PROVEEDORES!=='undefined'?PROVEEDORES:[]);
   var fila = function(n){
     return '<div class="fr4" style="margin-top:6px">'+
-      '<div class="fg"><input class="fc" id="rc-prov'+n+'" list="rc-provs" placeholder="Proveedor '+n+'"></div>'+
+      '<div class="fg"><input class="fc" id="rc-prov'+n+'" list="rc-provs" placeholder="Proveedor '+n+(n>1?' (opcional)':'')+'"></div>'+
       '<div class="fg"><input class="fc" id="rc-monto'+n+'" type="number" step="0.01" placeholder="Monto US$"></div>'+
       '<div class="fg"><input class="fc" id="rc-dias'+n+'" type="number" placeholder="Días"></div>'+
       '<div class="fg"><input class="fc" id="rc-nota'+n+'" placeholder="Nota"></div>'+
     '</div>'+
     // El presupuesto del proveedor, lo pidió Alejandra el 08/09. Imagen o PDF: es lo
     // que el proveedor manda por WhatsApp o por correo, y es lo que quien firma
-    // quiere mirar antes de aprobar.
-    '<div style="font-size:11px;color:var(--text3);margin:-2px 0 6px">'+
-      '<label style="font-size:11px;color:var(--text3)">Presupuesto del proveedor '+n+' <small>(foto o PDF, opcional)</small></label>'+
-      '<input class="fc" id="rc-arch'+n+'" type="file" accept="image/*,application/pdf" style="font-size:11px">'+
+    // quiere mirar antes de aprobar. Además (06/12/2026) se registra el N° manual de
+    // presupuesto para que aparezca impreso en la Orden de Compra aprobada.
+    '<div class="fr2" style="margin:-2px 0 8px;align-items:end">'+
+      '<div class="fg" style="margin:0">'+
+        '<label style="font-size:11px;color:var(--text3)">N° de presupuesto '+n+' <small>(manual, aparece en la Orden de Compra)</small></label>'+
+        '<input class="fc" id="rc-num'+n+'" placeholder="Ej: PRES-2026-045" style="font-size:12px">'+
+      '</div>'+
+      '<div class="fg" style="margin:0">'+
+        '<label style="font-size:11px;color:var(--text3)">Adjunto del proveedor '+n+' <small>(foto o PDF, opcional)</small></label>'+
+        '<input class="fc" id="rc-arch'+n+'" type="file" accept="image/*,application/pdf" style="font-size:11px">'+
+      '</div>'+
     '</div>';
   };
   var ov=document.createElement('div'); ov.id='req-modal';
   ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto';
-  ov.innerHTML='<div class="card" style="max-width:640px;width:100%;max-height:92vh;overflow:auto">'+
+  ov.innerHTML='<div class="card" style="max-width:660px;width:100%;max-height:92vh;overflow:auto">'+
     '<div class="sh"><div class="st">💵 Ofertas de '+_rqE(r.codigo||'')+'</div><button class="btn btn-sm" onclick="reqCerrarModal()">✕</button></div>'+
     '<datalist id="rc-provs">'+provs.map(function(p){return '<option value="'+_rqE(p.nombre)+'">';}).join('')+'</datalist>'+
-    '<div style="font-size:12px;color:var(--text3);margin:8px 0">Tres ofertas, o una con el motivo escrito. Quien firma va a ver el cuadro completo.</div>'+
+    '<div style="font-size:12px;color:var(--text3);margin:8px 0">Cargue 1, 2 o hasta 3 ofertas (las 3 cotizaciones son optativas; con 1 basta para pedir firma). Si ingresa el <b>N° de presupuesto</b>, quedará registrado en la Orden de Compra al aprobarse.</div>'+
     fila(1)+fila(2)+fila(3)+
     '<div class="fg" style="margin-top:12px"><label>¿Cuál recomienda?</label>'+
       '<select class="fc" id="rc-rec"><option value="1">La primera</option><option value="2">La segunda</option><option value="3">La tercera</option></select></div>'+
@@ -40862,6 +40870,7 @@ function reqImprimir(id){
         dato('Aprobó', r.decidida_por)+
         dato('Cuándo', (typeof _rqF==='function'&&r.decidida_at)?_rqF(r.decidida_at):(r.decidida_at||'—'))+
         dato('Proveedor elegido', elegida.proveedor)+
+        (elegida.num_presupuesto?dato('N° Presupuesto aprobado', elegida.num_presupuesto):'')+
         dato('Monto aprobado', monto)+
         (r.decision_nota?dato('Nota de quien firmó', r.decision_nota):'')+
         (r.orden_id?dato('Orden que nació de este pedido', r.orden_id):'')+
@@ -40897,6 +40906,7 @@ async function reqGuardarCotizaciones(id){
     }catch(_e){}
     cots.push({ clave:String(n), proveedor:p, monto_usd:m,
       dias_entrega: gv('rc-dias'+n)?parseInt(gv('rc-dias'+n)):null, nota:(gv('rc-nota'+n)||'').trim()||null,
+      num_presupuesto:(gv('rc-num'+n)||'').trim()||null,
       archivo_url:_ruta });
   }
   if(!cots.length){ alert('Cargue al menos una oferta: proveedor y monto.'); return; }
