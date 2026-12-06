@@ -32774,6 +32774,7 @@ async function operIniciar(){
   // Renderizar componentes del Dashboard Operativo
   operRenderKPIs();
   operRenderFlotaGrid();
+  operInitHistorico();
   operCargarStats();
   operRenderSurtidasHoy();
   operProgramarRecordatorio();
@@ -32947,15 +32948,278 @@ function operRenderFlotaGrid(){
             '<b>Fuera de servicio ('+diasFuera+' d):</b> '+_fx(notaEst||'Sin motivo registrado')+
           '</div>' : '')+
       '</div>'+
-      '<div style="margin-top:6px;display:flex;justify-content:flex-end">'+
-        '<button type="button" class="btn btn-s btn-xs" onclick="operModalEstado(\''+c+'\')" style="width:100%;padding:6px 0;font-size:11px;font-weight:700">'+
-          '✏️ Cambiar Estado'+
+      '<div style="margin-top:6px;display:flex;gap:6px">'+
+        '<button type="button" class="btn btn-s btn-xs" onclick="operVerHistoricoUnidad(\''+c+'\')" style="flex:1;padding:6px 0;font-size:11px;font-weight:700">'+
+          '📜 Histórico'+
+        '</button>'+
+        '<button type="button" class="btn btn-s btn-xs" onclick="operModalEstado(\''+c+'\')" style="flex:1;padding:6px 0;font-size:11px;font-weight:700">'+
+          '✏️ Estado'+
         '</button>'+
       '</div>'+
     '</div>';
   }).join('');
 
   cont.innerHTML = html;
+}
+
+// ── HISTÓRICO OPERATIVO (kilometrajes, cm gasoil, litros equivalentes, chofer y unidad) ──
+var _OPER_HIST_CACHE = [];
+
+function operInitHistorico(){
+  try{
+    var g = document.getElementById('guia-oper-hist');
+    if(g && localStorage.getItem('guia_oper_hist')==='1') g.open = true;
+  }catch(_e){}
+  var hoy = fechaVE();
+  var dEl = document.getElementById('oper-hist-desde');
+  var hEl = document.getElementById('oper-hist-hasta');
+  if(dEl && !dEl.value) dEl.value = (typeof _acMenos === 'function') ? _acMenos(7) : hoy;
+  if(hEl && !hEl.value) hEl.value = hoy;
+
+  var selCam = document.getElementById('oper-hist-cam');
+  if(selCam && selCam.options.length <= 1){
+    var cams = (typeof _unidadesTodas==='function') ? _unidadesTodas() : Object.keys(FLOTA||{});
+    if(!cams.length) cams = Object.keys(KM_DATA||{});
+    if(!cams.length) cams = ['JAC-B001','JAC-B002','JAC-B003','JAC-B004','JAC-B005','JAC-B006','JAC-B007','JAC-B008','JAC-B009','JAC-B010','JAC-B011','JAC-B012'];
+    cams.slice().sort().forEach(function(c){
+      var opt = document.createElement('option');
+      opt.value = c; opt.textContent = c;
+      selCam.appendChild(opt);
+    });
+  }
+  operCargarHistorico();
+}
+
+function operVerHistoricoUnidad(cam){
+  var sel = document.getElementById('oper-hist-cam');
+  if(sel){
+    sel.value = cam;
+    if(sel.value !== cam){
+      var opt = document.createElement('option');
+      opt.value = cam; opt.textContent = cam;
+      sel.appendChild(opt);
+      sel.value = cam;
+    }
+  }
+  operRenderHistorico();
+  var card = document.getElementById('oper-hist-card');
+  if(card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+async function operCargarHistorico(){
+  var cont = document.getElementById('oper-hist-tabla');
+  var dEl = document.getElementById('oper-hist-desde');
+  var hEl = document.getElementById('oper-hist-hasta');
+  var hoy = fechaVE();
+  var desde = (dEl && dEl.value) ? dEl.value : ((typeof _acMenos==='function') ? _acMenos(7) : hoy);
+  var hasta = (hEl && hEl.value) ? hEl.value : hoy;
+  if(desde > hasta){ var tmp = desde; desde = hasta; hasta = tmp; if(dEl) dEl.value = desde; if(hEl) hEl.value = hasta; }
+
+  if(cont) cont.innerHTML = '<div style="color:var(--text3);font-size:12px;padding:18px;text-align:center">⏳ Consultando histórico del '+desde+' al '+hasta+'...</div>';
+
+  var cls = [], meds = [], surts = [];
+  if(DB_READY && supabase){
+    try{
+      var [rCl, rMed, rSur] = await Promise.all([
+        supabase.from('checklist')
+          .select('id,fecha,cam,turno,conductor,km_salida,km_entrada,hora_salida,hora_entrada,comb_salida,comb_entrada,llenado_por')
+          .gte('fecha', desde).lte('fecha', hasta)
+          .order('fecha', {ascending:false}),
+        supabase.from('combustible_mediciones')
+          .select('id,fecha,vehiculo_id,turno,momento,altura_cm,litros_calculados,registrado_por,corregida')
+          .gte('fecha', desde).lte('fecha', hasta)
+          .order('fecha', {ascending:false}),
+        supabase.from('surtidas')
+          .select('id,fecha,cam,turno,chofer,litros,hora,lugar_gps')
+          .gte('fecha', desde).lte('fecha', hasta)
+          .order('fecha', {ascending:false})
+      ]);
+      if(rCl && !rCl.error && Array.isArray(rCl.data)) cls = rCl.data;
+      else if(rCl && rCl.error) console.error('[operCargarHistorico] checklist:', rCl.error.message);
+      if(rMed && !rMed.error && Array.isArray(rMed.data)) meds = rMed.data;
+      else if(rMed && rMed.error) console.error('[operCargarHistorico] mediciones:', rMed.error.message);
+      if(rSur && !rSur.error && Array.isArray(rSur.data)) surts = rSur.data;
+      else if(rSur && rSur.error) console.error('[operCargarHistorico] surtidas:', rSur.error.message);
+    }catch(err){
+      console.error('[operCargarHistorico]', err && err.message);
+    }
+  } else {
+    cls = (CHECKLIST_DATA||[]).filter(function(x){ var f = String(x.fecha||'').slice(0,10); return f >= desde && f <= hasta; });
+  }
+
+  // Cruzar por (fecha, cam, turno)
+  var mapa = {};
+  function getRow(fecha, cam, turno){
+    var f = String(fecha||'').slice(0,10);
+    var c = String(cam||'').trim();
+    var t = String(turno||'diurno').toLowerCase() === 'nocturno' ? 'nocturno' : 'diurno';
+    var k = f + '|' + c + '|' + t;
+    if(!mapa[k]){
+      mapa[k] = {
+        fecha: f, cam: c, turno: t,
+        chofer: '',
+        hora_salida: '', hora_entrada: '',
+        km_salida: null, km_entrada: null,
+        cm_salida: null, lit_salida: null,
+        cm_llegada: null, lit_llegada: null,
+        surtido_l: 0, surtidas_n: 0,
+        corregida: false
+      };
+    }
+    return mapa[k];
+  }
+
+  cls.forEach(function(x){
+    if(!x.cam || !x.fecha) return;
+    var r = getRow(x.fecha, x.cam, x.turno);
+    if(x.conductor) r.chofer = x.conductor;
+    if(x.hora_salida) r.hora_salida = x.hora_salida;
+    if(x.hora_entrada) r.hora_entrada = x.hora_entrada;
+    var ks = parseFloat(x.km_salida); if(!isNaN(ks) && ks > 0) r.km_salida = ks;
+    var ke = parseFloat(x.km_entrada); if(!isNaN(ke) && ke > 0) r.km_entrada = ke;
+  });
+
+  meds.forEach(function(m){
+    if(!m.vehiculo_id || !m.fecha) return;
+    var r = getRow(m.fecha, m.vehiculo_id, m.turno);
+    if(!r.chofer && m.registrado_por) r.chofer = m.registrado_por;
+    var cm = parseFloat(m.altura_cm);
+    var lit = parseFloat(m.litros_calculados);
+    if(m.momento === 'salida'){
+      if(!isNaN(cm)) r.cm_salida = cm;
+      if(!isNaN(lit)) r.lit_salida = lit;
+    } else if(m.momento === 'llegada'){
+      if(!isNaN(cm)) r.cm_llegada = cm;
+      if(!isNaN(lit)) r.lit_llegada = lit;
+    }
+    if(m.corregida) r.corregida = true;
+  });
+
+  surts.forEach(function(s){
+    if(!s.cam || !s.fecha) return;
+    var r = getRow(s.fecha, s.cam, s.turno);
+    if(!r.chofer && s.chofer) r.chofer = s.chofer;
+    var l = parseFloat(s.litros) || 0;
+    if(l > 0){ r.surtido_l += l; r.surtidas_n += 1; }
+  });
+
+  _OPER_HIST_CACHE = Object.values(mapa).sort(function(a,b){
+    if(a.fecha !== b.fecha) return b.fecha.localeCompare(a.fecha);
+    if(a.turno !== b.turno) return a.turno === 'nocturno' ? -1 : 1;
+    return a.cam.localeCompare(b.cam);
+  });
+
+  operRenderHistorico();
+}
+
+function operRenderHistorico(){
+  var cont = document.getElementById('oper-hist-tabla');
+  var resEl = document.getElementById('oper-hist-resumen');
+  if(!cont) return;
+
+  var fCam = (document.getElementById('oper-hist-cam')||{}).value || '';
+  var fTurno = (document.getElementById('oper-hist-turno')||{}).value || '';
+  var fChofer = ((document.getElementById('oper-hist-chofer')||{}).value || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+
+  var lista = _OPER_HIST_CACHE.filter(function(r){
+    if(fCam && r.cam !== fCam) return false;
+    if(fTurno && r.turno !== fTurno) return false;
+    if(fChofer){
+      var nc = String(r.chofer||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+      if(nc.indexOf(fChofer) < 0) return false;
+    }
+    return true;
+  });
+
+  var totKm = 0, totSur = 0;
+  lista.forEach(function(r){
+    if(r.km_salida != null && r.km_entrada != null && r.km_entrada >= r.km_salida) totKm += (r.km_entrada - r.km_salida);
+    totSur += (r.surtido_l || 0);
+  });
+
+  if(resEl){
+    resEl.innerHTML =
+      '<span style="background:var(--bg3);border:1px solid var(--border);padding:3px 9px;border-radius:14px;color:var(--text1);font-weight:700">📋 '+lista.length+' jornada(s)</span>'+
+      '<span style="background:rgba(125,201,65,0.12);border:1px solid rgba(125,201,65,0.35);padding:3px 9px;border-radius:14px;color:#7dc941;font-weight:700">📏 '+Math.round(totKm).toLocaleString('es-VE')+' km</span>'+
+      '<span style="background:rgba(6,182,212,0.12);border:1px solid rgba(6,182,212,0.35);padding:3px 9px;border-radius:14px;color:#06b6d4;font-weight:700">⛽ '+Math.round(totSur).toLocaleString('es-VE')+' L surtidos</span>';
+  }
+
+  if(!lista.length){
+    cont.innerHTML = '<div style="color:var(--text3);font-size:12px;padding:24px;text-align:center">No hay registros para los filtros seleccionados.</div>';
+    return;
+  }
+
+  var fmtNum = function(n, dec){
+    if(n == null || isNaN(n)) return '—';
+    return Number(n).toLocaleString('es-VE', { minimumFractionDigits: dec||0, maximumFractionDigits: dec||0 });
+  };
+  var fmtFechaCorta = function(iso){
+    var p = String(iso||'').split('-');
+    return p.length === 3 ? (p[2]+'/'+p[1]+'/'+p[0].slice(2)) : iso;
+  };
+
+  var rows = lista.map(function(r){
+    var esNoc = r.turno === 'nocturno';
+    var badgeTurno = esNoc
+      ? '<span style="background:rgba(109,90,205,0.2);color:#cdbdfb;border:1px solid rgba(109,90,205,0.45);padding:1px 6px;border-radius:10px;font-size:10px;font-weight:700">🌙 Nocturno</span>'
+      : '<span style="background:rgba(245,158,11,0.16);color:#fbbf24;border:1px solid rgba(245,158,11,0.4);padding:1px 6px;border-radius:10px;font-size:10px;font-weight:700">☀️ Diurno</span>';
+
+    var kmRec = (r.km_salida != null && r.km_entrada != null && r.km_entrada >= r.km_salida)
+      ? (r.km_entrada - r.km_salida) : null;
+    var kmTxt = (r.km_salida != null ? fmtNum(r.km_salida, 0) : '—') + ' → ' + (r.km_entrada != null ? fmtNum(r.km_entrada, 0) : '<span style="color:#f59e0b">Abierto</span>');
+    var kmSub = kmRec != null ? '<div style="font-size:10px;color:#7dc941;font-weight:700">+'+fmtNum(kmRec,0)+' km</div>' : '';
+
+    var salTxt = (r.cm_salida != null)
+      ? '<b>'+fmtNum(r.cm_salida,1)+' cm</b><div style="font-size:10px;color:var(--text3)">'+fmtNum(r.lit_salida,1)+' L</div>'
+      : '<span style="color:var(--text3)">—</span>';
+
+    var lleTxt = (r.cm_llegada != null)
+      ? '<b>'+fmtNum(r.cm_llegada,1)+' cm</b><div style="font-size:10px;color:var(--text3)">'+fmtNum(r.lit_llegada,1)+' L</div>'
+      : '<span style="color:var(--text3)">—</span>';
+
+    var surTxt = r.surtido_l > 0
+      ? '<span style="color:#06b6d4;font-weight:700">+'+fmtNum(r.surtido_l,0)+' L</span>'
+      : '<span style="color:var(--text3)">—</span>';
+
+    var consTxt = '<span style="color:var(--text3)">—</span>';
+    if(r.lit_salida != null && r.lit_llegada != null){
+      var cons = r.lit_salida + (r.surtido_l || 0) - r.lit_llegada;
+      var colC = cons < 0 ? '#f59e0b' : 'var(--text1)';
+      consTxt = '<span style="color:'+colC+';font-weight:700">'+fmtNum(cons,1)+' L</span>';
+    }
+
+    var horasTxt = (r.hora_salida || '—') + ' → ' + (r.hora_entrada || '<span style="color:#f59e0b">…</span>');
+
+    return '<tr style="border-bottom:1px solid var(--border)">'+
+      '<td style="padding:8px 10px;white-space:nowrap"><div style="font-weight:700;font-family:var(--m);font-size:12px">'+fmtFechaCorta(r.fecha)+'</div><div style="margin-top:2px">'+badgeTurno+'</div></td>'+
+      '<td style="padding:8px 10px;white-space:nowrap;font-weight:800;color:var(--text1)">'+_fx(r.cam)+'</td>'+
+      '<td style="padding:8px 10px;min-width:170px;font-weight:600;color:var(--text1)">'+_fx(r.chofer || 'Sin registrar')+(r.corregida?' <span title="Registro corregido" style="font-size:10px;color:#60a5fa">✎</span>':'')+'</td>'+
+      '<td style="padding:8px 10px;white-space:nowrap;font-family:var(--m);font-size:11px;color:var(--text2)">'+horasTxt+'</td>'+
+      '<td style="padding:8px 10px;white-space:nowrap;font-family:var(--m);font-size:12px">'+kmTxt+kmSub+'</td>'+
+      '<td style="padding:8px 10px;white-space:nowrap;text-align:right;font-family:var(--m);font-size:12px">'+salTxt+'</td>'+
+      '<td style="padding:8px 10px;white-space:nowrap;text-align:right;font-family:var(--m);font-size:12px">'+surTxt+'</td>'+
+      '<td style="padding:8px 10px;white-space:nowrap;text-align:right;font-family:var(--m);font-size:12px">'+lleTxt+'</td>'+
+      '<td style="padding:8px 10px;white-space:nowrap;text-align:right;font-family:var(--m);font-size:12px">'+consTxt+'</td>'+
+    '</tr>';
+  }).join('');
+
+  cont.innerHTML =
+    '<table style="width:100%;border-collapse:collapse;font-size:12px">'+
+      '<thead style="position:sticky;top:0;background:var(--bg2);z-index:2;border-bottom:2px solid var(--border)">'+
+        '<tr style="text-align:left;font-size:10px;text-transform:uppercase;color:var(--text3)">'+
+          '<th style="padding:9px 10px">Fecha / Turno</th>'+
+          '<th style="padding:9px 10px">Unidad</th>'+
+          '<th style="padding:9px 10px">Chofer</th>'+
+          '<th style="padding:9px 10px">Horario</th>'+
+          '<th style="padding:9px 10px">Kilometraje</th>'+
+          '<th style="padding:9px 10px;text-align:right">Salida (cm / L)</th>'+
+          '<th style="padding:9px 10px;text-align:right">Surtido</th>'+
+          '<th style="padding:9px 10px;text-align:right">Llegada (cm / L)</th>'+
+          '<th style="padding:9px 10px;text-align:right">Consumo est.</th>'+
+        '</tr>'+
+      '</thead>'+
+      '<tbody>'+rows+'</tbody>'+
+    '</table>';
 }
 
 function operModalEstado(cam){

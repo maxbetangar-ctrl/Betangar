@@ -289,6 +289,16 @@ body{background:#0f1923;color:#fff;font-family:-apple-system,BlinkMacSystemFont,
     <button type="button" onclick="jorAbrirCierre()" style="margin-top:9px;width:100%;background:#6d5acd;color:#fff;border:none;border-radius:8px;padding:10px;font-weight:800;font-size:13px;cursor:pointer">Cerrar la jornada de anoche</button>
   </div>
 
+  <!-- ══════ ⛔ BLOQUEO POR DOBLE CHOFER EN LA MISMA UNIDAD Y TURNO ══════ -->
+  <div id="doble-chofer-banner" style="display:none;margin:8px 10px 0;background:rgba(239,68,68,.16);border:1.5px solid #ef4444;border-radius:12px;padding:12px 14px">
+    <div style="font-size:14px;font-weight:900;color:#fca5a5">⛔ UNIDAD OCUPADA POR OTRO CHOFER</div>
+    <div id="doble-chofer-texto" style="font-size:12px;color:rgba(255,255,255,.9);margin-top:5px;line-height:1.45"></div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <button type="button" onclick="cambiarChoferDia()" style="flex:1;min-width:130px;background:#233b4d;color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:8px;padding:9px;font-weight:700;font-size:12px;cursor:pointer">👤 Cambiar chofer</button>
+      <button type="button" id="doble-chofer-btn-turno" onclick="soltarUnidadTurno()" style="flex:1;min-width:130px;background:#6d5acd;color:#fff;border:none;border-radius:8px;padding:9px;font-weight:700;font-size:12px;cursor:pointer">🌙 Pasar a turno nocturno</button>
+    </div>
+  </div>
+
   <!-- ══════ TAB VIAJES ══════ -->
   <!-- ══════ TAB SURTIR (combustible por surtida) ══════ -->
   <div class="tab-page" id="tab-surtir">
@@ -2899,6 +2909,11 @@ function _surCompress(file){
   });
 }
 async function surGuardar(){
+  if(typeof CL_MODO!=='undefined' && CL_MODO==='ocupado_otro_chofer'){
+    var _oc = (typeof CL_OTRO_CHOFER!=='undefined' && CL_OTRO_CHOFER && CL_OTRO_CHOFER.conductor) ? CL_OTRO_CHOFER.conductor : 'otro chofer';
+    mostrarToast('Unidad ocupada por '+_oc+'. No puede registrar surtidas en este turno.','error');
+    return;
+  }
   // De dónde salió el combustible decide de qué inventario se descuenta y contra qué
   // factura se concilia: si no se eligió, se pregunta — no se supone.
   // El botón ya venía diciéndolo; esto es la última red, y lleva al chofer hasta los
@@ -3165,6 +3180,11 @@ function cargarSemanaSupabase(){
 }
 
 function registrarViaje(num){
+  if(typeof CL_MODO!=='undefined' && CL_MODO==='ocupado_otro_chofer'){
+    var _oc = (typeof CL_OTRO_CHOFER!=='undefined' && CL_OTRO_CHOFER && CL_OTRO_CHOFER.conductor) ? CL_OTRO_CHOFER.conductor : 'otro chofer';
+    mostrarToast('Unidad ocupada por '+_oc+'. No puede marcar viajes en este turno.','error');
+    return;
+  }
   if(VIAJES_HOY[num]) return;
   if(num > 1 && !VIAJES_HOY[num-1]) return;
   // ⛔ UN TOQUE POR ERROR NO PUEDE REGISTRAR UN VIAJE. Lo pidió Alejandra el 21/09:
@@ -3598,6 +3618,10 @@ function cargarChecklistSupabase(){
   }catch(e){}
   supabase.rpc('chofer_checklist_dia', {p_cam: cam, p_fecha: hoy, p_turno: CL_TURNO})
   .then(function(res){
+    CL_OTRO_CHOFER = null;
+    CL_CERRADO_POR = null;
+    var _dcb = document.getElementById('doble-chofer-banner');
+    if(_dcb) _dcb.style.display = 'none';
     if(res.error || !res.data || !res.data.length){
       CL_MODO = 'salida';
       CL_ID_EXISTENTE = null;
@@ -3609,40 +3633,88 @@ function cargarChecklistSupabase(){
         CL_MODO = 'bloqueado';
       } else {
         CL_ID_EXISTENTE = d.id;
-        // Si ya tiene km_salida → modo llegada. Y si YA tiene km de entrada REAL, el día está
-        // cerrado: antes seguía diciendo "🌙 Guardar Llegada" con el botón vivo aunque estuviera
-        // todo registrado, y el chofer volvía a tocarlo "por si acaso" (de ahí el 87% de mediciones
-        // repetidas en llegada y ninguna en salida, donde la pantalla sí cambia sola).
-        // ⛔ UN 0 NO ES UN ODÓMETRO: `km_entrada` llega como TEXTO, y el texto "0" es verdadero en
-        // JavaScript. El 0 es el estado normal "el camión salió y todavía no volvió", así que con
-        // `d.km_entrada ?` toda la flota amanecía en pantalla de "día cerrado", sin checklist y con
-        // el botón trancado (choferes trancados el 31/07 a las 9am). Solo un km MAYOR QUE CERO
-        // cierra el día. Misma regla que ya usa la auditoría: el 0 se trata como null SIEMPRE.
         var _kmEnt = parseFloat(String(d.km_entrada==null?'':d.km_entrada).replace(',','.')) || 0;
-        // ⛔ LA SALIDA SE PRUEBA CON LA HORA, NO CON EL KM. `km_salida` se guarda como
-        // `_kmVal(...) || null`, y `_kmVal` devuelve 0 cuando el campo viene vacío: un
-        // checklist de salida guardado SIN odómetro deja `km_salida` en null, y esta línea
-        // lo leía como «todavía no salió». El chofer guardaba, veía «modo llegada», se salía
-        // de la pantalla y al volver le aparecía otra vez la de salida.
-        // 🔴 Reporte de Alejandra, Tony Gas 14/09, punto 3. MEDIDO en la base: las filas de
-        //    `llenado_por='chofer'` tienen `km_salida` en null y `hora_salida` puesta
-        //    (13:49, 10:57, 16:03). La huella de que salió es la HORA.
-        // ⚠️ Y tampoco se baja por debajo de lo que el TELÉFONO ya sabe — misma regla que
-        //    la rama de arriba, que el 12/09 se arregló en UNA sola de las dos.
         var _mLoc2=null; try{ _mLoc2=localStorage.getItem('btg_cl_modo_'+cam+'_'+hoy+_tSuf()); }catch(e){}
-        CL_MODO = (_kmEnt > 0 || _mLoc2==='cerrado') ? 'cerrado'
-                : ((d.km_salida || d.hora_salida || _mLoc2==='llegada') ? 'llegada' : 'salida');
-        // Cargar datos existentes
-        precargarChecklist(d);
+        var _esOtroChofer = !!(d.conductor && typeof chofer !== 'undefined' && chofer && _norm(d.conductor) !== _norm(chofer));
+        var _estaAbierto = !(_kmEnt > 0) && !!(d.km_salida || d.hora_salida);
+        if(_esOtroChofer && _estaAbierto){
+          // ⛔ BLOQUEO ANTI-COLISIÓN (05/12/2026): otro chofer ya tiene abierta esta unidad en este turno.
+          //    No se permiten dos choferes simultáneos ni sobrescribir los datos del primero.
+          CL_MODO = 'ocupado_otro_chofer';
+          CL_OTRO_CHOFER = {
+            conductor: d.conductor,
+            hora_salida: d.hora_salida || '',
+            km_salida: d.km_salida || null,
+            turno: CL_TURNO
+          };
+          _mostrarBannerDobleChofer(CL_OTRO_CHOFER);
+          _notificarDobleChofer(CL_OTRO_CHOFER);
+        } else {
+          if(_esOtroChofer && _kmEnt > 0) CL_CERRADO_POR = d.conductor;
+          CL_MODO = (_kmEnt > 0 || _mLoc2==='cerrado') ? 'cerrado'
+                  : ((d.km_salida || d.hora_salida || _mLoc2==='llegada') ? 'llegada' : 'salida');
+          // Cargar datos existentes
+          precargarChecklist(d);
+        }
       }
     }
     renderChecklistModo();
   });
 }
 
+var CL_OTRO_CHOFER = null;
+var CL_CERRADO_POR = null;
+var _DOBLE_CHOFER_NOTIF_KEY = null;
+
+function _mostrarBannerDobleChofer(info){
+  try{
+    var b = document.getElementById('doble-chofer-banner');
+    var t = document.getElementById('doble-chofer-texto');
+    var btnT = document.getElementById('doble-chofer-btn-turno');
+    if(!b || !t || !info) return;
+    var nomAct = String(info.conductor||'').replace(/</g,'&lt;');
+    var nomYo  = String((typeof chofer!=='undefined'&&chofer)?chofer:'').replace(/</g,'&lt;');
+    var det = [];
+    if(info.hora_salida) det.push('salida ' + info.hora_salida);
+    if(info.km_salida) det.push(_milesNum(info.km_salida) + ' km');
+    var detTxt = det.length ? (' (' + det.join(' · ') + ')') : '';
+    t.innerHTML = 'La unidad <b>' + String(cam||'').replace(/</g,'&lt;') + '</b> en turno <b>' + _turnoNombre().toLowerCase() + '</b> ya está abierta por <b>' + nomAct + '</b>' + detTxt + '.<br>'
+      + 'Usted ingresó como <b>' + nomYo + '</b>. El sistema bloqueó el registro para evitar cruce de datos y <b>ya envió una alerta a Operaciones</b>.<br>'
+      + '<span style="opacity:.85">• Si escaneó el QR equivocado, cierre esta página y escanee el QR de su camión.<br>• Si va a iniciar el otro turno, toque el botón de cambio de turno.</span>';
+    if(btnT){
+      btnT.textContent = (CL_TURNO === 'nocturno') ? '☀️ Volver a turno diurno' : '🌙 Pasar a turno nocturno';
+    }
+    b.style.display = 'block';
+  }catch(e){}
+}
+
+function _notificarDobleChofer(info){
+  try{
+    if(!supabase || !info || !info.conductor || !chofer) return;
+    var k = cam + '|' + hoy + '|' + CL_TURNO + '|' + _norm(info.conductor) + '|' + _norm(chofer);
+    if(_DOBLE_CHOFER_NOTIF_KEY === k) return;
+    _DOBLE_CHOFER_NOTIF_KEY = k;
+    supabase.rpc('chofer_aviso_doble_chofer', {
+      p_cam: cam,
+      p_fecha: hoy,
+      p_turno: CL_TURNO,
+      p_chofer_activo: info.conductor,
+      p_chofer_entrante: chofer,
+      p_hora_salida: info.hora_salida || '',
+      p_km_salida: info.km_salida ? Number(info.km_salida) : null
+    }).then(function(r){
+      if(r && r.error) console.warn('[doble-chofer]', r.error.message);
+    }, function(){});
+  }catch(e){}
+}
+
 // Reabre la llegada ya registrada para corregirla. Trae la medición que quedó guardada para que
 // el chofer no tenga que volver a medir el tanque de noche solo porque se equivocó en el km.
 function clCorregirLlegada(){
+  if(CL_CERRADO_POR && typeof chofer!=='undefined' && chofer && _norm(CL_CERRADO_POR) !== _norm(chofer)){
+    mostrarToast('Este turno fue cerrado por '+CL_CERRADO_POR+'. Solo ese chofer u Operaciones puede corregirlo.','error');
+    return;
+  }
   if(!confirm('¿Va a corregir la llegada que ya registró?\n\nLo que guardes ahora REEMPLAZA lo anterior.'))return;
   CL_MODO='llegada';
   try{localStorage.setItem('btg_cl_modo_'+cam+'_'+hoy+_tSuf(),'llegada');}catch(e){}
@@ -3659,6 +3731,9 @@ function clCorregirLlegada(){
 function precargarChecklist(d){
   // El cm de la mañana sale de la BASE, no de lo que haya quedado en la pantalla.
   clTraerMedicionSalida();
+  if((parseFloat(String(d.km_entrada==null?'':d.km_entrada).replace(',','.'))||0) > 0 || CL_MODO === 'cerrado'){
+    clTraerMedicionLlegada();
+  }
   if(d.km_salida) setVal('cl-km-salida', _milesNum(d.km_salida));
   if(d.hora_salida) setVal('cl-hora-salida', d.hora_salida);
   // Datos de llegada: hacen falta para que la pantalla de "día cerrado" muestre lo REGISTRADO
@@ -3705,6 +3780,14 @@ function renderChecklistModo(){
   var combLle= document.getElementById('cl-comb-llegada-cont');
   var btnG   = document.getElementById('cl-btn-guardar');
 
+  if(CL_MODO === 'ocupado_otro_chofer'){
+    var _ocNom = (CL_OTRO_CHOFER && CL_OTRO_CHOFER.conductor) ? String(CL_OTRO_CHOFER.conductor).replace(/</g,'&lt;') : 'otro chofer';
+    if(badge)  { badge.textContent='⛔ OTRO CHOFER'; badge.className='cl-modo-badge'; badge.style.background='rgba(239,68,68,.2)'; badge.style.color='#fca5a5'; badge.style.border='1px solid rgba(239,68,68,.5)'; }
+    if(banner) { banner.style.display='block'; banner.style.background='rgba(239,68,68,.12)'; banner.style.borderColor='rgba(239,68,68,.45)'; banner.style.color='#fca5a5'; banner.innerHTML='⛔ <b>Unidad ocupada por '+_ocNom+'.</b> No puede registrar ni modificar el checklist de este turno. Ya se avisó a Operaciones.'; }
+    if(btnG)   { btnG.disabled=true; btnG.textContent='⛔ Bloqueado — unidad ocupada por otro chofer'; }
+    return;
+  }
+
   if(CL_MODO === 'bloqueado'){
     if(badge)  { badge.textContent='🔒 MECÁNICO'; badge.className='cl-modo-badge'; badge.style.background='rgba(239,159,39,.15)'; badge.style.color='#ef9f27'; badge.style.border='1px solid rgba(239,159,39,.3)'; }
     if(banner) { banner.style.display='block'; banner.style.background='rgba(239,159,39,.1)'; banner.style.borderColor='rgba(239,159,39,.3)'; banner.style.color='#ef9f27'; banner.innerHTML='🔒 <b>El mecánico ya completó este checklist.</b> No puede modificarlo.'; }
@@ -3723,8 +3806,10 @@ function renderChecklistModo(){
                  //    momento en que la unidad CAMBIA DE MANOS. Si la pantalla no ofrece la
                  //    entrega, el chofer de la noche se encuentra el camión «ya registrado» y no
                  //    tiene por dónde empezar — y la jornada nocturna no queda en ninguna parte.
-                 banner.innerHTML='✅ <b>Llegada registrada</b> del turno <b>'+_turnoNombre().toLowerCase()+'</b>. Ya está todo cargado — no hace falta guardar de nuevo.'+
-                   '<br><span style="cursor:pointer;text-decoration:underline" onclick="clCorregirLlegada()">Me equivoqué en algo, quiero corregir</span>'+
+                 banner.innerHTML='✅ <b>Llegada registrada</b> del turno <b>'+_turnoNombre().toLowerCase()+'</b>'+
+                   (CL_CERRADO_POR ? (' por <b>'+String(CL_CERRADO_POR).replace(/</g,'&lt;')+'</b>') : '')+
+                   '. Ya está todo cargado — no hace falta guardar de nuevo.'+
+                   (!CL_CERRADO_POR ? '<br><span style="cursor:pointer;text-decoration:underline" onclick="clCorregirLlegada()">Me equivoqué en algo, quiero corregir</span>' : '')+
                    (CL_TURNO==='diurno'
                      ? '<br><br><button onclick="soltarUnidadTurno()" style="width:100%;padding:11px;border:none;border-radius:10px;background:#3b2f63;color:#cdbdfb;font-weight:700;font-size:14px;cursor:pointer">🌙 Entregar la unidad — empezar turno nocturno</button>'
                      : '<br><br><span style="cursor:pointer;text-decoration:underline;opacity:.75" onclick="soltarUnidadTurno()">Volver al turno diurno</span>'); }
@@ -3956,6 +4041,22 @@ function clTraerMedicionSalida(){
         if(r && !r.error && r.data != null && !gv('cl-cm-salida')){
           setVal('cl-cm-salida', r.data);
           try{ clCalcLitrosCm('salida'); }catch(e){}
+        }
+      }, function(){});
+  }catch(e){}
+}
+// El cm de llegada, LEÍDO DE LA BASE cuando la jornada ya está cerrada (sin esto la casilla
+// quedaba vacía en 0 aunque la medición sí estuviera guardada en combustible_mediciones).
+function clTraerMedicionLlegada(){
+  try{
+    if(!supabase) return;
+    if(gv('cl-cm-llegada')) return;
+    var _tur = (typeof CL_TURNO !== 'undefined' && CL_TURNO) ? CL_TURNO : 'diurno';
+    supabase.rpc('chofer_medicion', {p_cam: cam, p_fecha: hoy, p_momento: 'llegada', p_turno: _tur})
+      .then(function(r){
+        if(r && !r.error && r.data != null && !gv('cl-cm-llegada')){
+          setVal('cl-cm-llegada', r.data);
+          try{ clCalcLitrosCm('llegada'); }catch(e){}
         }
       }, function(){});
   }catch(e){}
@@ -4342,6 +4443,11 @@ async function guardarChecklist(){
 }
 var _CL_GUARDANDO=false;
 async function _guardarChecklist(){
+  if(CL_MODO==='ocupado_otro_chofer'){
+    var _oc = (typeof CL_OTRO_CHOFER!=='undefined' && CL_OTRO_CHOFER && CL_OTRO_CHOFER.conductor) ? CL_OTRO_CHOFER.conductor : 'otro chofer';
+    mostrarToast('Unidad ocupada por '+_oc+'. No puede guardar en este turno.','error');
+    return;
+  }
 
   // La medición del tanque con regla (cm) es OBLIGATORIA cada día (decisión de Máximo): el chofer
   // reporta los centímetros al salir y al regresar para poder reconciliar el tanque del galpón.

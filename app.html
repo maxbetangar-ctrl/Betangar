@@ -3385,7 +3385,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261202-sf"></script>
+<script src="app.js?v=20261205-op"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">
@@ -3665,6 +3665,65 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       </div>
       <div id="oper-flota-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px">
         <div style="color:var(--text3);font-size:12px;padding:16px;grid-column:1/-1;text-align:center">Cargando unidades de la flota...</div>
+      </div>
+    </div>
+
+    <!-- SECCIÓN 1B: HISTÓRICO DE JORNADAS, KILOMETRAJES Y COMBUSTIBLE -->
+    <div class="card" id="oper-hist-card" style="margin-bottom:16px;padding:16px 20px">
+      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <div>
+          <div class="st" style="font-size:15px;display:flex;align-items:center;gap:6px">
+            <span>📜</span> Histórico de Jornadas, Kilometrajes y Combustible
+          </div>
+          <div style="font-size:12px;color:var(--text3);margin-top:2px">Registro histórico por unidad, turno y chofer: kilometrajes, cm de gasoil, litros equivalentes y surtidas</div>
+        </div>
+        <div id="oper-hist-resumen" style="display:flex;gap:8px;flex-wrap:wrap;font-size:11px"></div>
+      </div>
+
+      <!-- Instructivo Operativo colapsable -->
+      <details id="guia-oper-hist" ontoggle="try{localStorage.setItem('guia_oper_hist',this.open?'1':'0')}catch(e){}" style="margin-bottom:12px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--text2)">
+        <summary style="cursor:pointer;font-weight:700;color:var(--text1);user-select:none">📘 Instructivo Operativo — Histórico de Flota</summary>
+        <div style="margin-top:8px;line-height:1.5">
+          <div><b>Finalidad:</b> Consultar el historial completo de quién operó cada unidad en turnos anteriores, con odómetros (salida/llegada), mediciones de gasoil en centímetros, litros equivalentes y cargas surtidas, facilitando el seguimiento cuando rotan los choferes.</div>
+          <div style="margin-top:4px"><b>Procedimiento:</b> 1) Seleccione el rango de fechas (por defecto últimos 7 días). 2) Filtre opcionalmente por unidad, turno o nombre del chofer. 3) Presione <b>Consultar</b> para traer datos anteriores desde la base. También puede tocar <b>📜 Histórico</b> en cualquier camión arriba para filtrar esa unidad al instante.</div>
+          <div style="margin-top:4px"><b>Responsables habituales:</b> Gerencia de Operaciones, Control de Flota y Administración.</div>
+        </div>
+      </details>
+
+      <!-- Filtros -->
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:flex-end;margin-bottom:12px;background:var(--bg3);padding:10px 12px;border-radius:10px;border:1px solid var(--border)">
+        <div style="display:flex;flex-direction:column;gap:3px;min-width:130px">
+          <label style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase">Desde</label>
+          <input type="date" id="oper-hist-desde" class="fc" style="padding:6px 8px;font-size:12px">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:3px;min-width:130px">
+          <label style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase">Hasta</label>
+          <input type="date" id="oper-hist-hasta" class="fc" style="padding:6px 8px;font-size:12px">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:3px;min-width:130px">
+          <label style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase">Unidad</label>
+          <select id="oper-hist-cam" class="fc" onchange="operRenderHistorico()" style="padding:6px 8px;font-size:12px">
+            <option value="">Todas las unidades</option>
+          </select>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:3px;min-width:115px">
+          <label style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase">Turno</label>
+          <select id="oper-hist-turno" class="fc" onchange="operRenderHistorico()" style="padding:6px 8px;font-size:12px">
+            <option value="">Todos</option>
+            <option value="diurno">☀️ Diurno</option>
+            <option value="nocturno">🌙 Nocturno</option>
+          </select>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:3px;flex:1;min-width:170px">
+          <label style="font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase">Chofer</label>
+          <input type="text" id="oper-hist-chofer" class="fc" oninput="operRenderHistorico()" placeholder="Buscar por nombre de chofer..." style="padding:6px 10px;font-size:12px">
+        </div>
+        <button type="button" class="btn btn-g btn-sm" onclick="operCargarHistorico()" style="padding:7px 14px;font-weight:700">🔍 Consultar</button>
+      </div>
+
+      <!-- Tabla histórica -->
+      <div id="oper-hist-tabla" style="overflow-x:auto;max-height:440px;overflow-y:auto;border:1px solid var(--border);border-radius:10px">
+        <div style="color:var(--text3);font-size:12px;padding:18px;text-align:center">Cargando histórico operativo...</div>
       </div>
     </div>
 
