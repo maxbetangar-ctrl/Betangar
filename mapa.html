@@ -452,6 +452,7 @@
         <button class="btn" id="bParr" title="Los límites de las parroquias del Municipio Maracaibo. Las cuatro que atiende Betangar van resaltadas y con su nombre; el resto, de fondo.">🗺️ Parroquias</button>
         <button class="btn" id="bZona" title="La división de ruta por camión: cada parroquia queda dividida en una zona por compactadora, rotulada con el camión que la tiene. Con esto puesto, tocando cualquier punto del mapa se responde a qué camión llamar por esa calle.">🚛 Zonas</button>
         <button class="btn" id="bSurt" title="Dónde se cargó combustible. Lo que importa son las que caen FUERA de una estación marcada.">⛽ Surtidas</button>
+        <button class="btn on" id="bImau" title="Todas las denuncias y puntos críticos de la Alcaldía (IMAU) en vivo. Rojo: 3+ días · Naranja: 1-2 días · Amarillo: hoy · Verde: atendido por Betangar.">🚨 Denuncias IMAU</button>
         <button class="btn ocultarTv" id="bFalta" title="Pinta las calles de tus parroquias por las que NO hay registro de paso en los ultimos dias. Sin registro no es lo mismo que no pasaron.">🧹 Sin registro</button>
       </div>
     </details>
@@ -3401,6 +3402,7 @@ async function arrancar(){
   if(!ses){ pedirClave(); return; }
   quitarTapa();
   await arrancarVista();
+  try{ cargarDenunciasImauMapa(); }catch(e){}
   // ?tv=1 arranca directo en modo televisor: así la pantalla de la oficina se deja
   // puesta con un acceso directo y nadie tiene que tocar nada.
   if(/[?&]tv=1/.test(location.search)) modoTv();
@@ -3460,6 +3462,69 @@ try{
 pintarBotonLimpiado();
 document.getElementById('bLimp').onclick=ciclarLimpiado;
 document.getElementById('bSurt').onclick=ciclarSurtidas;
+
+// ── CAPA GLOBAL DE DENUNCIAS / PUNTOS CRÍTICOS IMAU (TODAS LAS PARROQUIAS) ──
+var VER_IMAU = true;
+try{ if(localStorage.getItem('btg_mapa_imau')==='0') VER_IMAU = false; }catch(e){}
+var capaImau = null;
+
+function _pintarBtnImau(nPend){
+  var b = document.getElementById('bImau'); if(!b) return;
+  b.classList.toggle('on', VER_IMAU);
+  b.textContent = '🚨 Denuncias IMAU' + (nPend != null ? (' ('+nPend+')') : '');
+}
+_pintarBtnImau(null);
+
+async function cargarDenunciasImauMapa(){
+  if(!sb || !mapa) return;
+  if(!capaImau){ capaImau = L.layerGroup(); if(VER_IMAU) capaImau.addTo(mapa); }
+  try{
+    var r = await sb.from('imau_puntos_criticos')
+      .select('id,imau_id,parroquia_nombre,lat,lng,foto_url,reportado_por,fecha_reporte_txt,dias_antiguedad,nivel,estado,url_imau,atendido_por,atendido_cam,atendido_foto_url')
+      .in('estado', ['pendiente', 'atendido_betangar'])
+      .order('nivel', { ascending: false });
+    if(r && r.error) return;
+    var pts = (r && r.data) || [];
+    var pend = pts.filter(function(p){ return p.estado === 'pendiente'; }).length;
+    _pintarBtnImau(pend);
+    capaImau.clearLayers();
+    pts.forEach(function(pt){
+      if(pt.lat == null || pt.lng == null) return;
+      var atend = (pt.estado === 'atendido_betangar');
+      var col = atend ? '#2bd98b' : (pt.nivel >= 2 ? '#ff6157' : (pt.nivel === 1 ? '#ff9f43' : '#ffd32a'));
+      var urg = atend ? ('✅ Atendido por '+(pt.atendido_cam||'Betangar')) : (pt.dias_antiguedad >= 1 ? ('Hace '+pt.dias_antiguedad+' día(s)') : 'De hoy');
+      var htmlPop = '<div style="min-width:200px;font-size:12px;line-height:1.4">' +
+        '<b>'+(atend ? '✅ ' : '🚨 ')+esc(pt.parroquia_nombre||'')+' · #'+esc(pt.imau_id||'')+'</b><br>' +
+        '<span style="color:'+col+';font-weight:700">'+esc(urg)+'</span>' +
+        (pt.reportado_por ? ('<br>Reportó: <b>'+esc(pt.reportado_por)+'</b>') : '') +
+        (pt.fecha_reporte_txt ? ('<br>'+esc(pt.fecha_reporte_txt)) : '') +
+        (pt.foto_url ? ('<br><a href="'+esc(pt.foto_url)+'" target="_blank" rel="noopener"><img src="'+esc(pt.foto_url)+'" style="width:100%;max-height:130px;object-fit:cover;border-radius:6px;margin-top:6px"></a>') : '') +
+        '<div style="margin-top:6px;display:flex;gap:8px">' +
+          '<a href="https://www.google.com/maps/search/?api=1&query='+pt.lat+','+pt.lng+'" target="_blank" rel="noopener" style="color:#5aa2ff;font-weight:700">📍 Google Maps</a>' +
+          (pt.url_imau ? (' · <a href="'+esc(pt.url_imau)+'" target="_blank" rel="noopener" style="color:#7dc941;font-weight:700">🔗 IMAU</a>') : '') +
+        '</div></div>';
+      L.circleMarker([pt.lat, pt.lng], {
+        radius: atend ? 6 : 8,
+        color: '#ffffff',
+        weight: 2,
+        fillColor: col,
+        fillOpacity: 0.95
+      }).bindPopup(htmlPop).addTo(capaImau);
+    });
+  }catch(e){}
+}
+
+document.getElementById('bImau').onclick = function(){
+  VER_IMAU = !VER_IMAU;
+  try{ localStorage.setItem('btg_mapa_imau', VER_IMAU ? '1' : '0'); }catch(e){}
+  if(capaImau && mapa){
+    if(VER_IMAU) capaImau.addTo(mapa);
+    else mapa.removeLayer(capaImau);
+  }
+  _pintarBtnImau(null);
+  if(VER_IMAU) cargarDenunciasImauMapa();
+};
+setInterval(function(){ if(VER_IMAU && sb && mapa) cargarDenunciasImauMapa(); }, 300000);
 document.getElementById('bPleno').onclick=function(){
   if(document.fullscreenElement) document.exitFullscreen();
   else document.documentElement.requestFullscreen();
