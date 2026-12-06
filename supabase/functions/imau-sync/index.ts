@@ -152,6 +152,21 @@ Deno.serve(async (req) => {
 
   const mapa = new Map<string, { slug: string; nombre: string }>();
   for (const p of [...PARROQUIAS_BASE, ...extras]) mapa.set(p.slug, p);
+
+  // Sumar automáticamente cualquier parroquia extra asignada por oficina hoy/anoche (noches o domingos)
+  try {
+    const { data: din } = await supa.rpc("parroquias_activas_imau_hoy");
+    if (Array.isArray(din)) {
+      for (const d of din) {
+        if (d && d.slug && !mapa.has(d.slug)) {
+          mapa.set(String(d.slug), { slug: String(d.slug), nombre: String(d.nombre || d.slug) });
+        }
+      }
+    }
+  } catch {
+    // Si la RPC aún no está disponible, continuar con las base + extras
+  }
+
   const lista = Array.from(mapa.values());
 
   const resumen: Array<Record<string, unknown>> = [];

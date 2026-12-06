@@ -16805,6 +16805,86 @@ function renderKm(){
     rows.push('<tr><td style="font-weight:700">'+cam+'</td><td style="font-size:11px">'+_datosUnidad(cam).chofer+'</td><td style="font-family:var(--m);color:var(--teal)">'+(km?km.toLocaleString():'--')+'</td><td style="font-size:11px;color:var(--text3)">'+(d.f?formatFecha(d.f):'--')+'</td><td style="font-size:10px;color:var(--text3)">'+(d.nota||'')+'</td><td>'+(km?'<button onclick="borrarOdo(\''+cam+'\')" class="btn btn-xs" style="background:var(--red);color:#fff">🗑</button>':'')+'</td></tr>');
   });
   var tb=g('tb-km');if(tb)tb.innerHTML=rows.join('');
+  try{ cargarHorometroFlotaOficina(false); }catch(e){}
+}
+
+// ── HORÓMETRO DE MOTOR Y MANTENIMIENTO POR HORAS (OFICINA) ──
+var HOROMETRO_FLOTA = [];
+async function cargarHorometroFlotaOficina(manual){
+  var tb = g('tb-horometro-flota');
+  if(!tb) return;
+  if(!(DB_READY && supabase)){
+    tb.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text3)">Sin conexión a la base.</td></tr>';
+    return;
+  }
+  try{
+    var r = await supabase.rpc('oficina_horometro_flota');
+    if(r && r.error){
+      tb.innerHTML = '<tr><td colspan="7" style="color:var(--red)">No se pudo cargar horómetro: '+_mEsc(r.error.message)+'</td></tr>';
+      return;
+    }
+    HOROMETRO_FLOTA = Array.isArray(r && r.data) ? r.data : [];
+    if(!HOROMETRO_FLOTA.length){
+      tb.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text3)">Sin unidades registradas.</td></tr>';
+      return;
+    }
+    tb.innerHTML = HOROMETRO_FLOTA.map(function(h){
+      var faltan = parseFloat(h.horas_para_servicio);
+      var estBadge = '';
+      if(!h.tiene_base){
+        estBadge = '<span style="color:var(--text3);font-size:11px">⚪ Sin calibrar base</span>';
+      } else if(faltan <= 0){
+        estBadge = '<span style="color:var(--red);font-weight:800">🔴 VENCIDO (+'+Math.abs(faltan).toFixed(1)+' h)</span>';
+      } else if(faltan <= 25){
+        estBadge = '<span style="color:#f59e0b;font-weight:800">🟡 Próximo ('+faltan.toFixed(1)+' h)</span>';
+      } else {
+        estBadge = '<span style="color:var(--green2);font-weight:700">🟢 Faltan '+faltan.toFixed(1)+' h</span>';
+      }
+      return '<tr>' +
+        '<td style="font-weight:700">'+_mEsc(h.cam)+'</td>' +
+        '<td style="text-align:right;font-family:var(--m);color:var(--green2)">'+Number(h.horas_hoy||0).toFixed(2)+' h</td>' +
+        '<td style="text-align:right;font-family:var(--m);font-weight:700">'+Number(h.horas_acumuladas||0).toFixed(1)+' h</td>' +
+        '<td style="text-align:right;font-family:var(--m);color:var(--text3)">'+(h.tiene_base ? (Number(h.ult_service_h||0).toFixed(1)+' h') : '—')+'</td>' +
+        '<td style="text-align:right;font-family:var(--m);color:var(--text3)">cada '+Number(h.service_cada_h||250)+' h</td>' +
+        '<td>'+estBadge+'</td>' +
+        '<td style="text-align:right"><button type="button" class="btn btn-s btn-xs" onclick="calibrarHorometroModal(\''+_mEsc(h.cam)+'\')">⚙️ Calibrar / Servicio</button></td>' +
+      '</tr>';
+    }).join('');
+    if(manual) mostrarToast('⏱️ Horómetro de flota actualizado', 'exito');
+  }catch(e){
+    tb.innerHTML = '<tr><td colspan="7" style="color:var(--red)">Error al consultar horómetro.</td></tr>';
+  }
+}
+
+async function calibrarHorometroModal(camU){
+  var cur = (HOROMETRO_FLOTA||[]).find(function(x){ return x.cam===camU; }) || {};
+  var hAct = prompt('⏱️ '+camU+' — Lectura ACTUAL de horas acumuladas del motor:\n(Desde hoy el GPS seguirá sumando sobre este número)', String(cur.horas_acumuladas || 0));
+  if(hAct === null) return;
+  var nAct = parseFloat(String(hAct).replace(',','.'));
+  if(!isFinite(nAct) || nAct < 0){ mostrarToast('Número de horas inválido', 'error'); return; }
+
+  var cadaH = prompt('Intervalo de mantenimiento por horas para '+camU+' (ej. 250 h para cambio de aceite):', String(cur.service_cada_h || 250));
+  if(cadaH === null) return;
+  var nCada = parseFloat(String(cadaH).replace(',','.'));
+  if(!isFinite(nCada) || nCada <= 0){ mostrarToast('Intervalo inválido', 'error'); return; }
+
+  var esSrv = confirm('¿Acaba de hacerle servicio hoy a las '+nAct.toFixed(1)+' h?\n\n• Aceptar → fija Último Servicio = '+nAct.toFixed(1)+' h\n• Cancelar → conserva Último Servicio anterior ('+Number(cur.ult_service_h||0).toFixed(1)+' h)');
+  var nUlt = esSrv ? nAct : (parseFloat(cur.ult_service_h) || 0);
+
+  if(!(DB_READY && supabase)){ mostrarToast('Sin conexión a la base', 'error'); return; }
+  var res = await supabase.from('horometro_base').upsert([{
+    cam: camU,
+    horas_base: nAct,
+    fecha_base: new Date().toISOString(),
+    service_cada_h: nCada,
+    ult_service_h: nUlt,
+    updated_by: (SESION && SESION.nombre) || 'oficina',
+    updated_at: new Date().toISOString()
+  }], { onConflict: 'cam' }).select();
+  if(res && res.error){ mostrarToast('No se pudo guardar: '+res.error.message, 'error'); return; }
+  try{ audit('horometro_calibrar', camU+' · base='+nAct+'h · ultSrv='+nUlt+'h · cada='+nCada+'h'); }catch(e){}
+  mostrarToast('✅ Horómetro de '+camU+' actualizado', 'exito');
+  cargarHorometroFlotaOficina(false);
 }
 async function guardarKm(){
   var cam=gv('km-cam'),km=parseInt(gv('km-val'))||0,f=gv('km-f'),mant=gv('km-mant'),desc=gv('km-desc'),itemId=gv('km-item')||'';
@@ -32964,6 +33044,167 @@ function operRenderFlotaGrid(){
   }).join('');
 
   cont.innerHTML = html;
+  try{ operInitAsignacionParroquias(); }catch(e){}
+}
+
+// ── ASIGNACIÓN RÁPIDA DE PARROQUIA POR UNIDAD Y TURNO (OFICINA ↔ APP CHOFER ↔ IMAU) ──
+var _PARROQUIAS_MCBO = [
+  { slug:'olegariovillalobos', nombre:'Parroquia Olegario Villalobos', base:true },
+  { slug:'santalucia', nombre:'Parroquia Santa Lucía', base:true },
+  { slug:'caraccioloparra', nombre:'Parroquia Caracciolo Parra Pérez', base:true },
+  { slug:'caciquemara', nombre:'Parroquia Cacique Mara', base:true },
+  { slug:'cristodearanza', nombre:'Parroquia Cristo de Aranza', base:true },
+  { slug:'venanciopulgar', nombre:'Parroquia Venancio Pulgar', base:false },
+  { slug:'idelfonsovasquez', nombre:'Parroquia Idelfonso Vásquez', base:false },
+  { slug:'franciscoeugeniobustamante', nombre:'Parroquia Francisco Eugenio Bustamante', base:false },
+  { slug:'antonioborjasromero', nombre:'Parroquia Antonio Borjas Romero', base:false },
+  { slug:'sanisidro', nombre:'Parroquia San Isidro', base:false },
+  { slug:'coquivacoa', nombre:'Parroquia Coquivacoa', base:false },
+  { slug:'juanadeavila', nombre:'Parroquia Juana de Ávila', base:false },
+  { slug:'chiquinquira', nombre:'Parroquia Chiquinquirá', base:false },
+  { slug:'bolivar', nombre:'Parroquia Bolívar', base:false },
+  { slug:'cecilioacosta', nombre:'Parroquia Cecilio Acosta', base:false },
+  { slug:'manueldagnino', nombre:'Parroquia Manuel Dagnino', base:false },
+  { slug:'luishurtadohiguera', nombre:'Parroquia Luis Hurtado Higuera', base:false },
+  { slug:'raulleoni', nombre:'Parroquia Raúl Leoni', base:false }
+];
+
+function operInitAsignacionParroquias(){
+  var fEl = document.getElementById('oper-asig-fecha');
+  if(!fEl) return;
+  if(!fEl.value) fEl.value = fechaVE();
+  operCargarAsignacionParroquias();
+}
+
+function _operUnidadesCompactadoras(){
+  var cams = (typeof _unidadesTodas==='function') ? _unidadesTodas() : Object.keys(FLOTA||{});
+  var comp = cams.filter(function(c){ return String(c).indexOf('JAC-B')===0; }).sort();
+  return comp.length ? comp : ['JAC-B001','JAC-B002','JAC-B003','JAC-B004','JAC-B005','JAC-B006','JAC-B007','JAC-B008','JAC-B009','JAC-B010','JAC-B011','JAC-B012'];
+}
+
+async function operCargarAsignacionParroquias(){
+  var grid = document.getElementById('oper-asig-grid');
+  var fEl = document.getElementById('oper-asig-fecha');
+  var tEl = document.getElementById('oper-asig-turno');
+  if(!grid || !fEl || !tEl) return;
+  var f = fEl.value || fechaVE(), t = tEl.value || 'diurno';
+  var guardadas = {};
+  if(DB_READY && supabase){
+    try{
+      var r = await supabase.from('asignacion_parroquia_turno').select('*').eq('fecha', f).eq('turno', t);
+      if(r && !r.error && Array.isArray(r.data)){
+        r.data.forEach(function(x){ guardadas[x.cam] = x; });
+      }
+    }catch(e){}
+  }
+  var optsBase = _PARROQUIAS_MCBO.filter(function(p){ return p.base; }).map(function(p){
+    return '<option value="'+p.slug+'">'+p.nombre.replace('Parroquia ','')+'</option>';
+  }).join('');
+  var optsExtra = _PARROQUIAS_MCBO.filter(function(p){ return !p.base; }).map(function(p){
+    return '<option value="'+p.slug+'">'+p.nombre.replace('Parroquia ','')+'</option>';
+  }).join('');
+
+  var cams = _operUnidadesCompactadoras();
+  grid.innerHTML = cams.map(function(c){
+    var gRow = guardadas[c] || null;
+    var zVal = (gRow && gRow.zona != null) ? gRow.zona : '';
+    return '<div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 10px;display:flex;align-items:center;gap:6px">' +
+      '<b style="font-size:12px;min-width:68px;font-family:var(--m)">'+c+'</b>' +
+      '<select class="fc" id="asig-parr-'+c+'" style="flex:1;padding:4px 6px;font-size:11px">' +
+        '<option value="">— Sin fijar (automático) —</option>' +
+        '<optgroup label="Cronograma fijo Betangar">'+optsBase+'</optgroup>' +
+        '<optgroup label="Otras parroquias (Noche/Dom)">'+optsExtra+'</optgroup>' +
+      '</select>' +
+      '<input type="number" id="asig-zona-'+c+'" class="fc" placeholder="Z" title="Zona opcional" value="'+zVal+'" style="width:46px;padding:4px 5px;font-size:11px;text-align:center">' +
+    '</div>';
+  }).join('');
+
+  cams.forEach(function(c){
+    if(guardadas[c] && guardadas[c].parroquia_slug){
+      var s = document.getElementById('asig-parr-'+c);
+      if(s) s.value = guardadas[c].parroquia_slug;
+    }
+  });
+}
+
+function operPrecargarCronograma(){
+  var fEl = document.getElementById('oper-asig-fecha');
+  var tEl = document.getElementById('oper-asig-turno');
+  var f = (fEl && fEl.value) ? fEl.value : fechaVE();
+  var t = (tEl && tEl.value) ? tEl.value : 'diurno';
+  if(t === 'nocturno'){
+    mostrarToast('🌙 El turno nocturno es a discreción de la Alcaldía: elija las parroquias indicadas para esta noche.', 'warn');
+    return;
+  }
+  var d = new Date(f + 'T12:00:00');
+  var dow = d.getDay(); // 0=Dom, 1=Lun..6=Sáb
+  if(dow === 0){
+    mostrarToast('☀️ El domingo es a discreción de la Alcaldía: seleccione las 7 u 8 unidades que salen hoy.', 'warn');
+    return;
+  }
+  var cams = _operUnidadesCompactadoras();
+  cams.forEach(function(c, idx){
+    var sel = document.getElementById('asig-parr-'+c); if(!sel) return;
+    if(dow === 1 || dow === 4){
+      sel.value = (idx < 8) ? 'olegariovillalobos' : 'santalucia';
+    } else if(dow === 2 || dow === 5){
+      sel.value = (idx < 7) ? 'caraccioloparra' : 'caciquemara';
+    } else if(dow === 3 || dow === 6){
+      sel.value = 'cristodearanza';
+    }
+  });
+  mostrarToast('⚡ Cronograma precargado — ajuste cualquier unidad si cambió y pulse Guardar turno', 'exito');
+}
+
+async function operGuardarAsignacionParroquias(){
+  if(!(DB_READY && supabase)){ mostrarToast('Sin conexión a la base', 'error'); return; }
+  var f = (document.getElementById('oper-asig-fecha')||{}).value || fechaVE();
+  var t = (document.getElementById('oper-asig-turno')||{}).value || 'diurno';
+  var btn = document.getElementById('oper-asig-btn-save');
+  if(btn){ btn.disabled = true; btn.textContent = 'Guardando…'; }
+  try{
+    var cams = _operUnidadesCompactadoras();
+    var upserts = [], borrar = [], extrasSync = [];
+    cams.forEach(function(c){
+      var slug = (document.getElementById('asig-parr-'+c)||{}).value || '';
+      var zRaw = (document.getElementById('asig-zona-'+c)||{}).value || '';
+      var zNum = zRaw ? parseInt(zRaw, 10) : null;
+      if(!slug){ borrar.push(c); return; }
+      var meta = _PARROQUIAS_MCBO.find(function(x){ return x.slug===slug; });
+      var nom = meta ? meta.nombre : slug;
+      if(meta && !meta.base) extrasSync.push({ slug: slug, nombre: nom.replace(/^Parroquia\s+/i,'') });
+      upserts.push({
+        fecha: f, turno: t, cam: c,
+        parroquia_slug: slug,
+        parroquia_nombre: nom,
+        zona: (isFinite(zNum) && zNum > 0) ? zNum : null,
+        asignado_por: (SESION && SESION.nombre) || 'operativo',
+        updated_at: new Date().toISOString()
+      });
+    });
+
+    if(borrar.length){
+      await supabase.from('asignacion_parroquia_turno').delete().eq('fecha', f).eq('turno', t).in('cam', borrar);
+    }
+    if(upserts.length){
+      var res = await supabase.from('asignacion_parroquia_turno').upsert(upserts, { onConflict: 'fecha,turno,cam' }).select();
+      if(res && res.error){ mostrarToast('No se pudo guardar: '+res.error.message, 'error'); return; }
+    }
+    // Si se asignó alguna parroquia fuera de las 5 base (ej. noche/domingo), disparar sync IMAU en segundo plano
+    if(extrasSync.length){
+      fetch(SUPA_URL + '/functions/v1/imau-sync', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ parroquias: extrasSync })
+      }).catch(function(){});
+    }
+    try{ audit('asignacion_parroquia_turno', f+' ('+t+'): '+upserts.length+' unidades asignadas'); }catch(e){}
+    mostrarToast('✅ Asignación de parroquias guardada ('+upserts.length+' unidades)', 'exito');
+  }catch(e){
+    mostrarToast('Error al guardar: '+(e&&e.message||e), 'error');
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = '💾 Guardar turno'; }
+  }
 }
 
 // ── HISTÓRICO OPERATIVO (kilometrajes, cm gasoil, litros equivalentes, chofer y unidad) ──

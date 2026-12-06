@@ -2393,6 +2393,41 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       <div class="card"><div class="sh"><div class="st">🔔 Alertas de mantenimiento</div></div><div style="font-size:12px;color:var(--text3);padding:6px 0">Todas las alertas (servicio, preventivos, vencidos y por vencer) están unificadas en el tab <b>⏰ Preventivo</b>.</div><button class="btn btn-s btn-sm" onclick="switchKmTab('prog')">Ir a ⏰ Preventivo</button></div>
     </div>
     <div class="tw"><table><thead><tr><th>Camion</th><th>Chofer</th><th>Km Actual</th><th>Última act.</th><th>Nota</th><th></th></tr></thead><tbody id="tb-km"></tbody></table></div>
+
+    <!-- HORÓMETRO DE MOTOR Y SERVICIO DUAL (KM U HORAS) -->
+    <div class="card" id="card-km-horometro" style="margin-top:12px">
+      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div>
+          <div class="st">⏱️ Horómetro de Motor y Servicio por Horas (GPS Ignición)</div>
+          <div style="font-size:11px;color:var(--text3);margin-top:2px">Mantenimiento dual de flota pesada: avisa por <b>Kilómetros o por Horas de motor</b> (lo que ocurra primero).</div>
+        </div>
+        <button type="button" class="btn btn-s btn-xs" onclick="cargarHorometroFlotaOficina(true)">🔄 Actualizar horas</button>
+      </div>
+      <details id="guia-km-horometro" ontoggle="try{localStorage.setItem('guia_km_horometro',this.open?'1':'0')}catch(e){}" style="margin:8px 0 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--text2)">
+        <summary style="cursor:pointer;font-weight:700;color:var(--text1);user-select:none">📘 Instructivo Operativo — Horómetro de Motor</summary>
+        <div style="margin-top:6px;line-height:1.5">
+          <div><b>Finalidad:</b> Controlar el desgaste real del motor y sistema hidráulico de las compactadoras, sumando automáticamente las horas con motor encendido reportadas por el GPS.</div>
+          <div style="margin-top:3px"><b>Procedimiento:</b> 1) Revise las horas del día y acumuladas. 2) Use <b>⚙️ Calibrar / Servicio</b> para fijar la lectura inicial de horas o registrar un cambio de aceite por horas (ej. cada 250 h).</div>
+          <div style="margin-top:3px"><b>Responsables habituales:</b> Jefe de Taller, Mecánico y Gerencia de Operaciones.</div>
+        </div>
+      </details>
+      <div class="tw">
+        <table>
+          <thead>
+            <tr>
+              <th>Unidad</th>
+              <th style="text-align:right">Motor Hoy</th>
+              <th style="text-align:right">Acumulado</th>
+              <th style="text-align:right">Últ. Servicio</th>
+              <th style="text-align:right">Intervalo</th>
+              <th>Estado por Horas</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="tb-horometro-flota"><tr><td colspan="7" style="text-align:center;color:var(--text3)">Cargando horómetro…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
   </div>
   <div id="tab-km-lav" style="display:none">
     <div class="g2" style="margin-bottom:10px">
@@ -3385,7 +3420,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261125-ciclo-pago-a-pago-20261206-req-presupuesto-fase1"></script>
+<script src="app.js?v=20261125-ciclo-pago-a-pago-expedientes-20261126-20261206-req-presupuesto-fase2"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">
@@ -3666,6 +3701,36 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       <div id="oper-flota-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px">
         <div style="color:var(--text3);font-size:12px;padding:16px;grid-column:1/-1;text-align:center">Cargando unidades de la flota...</div>
       </div>
+    </div>
+
+    <!-- SECCIÓN 1A-BIS: ASIGNACIÓN RÁPIDA DE PARROQUIA POR UNIDAD Y TURNO -->
+    <div class="card" id="oper-asig-parroquias-card" style="margin-bottom:16px;padding:16px 20px">
+      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <div>
+          <div class="st" style="font-size:15px;display:flex;align-items:center;gap:6px">
+            <span>🗺️</span> Asignación de Parroquia por Unidad y Turno (App Chofer + Denuncias IMAU)
+          </div>
+          <div style="font-size:12px;color:var(--text3);margin-top:2px">Define qué parroquia y puntos críticos IMAU ve cada chofer en su mapa de cabina (incluye turnos nocturnos y domingos a discreción).</div>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <input type="date" id="oper-asig-fecha" class="fc" style="width:auto;padding:5px 8px;font-size:12px" onchange="operCargarAsignacionParroquias()">
+          <select id="oper-asig-turno" class="fc" style="width:auto;padding:5px 8px;font-size:12px" onchange="operCargarAsignacionParroquias()">
+            <option value="diurno">☀️ Turno Diurno</option>
+            <option value="nocturno">🌙 Turno Nocturno</option>
+          </select>
+          <button type="button" class="btn btn-s btn-xs" onclick="operPrecargarCronograma()">⚡ Precargar cronograma</button>
+          <button type="button" class="btn btn-g btn-xs" id="oper-asig-btn-save" onclick="operGuardarAsignacionParroquias()">💾 Guardar turno</button>
+        </div>
+      </div>
+      <details id="guia-oper-asig" ontoggle="try{localStorage.setItem('guia_oper_asig',this.open?'1':'0')}catch(e){}" style="margin-bottom:10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--text2)">
+        <summary style="cursor:pointer;font-weight:700;color:var(--text1);user-select:none">📘 Instructivo Operativo — Asignación de Rutas y Parroquias</summary>
+        <div style="margin-top:6px;line-height:1.5">
+          <div><b>Finalidad:</b> Conectar cada camión con su parroquia del turno para que el chofer vea en vivo sus calles pendientes y las denuncias de la Alcaldía (IMAU).</div>
+          <div style="margin-top:3px"><b>Procedimiento:</b> 1) Elija fecha y turno (diurno o nocturno). 2) De lunes a sábado puede pulsar <b>⚡ Precargar cronograma</b> y ajustar cualquier unidad; en noches y domingos elija las parroquias indicadas por la Alcaldía. 3) Pulse <b>💾 Guardar turno</b>.</div>
+          <div style="margin-top:3px"><b>Responsables habituales:</b> Jefe Operativo, Supervisor de Ruta y Gerencia.</div>
+        </div>
+      </details>
+      <div id="oper-asig-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px"></div>
     </div>
 
     <!-- SECCIÓN 1B: HISTÓRICO DE JORNADAS, KILOMETRAJES Y COMBUSTIBLE -->

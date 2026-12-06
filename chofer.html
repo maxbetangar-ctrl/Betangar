@@ -8,6 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Betangar">
 <link rel="manifest" href="/chofer-manifest.json">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <title>Betangar — Chofer</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
@@ -23,7 +24,7 @@ body{background:#0f1923;color:#fff;font-family:-apple-system,BlinkMacSystemFont,
 
 /* ── TABS ── */
 .tabs{display:flex;background:#111c26;border-bottom:1px solid rgba(255,255,255,.08);}
-.tab{flex:1;padding:12px 8px;text-align:center;font-size:12px;font-weight:700;color:rgba(255,255,255,.4);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;letter-spacing:.5px;text-transform:uppercase;}
+.tab{flex:1;padding:11px 4px;text-align:center;font-size:11px;font-weight:700;color:rgba(255,255,255,.45);cursor:pointer;border-bottom:2px solid transparent;transition:all .2s;letter-spacing:.2px;text-transform:uppercase;white-space:nowrap;}
 .tab.active{color:#7dc941;border-bottom-color:#7dc941;}
 .tab-page{display:none;flex:1;flex-direction:column;}
 .tab-page.active{display:flex;flex-direction:column;}
@@ -245,9 +246,16 @@ body{background:#0f1923;color:#fff;font-family:-apple-system,BlinkMacSystemFont,
   <!-- TABS -->
   <div class="tabs">
     <div class="tab active" id="tab-viajes-btn" onclick="switchTab('viajes')">🚛 Viajes</div>
-    <div class="tab" id="tab-checklist-btn" onclick="switchTab('checklist')">📋 Checklist</div>
+    <div class="tab" id="tab-ruta-btn" onclick="switchTab('ruta')">🗺️ Ruta</div>
+    <div class="tab" id="tab-checklist-btn" onclick="switchTab('checklist')">📋 Check</div>
     <div class="tab" id="tab-entrega-btn" onclick="switchTab('entrega')">📦 Entrega</div>
     <div class="tab" id="tab-surtir-btn" onclick="switchTab('surtir')">⛽ Surtir</div>
+  </div>
+
+  <!-- ══════ CONFIRMACIÓN CRUZADA DE TRASVASE ENTRE UNIDADES ══════ -->
+  <div id="trasvase-conf-banner" style="display:none;margin:8px 10px 0;background:rgba(244,163,0,.14);border:1.5px solid #f4a300;border-radius:12px;padding:11px 13px">
+    <div style="font-size:13px;font-weight:800;color:#ffd275">🔁 Trasvase pendiente de su confirmación</div>
+    <div id="trasvase-conf-lista" style="margin-top:6px"></div>
   </div>
 
   <!-- ══════ AVISO A LA UNIDAD (temporal, caduca solo) ══════
@@ -300,6 +308,61 @@ body{background:#0f1923;color:#fff;font-family:-apple-system,BlinkMacSystemFont,
   </div>
 
   <!-- ══════ TAB VIAJES ══════ -->
+  <!-- ══════ TAB RUTA / TABLERO DE CABINA EN VIVO ══════ -->
+  <div class="tab-page" id="tab-ruta">
+    <div class="content">
+      <div class="card" style="background:#12233b;border:1px solid #24405f;border-radius:12px;padding:12px 14px;margin-bottom:10px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:8px;flex-wrap:wrap">
+          <div style="font-weight:800;font-size:15px;color:#fff" id="ruta-titulo">🗺️ Ruta del turno</div>
+          <div style="display:flex;gap:6px">
+            <button type="button" id="ruta-btn-wake" onclick="rutaToggleWakeLock()" style="background:#0e2038;color:#9fb3c8;border:1px solid #24405f;border-radius:8px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer">🔆 Pantalla fija</button>
+            <button type="button" onclick="rutaToggleGuia()" style="background:#0e2038;color:#9fb3c8;border:1px solid #24405f;border-radius:8px;padding:4px 8px;font-size:11px;font-weight:700;cursor:pointer">❓ Guía</button>
+            <button type="button" onclick="cargarRutaTurno(true)" style="background:#1e3a5f;color:#7dc941;border:1px solid #7dc941;border-radius:8px;padding:4px 9px;font-size:11px;font-weight:700;cursor:pointer">🔄</button>
+          </div>
+        </div>
+
+        <div id="ruta-guia-box" style="display:none;background:#0b192c;border:1px solid #24405f;border-radius:10px;padding:10px 12px;margin-bottom:10px;font-size:12px;color:#cfe0f0;line-height:1.45">
+          <b>Finalidad:</b> Ver en vivo su recorrido realizado, las calles pendientes de su zona, su velocidad y los puntos críticos de la Alcaldía (IMAU).<br>
+          <b>Procedimiento:</b> 1) Active «🔆 Pantalla fija» si lleva el teléfono en soporte · 2) En verde ve lo recorrido y en naranja punteado lo pendiente · 3) Toque cualquier punto crítico para ir o marcarlo atendido con foto en vivo.<br>
+          <b>Responsables:</b> Chofer de la unidad y Supervisor Operativo.
+        </div>
+
+        <!-- Tablero grande de cabina: Velocidad + Cobertura -->
+        <div style="display:grid;grid-template-columns:110px 1fr;gap:8px;margin-bottom:10px">
+          <div style="background:#0b1422;border:1px solid #24405f;border-radius:10px;padding:8px;text-align:center">
+            <div id="ruta-vel-num" style="font-size:28px;font-weight:900;color:#7dc941;line-height:1;font-family:monospace">0</div>
+            <div style="font-size:10px;color:#9fb3c8;margin-top:3px" id="ruta-vel-fuente">km/h · en vivo</div>
+          </div>
+          <div style="background:#0b1422;border:1px solid #24405f;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column;justify-content:center">
+            <div id="ruta-parroquia-txt" style="font-size:13px;font-weight:800;color:#fff">Cargando parroquia…</div>
+            <div id="ruta-prog-txt" style="font-size:12px;color:#9fb3c8;margin-top:3px">Consultando recorrido GPS…</div>
+            <div style="height:6px;background:#1a2940;border-radius:4px;margin-top:6px;overflow:hidden"><div id="ruta-prog-bar" style="height:100%;width:0%;background:#7dc941;transition:width .3s"></div></div>
+          </div>
+        </div>
+
+        <!-- Avisos honestos (respaldo GPS móvil o caída IMAU) -->
+        <div id="ruta-avisos-box" style="display:none;font-size:11px;background:#1e293b;border:1px solid #475569;border-radius:8px;padding:7px 10px;color:#fbbf24;margin-bottom:8px"></div>
+
+        <!-- Mapa Leaflet oscuro -->
+        <div id="ruta-mapa" style="height:330px;width:100%;border-radius:10px;border:1px solid #24405f;background:#0b0e14;overflow:hidden"></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:#9fb3c8;margin-top:8px">
+          <span><b style="color:#2bd98b">━━</b> Ya recorrido</span>
+          <span><b style="color:#ff9f43">╌╌</b> Calle pendiente</span>
+          <span>🔴🟠🟡 Denuncia IMAU</span>
+        </div>
+      </div>
+
+      <!-- Lista accionable de puntos críticos IMAU -->
+      <div class="card" style="background:#12233b;border:1px solid #24405f;border-radius:12px;padding:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div style="font-weight:800;color:#fff;font-size:14px">📍 Puntos críticos IMAU en su zona</div>
+          <span id="ruta-imau-badge" style="font-size:11px;font-weight:800;padding:2px 8px;border-radius:12px;background:#0e2038;color:#9fb3c8">—</span>
+        </div>
+        <div id="ruta-imau-lista" style="font-size:12px;color:#9fb3c8">Consultando puntos críticos…</div>
+      </div>
+    </div>
+  </div>
+
   <!-- ══════ TAB SURTIR (combustible: 4 operaciones con foto obligatoria) ══════ -->
   <div class="tab-page" id="tab-surtir">
     <div class="content">
@@ -770,6 +833,7 @@ body{background:#0f1923;color:#fff;font-family:-apple-system,BlinkMacSystemFont,
 <!-- Qué decirle a la persona cuando el teléfono niega cámara o ubicación. Misma pieza en todos los productos. -->
 <script src="permisos.js?v=20260811-medir"></script>
 <script src="nativo-bridge.js?v=20261206"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <script>
 // CRÍTICO: guardar la librería ANTES de que `var supabase` (global, más abajo) sobrescriba
 // window.supabase con null. Ese choque de nombres dejaba el cliente sin crear → NADA subía.
@@ -1925,6 +1989,7 @@ function arrancarApp(){
 
   // Conectar Supabase
   iniciarSupabase();
+  setTimeout(function(){ cargarHorometroCam(false); surSincronizarHoyDB(); cargarTrasvasesPendientes(); }, 600);
 
   // Monitorear conexión
   window.addEventListener('online',  function(){ verificarConexion(); sincronizarCola(); });
@@ -2211,11 +2276,12 @@ function actualizarConexion(online){
 
 // ── TABS ──
 function switchTab(tab){
-  ['viajes','checklist','entrega','surtir'].forEach(function(t){
+  ['viajes','ruta','checklist','entrega','surtir'].forEach(function(t){
     var pg=document.getElementById('tab-'+t), bt=document.getElementById('tab-'+t+'-btn');
     if(pg)pg.classList.toggle('active', t===tab);
     if(bt)bt.classList.toggle('active', t===tab);
   });
+  if(tab==='ruta'){ cargarRutaTurno(false); rutaIniciarVelVivo(); setTimeout(function(){ if(RUTA_MAP) RUTA_MAP.invalidateSize(); }, 180); }
   if(tab==='checklist') renderChecklistModo();
   if(tab==='entrega') renderEntregasHoy();
   if(tab==='surtir'){ surRenderHoy(); surPintarPide(); surSincronizarHoyDB(); }   // el botón dice qué falta y sincroniza con BD
@@ -3098,7 +3164,7 @@ async function surGuardar(){
       lblOp = SUR_TANQUE_LBL[tq] || tq;
       row = {
         id:(cam||'X')+'-S-'+hoy+'-'+tq.replace(/[^A-Za-z0-9]/g,'').slice(0,10)+'-'+String(lit).replace('.','_')+'-'+bloque10m,
-        fecha:hoy, hora:horaTxt, turno:turnoAct,
+        fecha:hoy, hora:horaTxt, turno:(typeof CL_TURNO!=='undefined'&&CL_TURNO?CL_TURNO:'diurno'),
         cam:cam||'', chofer:chofer||'', tanque:tq, litros:lit, costo_litro_usd:null,
         foto_url:fotoUrl, lat:(SUR_GPS?SUR_GPS.lat:null), lng:(SUR_GPS?SUR_GPS.lng:null),
         precision_gps:(SUR_GPS?SUR_GPS.acc:null), nota:notaTxt, token:tok
@@ -3165,10 +3231,11 @@ async function surGuardar(){
   finally{ btn.disabled=false; btn.textContent=t0; surPintarPide(); }
 }
 async function surSincronizarHoyDB(){
-  if(!isOnline || !supabase || !cam || !hoy) return;
+  if(!supabase || !cam || !hoy) return;
   try{
     var r = await supabase.rpc('chofer_combustible_hoy', { p_cam: cam, p_fecha: hoy });
     if(r && !r.error && r.data && r.data.ok){
+      if(!isOnline) actualizarConexion(true);
       if(r.data.tanque_costo != null) SUR_TANQUE_COSTO = parseFloat(r.data.tanque_costo) || null;
       if(Array.isArray(r.data.items)){
         SUR_HOY = r.data.items;
@@ -3205,13 +3272,14 @@ async function cargarHorometroCam(manual){
   var elRa=document.getElementById('hor-ralenti');
   var elMe=document.getElementById('hor-meta');
   if(!elOn || !cam) return;
-  if(!isOnline || !supabase){
+  if(!supabase){
     if(elMe) elMe.innerHTML='<span>📵 Sin conexión para consultar el horómetro GPS</span>';
     return;
   }
   try{
     var r = await supabase.rpc('chofer_horometro_cam', { p_cam: cam });
     if(r && !r.error && r.data && r.data.ok){
+      if(!isOnline) actualizarConexion(true);
       var d = r.data;
       elOn.textContent = _fmtHorasMin(d.min_encendido);
       if(elMa) elMa.textContent = _fmtHorasMin(d.min_marcha);
@@ -3235,8 +3303,350 @@ async function cargarHorometroCam(manual){
     if(elMe) elMe.innerHTML='<span>⚠️ Sin conexión con el horómetro</span>';
   }
 }
-setInterval(function(){ if(cam && isOnline) cargarHorometroCam(false); }, 60000);
-setTimeout(function(){ if(cam){ cargarHorometroCam(false); surSincronizarHoyDB(); } }, 2500);
+setInterval(function(){ if(cam && isOnline){ cargarHorometroCam(false); cargarTrasvasesPendientes(); } }, 60000);
+setTimeout(function(){ if(cam){ cargarHorometroCam(false); surSincronizarHoyDB(); cargarTrasvasesPendientes(); } }, 2500);
+
+// ══════════════════════════════════════════════════════════════════════════════
+// CONFIRMACIÓN CRUZADA DE TRASVASES ENTRE UNIDADES
+// ══════════════════════════════════════════════════════════════════════════════
+var TRS_AVISADOS = {};
+async function cargarTrasvasesPendientes(){
+  var ban = document.getElementById('trasvase-conf-banner');
+  var lst = document.getElementById('trasvase-conf-lista');
+  if(!ban || !lst || !cam || !supabase) return;
+  try{
+    var r = await supabase.rpc('chofer_trasvases_pendientes', { p_cam: cam });
+    var arr = (r && !r.error && Array.isArray(r.data)) ? r.data : [];
+    if(!arr.length){ ban.style.display='none'; return; }
+    ban.style.display='block';
+    arr.forEach(function(t){
+      if(!TRS_AVISADOS[t.id]){
+        TRS_AVISADOS[t.id] = 1;
+        if(window.MaxwareBridge) window.MaxwareBridge.notificarAlerta('🔁 Confirmar trasvase', (t.registrado_cam||'Otra unidad')+' registró '+t.litros+' L con su unidad.');
+      }
+    });
+    lst.innerHTML = arr.map(function(t){
+      var accionTxt = (t.cam_destino===cam)
+        ? ('<b>'+t.cam_origen+'</b> declaró haberle pasado <b>'+_fmtVE(parseFloat(t.litros)||0,2)+' L</b> a su unidad')
+        : ('<b>'+t.cam_destino+'</b> declaró haber recibido <b>'+_fmtVE(parseFloat(t.litros)||0,2)+' L</b> desde su unidad');
+      return '<div style="background:rgba(0,0,0,.25);border-radius:8px;padding:9px;margin-top:6px;font-size:12px;color:#fff">' +
+        '<div>'+accionTxt+' ('+(t.hora||'')+')</div>' +
+        (t.foto_url ? '<div style="margin-top:5px"><a href="#" onclick="_entVerFotoCh(\''+t.foto_url+'\');return false;" style="color:#7dc941;font-weight:700">📷 Ver foto cargada</a></div>' : '') +
+        '<div style="display:flex;gap:8px;margin-top:8px">' +
+          '<button type="button" onclick="confirmarTrasvaseOtro(\''+t.id+'\',\'confirmado\')" style="flex:1;background:#2bd98b;color:#052818;border:none;border-radius:8px;padding:8px;font-weight:800;cursor:pointer">✅ Confirmar</button>' +
+          '<button type="button" onclick="confirmarTrasvaseOtro(\''+t.id+'\',\'observado\')" style="flex:1;background:#ef4444;color:#fff;border:none;border-radius:8px;padding:8px;font-weight:800;cursor:pointer">⚠️ No coincide</button>' +
+        '</div></div>';
+    }).join('');
+  }catch(e){}
+}
+async function confirmarTrasvaseOtro(id, estado){
+  var nota = '';
+  if(estado==='observado'){
+    nota = prompt('Indique por qué no coincide (ej. litros distintos o no ocurrió):') || '';
+    if(!nota.trim()) return;
+  }
+  try{
+    var r = await supabase.rpc('chofer_trasvase_confirmar', { p: { id:id, estado:estado, chofer:chofer||cam, nota:nota } });
+    if(r && r.error){ mostrarToast('No se pudo guardar: '+r.error.message, 'error'); return; }
+    mostrarToast(estado==='confirmado' ? '✅ Trasvase confirmado' : '⚠️ Observación enviada a oficina', 'exito');
+    cargarTrasvasesPendientes();
+    surSincronizarHoyDB();
+  }catch(e){ mostrarToast('Error de red al confirmar', 'error'); }
+}
+
+// ══════════════════════════════════════════════════════════════════════════════
+// MÓDULO RUTA / TABLERO DE CABINA EN VIVO (Mapa + Velocímetro + IMAU + Respaldo)
+// ══════════════════════════════════════════════════════════════════════════════
+var RUTA_MAP = null, RUTA_LAYER = null, RUTA_POS_MARKER = null;
+var RUTA_WAKE_ON = false, RUTA_WATCH_ID = null;
+var RUTA_DATA = null, RUTA_ULT_MOVIL_PUSH = 0, RUTA_IMAU_AVISADOS = {};
+
+function rutaToggleGuia(){
+  var box=document.getElementById('ruta-guia-box'); if(!box) return;
+  var ab=(box.style.display==='none' || !box.style.display);
+  box.style.display = ab ? 'block' : 'none';
+  try{ localStorage.setItem('btg_guia_ruta', ab ? '1' : '0'); }catch(e){}
+}
+async function rutaToggleWakeLock(){
+  RUTA_WAKE_ON = !RUTA_WAKE_ON;
+  if(window.MaxwareBridge) await window.MaxwareBridge.activarPantallaFija(RUTA_WAKE_ON);
+  var b=document.getElementById('ruta-btn-wake');
+  if(b){
+    b.style.borderColor = RUTA_WAKE_ON ? '#7dc941' : '#24405f';
+    b.style.color = RUTA_WAKE_ON ? '#7dc941' : '#9fb3c8';
+    b.textContent = RUTA_WAKE_ON ? '🔆 Pantalla activa' : '🔆 Pantalla fija';
+  }
+  mostrarToast(RUTA_WAKE_ON ? '🔆 La pantalla no se apagará mientras lleve el mapa abierto' : 'Pantalla fija desactivada', 'exito');
+}
+
+function _distMetrosRapida(lat1, lon1, lat2, lon2){
+  var dx = (lat2 - lat1) * 111320;
+  var dy = (lon2 - lon1) * 111320 * Math.cos((lat1 * Math.PI) / 180);
+  return Math.sqrt(dx*dx + dy*dy);
+}
+
+function _calleCubiertaPorRastro(geom, rastro){
+  if(!Array.isArray(geom) || !geom.length || !Array.isArray(rastro) || !rastro.length) return false;
+  var cubiertos = 0;
+  for(var i=0;i<geom.length;i++){
+    var p = geom[i]; if(!Array.isArray(p) || p.length<2) continue;
+    var ok = false;
+    for(var j=0;j<rastro.length;j++){
+      var r = rastro[j];
+      if(Math.abs(p[0]-r[0]) > 0.00045 || Math.abs(p[1]-r[1]) > 0.00045) continue;
+      if(_distMetrosRapida(p[0], p[1], r[0], r[1]) <= 42){ ok = true; break; }
+    }
+    if(ok) cubiertos++;
+  }
+  return cubiertos >= Math.max(1, Math.ceil(geom.length * 0.5));
+}
+
+function _asegurarMapaRuta(){
+  if(RUTA_MAP || typeof L === 'undefined') return RUTA_MAP;
+  var el = document.getElementById('ruta-mapa'); if(!el) return null;
+  RUTA_MAP = L.map(el, { zoomControl: true, attributionControl: false }).setView([10.665, -71.64], 13);
+  L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    subdomains: 'abcd', maxZoom: 19
+  }).addTo(RUTA_MAP);
+  RUTA_LAYER = L.layerGroup().addTo(RUTA_MAP);
+  return RUTA_MAP;
+}
+
+function rutaIniciarVelVivo(){
+  if(RUTA_WATCH_ID !== null || !navigator.geolocation) return;
+  RUTA_WATCH_ID = navigator.geolocation.watchPosition(function(pos){
+    var lat = pos.coords.latitude, lng = pos.coords.longitude, acc = pos.coords.accuracy || 25;
+    var spMs = pos.coords.speed;
+    if(spMs !== null && spMs !== undefined && spMs >= 0){
+      var kmh = Math.round(spMs * 3.6);
+      var vEl = document.getElementById('ruta-vel-num');
+      var fEl = document.getElementById('ruta-vel-fuente');
+      if(vEl){ vEl.textContent = String(kmh); vEl.style.color = kmh > 65 ? '#ff6157' : (kmh > 50 ? '#ffc24a' : '#7dc941'); }
+      if(fEl) fEl.textContent = kmh > 65 ? '⚠️ reduzca vel.' : 'km/h · móvil';
+    }
+    if(RUTA_MAP){
+      if(!RUTA_POS_MARKER){
+        RUTA_POS_MARKER = L.circleMarker([lat, lng], { radius: 8, color: '#fff', weight: 2, fillColor: '#3b82f6', fillOpacity: 1 }).addTo(RUTA_MAP);
+      } else {
+        RUTA_POS_MARKER.setLatLng([lat, lng]);
+      }
+    }
+    // Alerta de proximidad (<400 m) a puntos críticos IMAU pendientes
+    if(RUTA_DATA && Array.isArray(RUTA_DATA.puntos_imau)){
+      RUTA_DATA.puntos_imau.forEach(function(pt){
+        if(pt.estado !== 'pendiente' || RUTA_IMAU_AVISADOS[pt.id]) return;
+        var d = _distMetrosRapida(lat, lng, pt.lat, pt.lng);
+        if(d <= 400){
+          RUTA_IMAU_AVISADOS[pt.id] = 1;
+          var msg = 'Punto crítico a '+Math.round(d)+' m'+(pt.reportado_por ? (' · '+pt.reportado_por) : '');
+          mostrarToast('📍 '+msg, 'warn');
+          if(window.MaxwareBridge) window.MaxwareBridge.notificarAlerta('📍 Punto crítico cercano', msg);
+        }
+      });
+    }
+    // Respaldo GPS móvil hacia Supabase si el GPS del camión está sin señal (>15 min)
+    var ahora = Date.now();
+    if(RUTA_DATA && RUTA_DATA.usa_respaldo_movil && isOnline && supabase && acc <= 80 && (ahora - RUTA_ULT_MOVIL_PUSH > 20000)){
+      RUTA_ULT_MOVIL_PUSH = ahora;
+      supabase.rpc('chofer_gps_movil_guardar', {
+        p: { cam: cam, lat: lat, lng: lng, velocidad: (spMs!=null && spMs>=0 ? Math.round(spMs*3.6) : null), precision_gps: acc, chofer: chofer||'', turno: (typeof CL_TURNO!=='undefined'&&CL_TURNO?CL_TURNO:'diurno') }
+      }).catch(function(){});
+    }
+  }, function(){}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 });
+}
+
+async function cargarRutaTurno(manual){
+  var mp = _asegurarMapaRuta();
+  if(!cam || !supabase) return;
+  try{
+    var turnoAct = (typeof CL_TURNO!=='undefined' && CL_TURNO) ? CL_TURNO : 'diurno';
+    var r = await supabase.rpc('chofer_ruta_del_turno', { p_cam: cam, p_fecha: hoy, p_turno: turnoAct });
+    if(!r || r.error || !r.data || !r.data.ok){
+      mostrarToast('No se pudo cargar la ruta del turno', 'error'); return;
+    }
+    var d = r.data;
+    RUTA_DATA = d;
+
+    var pEl = document.getElementById('ruta-parroquia-txt');
+    var prEl = document.getElementById('ruta-prog-txt');
+    var bar = document.getElementById('ruta-prog-bar');
+    var avBox = document.getElementById('ruta-avisos-box');
+
+    var nomParr = d.parroquia_nombre ? d.parroquia_nombre.replace(/^Parroquia\s+/i, '') : 'A discreción de Alcaldía';
+    if(pEl) pEl.textContent = nomParr + (d.zona ? (' · Zona '+d.zona) : '');
+
+    // Velocidad de respaldo desde el camión si el celular aún no midió
+    if(Array.isArray(d.rastro) && d.rastro.length){
+      var ultP = d.rastro[d.rastro.length - 1];
+      var fEl = document.getElementById('ruta-vel-fuente');
+      if(fEl && fEl.textContent.indexOf('móvil') < 0){
+        var vEl = document.getElementById('ruta-vel-num');
+        if(vEl) vEl.textContent = String(Math.round(ultP[2] || 0));
+        fEl.textContent = 'km/h · GPS camión';
+      }
+    }
+
+    // Avisos honestos (caída IMAU o respaldo móvil)
+    var avisos = [];
+    if(d.usa_respaldo_movil) avisos.push('📱 GPS del camión sin señal reciente: usando respaldo del teléfono mientras esta pantalla esté abierta.');
+    if(Array.isArray(d.sync_imau)){
+      d.sync_imau.forEach(function(s){
+        if(!s.ok || (s.age_min != null && s.age_min > 60)){
+          avisos.push('⚠️ Sin conexión fresca con IMAU en '+s.nombre+' ('+(s.error_msg || ('hace '+s.age_min+' min'))+').');
+        }
+      });
+    }
+    if(avBox){
+      avBox.style.display = avisos.length ? 'block' : 'none';
+      avBox.innerHTML = avisos.join('<br>');
+    }
+
+    // Dibujar en el mapa
+    if(mp && RUTA_LAYER){
+      RUTA_LAYER.clearLayers();
+      var boundsPts = [];
+
+      // 1) Polígono(s) de la parroquia
+      (d.parroquias || []).forEach(function(pr){
+        if(Array.isArray(pr.poligono) && pr.poligono.length){
+          L.polygon(pr.poligono, { color: '#5aa2ff', weight: 2, fillColor: '#5aa2ff', fillOpacity: 0.05 }).addTo(RUTA_LAYER);
+          pr.poligono.forEach(function(pt){ if(Array.isArray(pt) && pt.length>=2) boundsPts.push([pt[0], pt[1]]); });
+        }
+      });
+
+      // 2) Calles de la zona (verde = ya pasada, naranja punteada = pendiente)
+      var calles = Array.isArray(d.calles_zona) ? d.calles_zona : [];
+      var rastro = Array.isArray(d.rastro) ? d.rastro : [];
+      var hechas = 0;
+      calles.forEach(function(c){
+        if(!Array.isArray(c.geom) || c.geom.length < 2) return;
+        var okC = _calleCubiertaPorRastro(c.geom, rastro);
+        if(okC) hechas++;
+        L.polyline(c.geom, {
+          color: okC ? '#2bd98b' : '#ff9f43',
+          weight: okC ? 4 : 3,
+          opacity: okC ? 0.9 : 0.75,
+          dashArray: okC ? null : '6,6'
+        }).addTo(RUTA_LAYER);
+      });
+
+      if(calles.length > 0){
+        var pct = Math.round((hechas / calles.length) * 100);
+        if(prEl) prEl.textContent = 'Calles hechas: '+hechas+' de '+calles.length+' ('+pct+'%) · Faltan '+(calles.length - hechas);
+        if(bar) bar.style.width = pct+'%';
+      } else {
+        if(prEl) prEl.textContent = rastro.length ? ('Rastro activo hoy ('+rastro.length+' puntos GPS)') : 'Sin puntos de recorrido aún en este turno';
+        if(bar) bar.style.width = rastro.length ? '100%' : '0%';
+      }
+
+      // 3) Rastro real del camión / respaldo
+      if(rastro.length >= 2){
+        var latlngs = rastro.map(function(p){ return [p[0], p[1]]; });
+        L.polyline(latlngs, { color: '#2bd98b', weight: 4, opacity: 0.95 }).addTo(RUTA_LAYER);
+        var u = latlngs[latlngs.length - 1];
+        L.circleMarker(u, { radius: 7, color: '#052818', weight: 2, fillColor: '#2bd98b', fillOpacity: 1 })
+          .bindPopup('<b>'+cam+'</b><br>Última posición registrada')
+          .addTo(RUTA_LAYER);
+        boundsPts.push(u);
+      }
+
+      // 4) Pines de Puntos Críticos IMAU
+      (d.puntos_imau || []).forEach(function(pt){
+        var atend = (pt.estado === 'atendido_betangar');
+        var col = atend ? '#2bd98b' : (pt.nivel >= 2 ? '#ff6157' : (pt.nivel === 1 ? '#ff9f43' : '#ffd32a'));
+        var mk = L.circleMarker([pt.lat, pt.lng], {
+          radius: atend ? 7 : 9,
+          color: '#fff',
+          weight: 2,
+          fillColor: col,
+          fillOpacity: 0.95
+        }).addTo(RUTA_LAYER);
+        mk.bindPopup(
+          '<b>'+(atend ? '✅ Atendido' : '🚨 Punto crítico IMAU')+'</b><br>' +
+          (pt.reportado_por ? ('Reportó: '+pt.reportado_por+'<br>') : '') +
+          (pt.fecha_reporte_txt || '') + '<br>' +
+          '<a href="https://www.google.com/maps/search/?api=1&query='+pt.lat+','+pt.lng+'" target="_blank" rel="noopener">📍 Abrir en Google Maps</a>'
+        );
+        boundsPts.push([pt.lat, pt.lng]);
+      });
+
+      if(boundsPts.length && !RUTA_MAP._yaEncuadro){
+        RUTA_MAP._yaEncuadro = true;
+        try{ RUTA_MAP.fitBounds(boundsPts, { padding: [18, 18], maxZoom: 16 }); }catch(e){}
+      }
+    }
+
+    // Renderizar lista de puntos IMAU debajo del mapa
+    var iBadge = document.getElementById('ruta-imau-badge');
+    var iLista = document.getElementById('ruta-imau-lista');
+    var pts = Array.isArray(d.puntos_imau) ? d.puntos_imau : [];
+    var pendCnt = pts.filter(function(x){ return x.estado === 'pendiente'; }).length;
+    if(iBadge){
+      iBadge.textContent = pendCnt + ' pendiente(s)';
+      iBadge.style.background = pendCnt > 0 ? 'rgba(239,68,68,.2)' : 'rgba(43,217,139,.18)';
+      iBadge.style.color = pendCnt > 0 ? '#fca5a5' : '#7dc941';
+    }
+    if(iLista){
+      if(!pts.length){
+        iLista.innerHTML = avisos.length
+          ? '<span style="color:#fbbf24">Verifique el aviso de conexión arriba antes de asumir que no hay denuncias.</span>'
+          : '✅ Sin puntos críticos pendientes en esta zona.';
+      } else {
+        iLista.innerHTML = pts.map(function(pt){
+          var atend = (pt.estado === 'atendido_betangar');
+          var badgeCol = atend ? '#2bd98b' : (pt.nivel>=2 ? '#ff6157' : (pt.nivel===1 ? '#ff9f43' : '#ffd32a'));
+          var urgTxt = atend ? '✅ Atendido por Betangar' : (pt.dias_antiguedad >= 1 ? ('Hace '+pt.dias_antiguedad+' día(s)') : 'De hoy');
+          return '<div style="background:#0e2038;border-left:4px solid '+badgeCol+';border-radius:8px;padding:10px;margin-bottom:8px">' +
+            '<div style="display:flex;justify-content:space-between;gap:8px;align-items:center">' +
+              '<b style="color:#fff;font-size:13px">'+(pt.parroquia_nombre||'')+' · #'+pt.imau_id+'</b>' +
+              '<span style="font-size:11px;font-weight:700;color:'+badgeCol+'">'+urgTxt+'</span>' +
+            '</div>' +
+            (pt.reportado_por ? '<div style="font-size:11px;color:#9fb3c8;margin-top:2px">Reportó: <b style="color:#cfe0f0">'+pt.reportado_por+'</b></div>' : '') +
+            (pt.foto_url ? '<img src="'+pt.foto_url+'" onclick="_entVerFotoCh(this.src)" style="width:100%;height:110px;object-fit:cover;border-radius:6px;margin-top:6px;cursor:zoom-in">' : '') +
+            '<div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap">' +
+              '<a href="https://www.google.com/maps/search/?api=1&query='+pt.lat+','+pt.lng+'" target="_blank" rel="noopener" style="flex:1;text-align:center;background:#1e3a5f;color:#fff;text-decoration:none;padding:8px;border-radius:8px;font-weight:700;font-size:12px">📍 Cómo llegar</a>' +
+              (atend
+                ? (pt.url_imau ? '<a href="'+pt.url_imau+'" target="_blank" rel="noopener" style="flex:1;text-align:center;background:#24405f;color:#cfe0f0;text-decoration:none;padding:8px;border-radius:8px;font-weight:700;font-size:12px">🔗 Ver en IMAU</a>' : '')
+                : '<button type="button" onclick="rutaAtenderPuntoImau(\''+pt.id+'\',\''+(pt.url_imau||'')+'\')" style="flex:1;background:#2bd98b;color:#052818;border:none;padding:8px;border-radius:8px;font-weight:800;font-size:12px;cursor:pointer">📷 Marcar atendido</button>') +
+            '</div></div>';
+        }).join('');
+      }
+    }
+    if(manual) mostrarToast('🗺️ Ruta y denuncias actualizadas', 'exito');
+  }catch(e){
+    mostrarToast('Error cargando ruta: '+(e&&e.message||e), 'error');
+  }
+}
+
+function rutaAtenderPuntoImau(idPunto, urlImau){
+  abrirCamara(async function(file){
+    if(!file) return;
+    mostrarToast('Subiendo foto de atención…', 'exito');
+    try{
+      var tok = Math.random().toString(36).slice(2) + Date.now().toString(36);
+      var dataURL = await _surCompress(file);
+      var fotoUrl = await subirFotoSegura(dataURL, 'punto', cam, tok);
+      var posObj = { lat: null, lng: null };
+      await new Promise(function(res){
+        if(!window.MaxwareBridge){ res(); return; }
+        window.MaxwareBridge.obtenerGPS(function(p){ posObj = p; res(); }, function(){ res(); });
+      });
+      var r = await supabase.rpc('chofer_imau_atender', {
+        p: { id: idPunto, cam: cam, chofer: chofer||'', foto_url: fotoUrl, lat: posObj.lat, lng: posObj.lng }
+      });
+      if(r && r.error){ mostrarToast('No se pudo guardar: '+r.error.message, 'error'); return; }
+      mostrarToast('✅ Punto registrado como atendido en Betangar', 'exito');
+      cargarRutaTurno(false);
+      if(urlImau && confirm('✅ Respaldo guardado en Betangar.\n\n¿Desea abrir también el enlace de la Alcaldía (IMAU) para marcarla resuelta allí (estando a menos de 100 m)?')){
+        window.open(urlImau, '_blank', 'noopener');
+      }
+    }catch(e){ mostrarToast('Error al guardar evidencia: '+(e&&e.message||e), 'error'); }
+  });
+}
+setInterval(function(){
+  var pg = document.getElementById('tab-ruta');
+  if(pg && pg.classList.contains('active') && cam && isOnline) cargarRutaTurno(false);
+}, 45000);
 
 // Visor de foto (lightbox) — funciona con URL del bucket Y con imágenes embebidas (dataURL),
 // que window.open bloquea (por eso "en grande no abría").
