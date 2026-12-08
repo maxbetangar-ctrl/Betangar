@@ -476,10 +476,10 @@ var USUARIOS={
 // visualizador y directivo). Sin eso, cualquiera con sesión podía pedir el estado de resultados
 // desde la consola — comprobado en vivo antes de cerrarlo. [[norma-seguridad-dos-niveles]]
 var PERMISOS={
-  superadmin:['informe','relacion','dashboard','entregas','banco-bnc','conciliacion','checklist','mensajes-wa','planilla','historico','reporte','abonos','banco','usd','proveedores','financiero','nomina','asistencia','fichaje','combustible','control-combustible','aud-combustible','km','unidades','documentos','inventario','llantas','metas','empleados','prestamos','multas','stats','ranking','rentabilidad','contratos','multicontrato','usuarios','auditoria','salud','config','galeria','porteria','mecanico','operativo','cxp','cajachica','requisitorio','deudas'],
-  admin:['relacion','dashboard','entregas','conciliacion','checklist','planilla','historico','reporte','abonos','banco','usd','proveedores','financiero','nomina','asistencia','fichaje','combustible','control-combustible','aud-combustible','km','unidades','documentos','inventario','llantas','metas','empleados','prestamos','multas','stats','ranking','rentabilidad','contratos','multicontrato','usuarios','auditoria','salud','config','galeria','porteria','mecanico','operativo','cxp','cajachica','requisitorio','deudas'],
-  operador:['operativo','relacion','dashboard','entregas','planilla','historico','reporte','abonos','banco','usd','proveedores','financiero','nomina','asistencia','fichaje','combustible','control-combustible','aud-combustible','km','unidades','documentos','inventario','llantas','metas','empleados','prestamos','multas','stats','ranking','rentabilidad','contratos','multicontrato','galeria','requisitorio'],
-  rrhh:['dashboard','mensajes-wa','planilla','historico','reporte','proveedores','nomina','asistencia','fichaje','combustible','km','unidades','documentos','inventario','llantas','metas','empleados','prestamos','multas','ranking','galeria','requisitorio'],
+  superadmin:['informe','relacion','dashboard','entregas','banco-bnc','conciliacion','checklist','mensajes-wa','planilla','historico','reporte','abonos','banco','usd','proveedores','financiero','nomina','asistencia','fichaje','combustible','control-combustible','aud-combustible','validar-combustible','km','unidades','documentos','inventario','llantas','metas','empleados','prestamos','multas','stats','ranking','rentabilidad','contratos','multicontrato','usuarios','auditoria','salud','config','galeria','porteria','mecanico','operativo','cxp','cajachica','requisitorio','deudas'],
+  admin:['relacion','dashboard','entregas','conciliacion','checklist','planilla','historico','reporte','abonos','banco','usd','proveedores','financiero','nomina','asistencia','fichaje','combustible','control-combustible','aud-combustible','validar-combustible','km','unidades','documentos','inventario','llantas','metas','empleados','prestamos','multas','stats','ranking','rentabilidad','contratos','multicontrato','usuarios','auditoria','salud','config','galeria','porteria','mecanico','operativo','cxp','cajachica','requisitorio','deudas'],
+  operador:['operativo','relacion','dashboard','entregas','planilla','historico','reporte','abonos','banco','usd','proveedores','financiero','nomina','asistencia','fichaje','combustible','control-combustible','aud-combustible','validar-combustible','km','unidades','documentos','inventario','llantas','metas','empleados','prestamos','multas','stats','ranking','rentabilidad','contratos','multicontrato','galeria','requisitorio'],
+  rrhh:['dashboard','mensajes-wa','planilla','historico','reporte','proveedores','nomina','asistencia','fichaje','combustible','validar-combustible','km','unidades','documentos','inventario','llantas','metas','empleados','prestamos','multas','ranking','galeria','requisitorio'],
   visualizador:['informe','dashboard','entregas','reporte','abonos','banco','usd','financiero','stats','ranking','rentabilidad','contratos','galeria','deudas'],
   directivo:['informe','dashboard','entregas','historico','reporte','abonos','financiero','stats','ranking','rentabilidad','requisitorio','deudas'],
   demo_admin:['relacion','dashboard','checklist','planilla','historico','reporte','abonos','banco','usd','proveedores','financiero','nomina','asistencia','fichaje','combustible','km','unidades','documentos','inventario','llantas','metas','empleados','prestamos','multas','stats','ranking','rentabilidad','contratos','usuarios','config','galeria','requisitorio'],
@@ -493,8 +493,8 @@ var PERMISOS={
   compras:['dashboard','requisitorio','ordenes','proveedores','inventario','unidades','documentos'],
   asistencia:['asistencia'],
   vigilante:['porteria'],
-  mecanico:['mecanico','checklist','histfallas','llantas','km','unidades','requisitorio'],
-  operativo:['operativo','histfallas','requisitorio'],
+  mecanico:['mecanico','checklist','histfallas','llantas','km','unidades','requisitorio','validar-combustible'],
+  operativo:['operativo','histfallas','requisitorio','validar-combustible'],
   // ANALISTA DE FLOTA. Lo pidio el jefe de operaciones de otra empresa (FLOTILLA) el 03/09/2026 para Yudis Fernandez:
   // «los registros de mantenimiento, inventarios y ordenes de servicio. Para anular, modificar
   // o crear debe solicitar autorizacion al sup. administrador».
@@ -590,6 +590,8 @@ PERMISOS.auditor = [
 var NAV_LABELS={
   requisitorio:'Requisitorios',
   'aud-combustible':'Auditoría de Combustible',
+  'validar-combustible':'Validar Combustible',
+  histfallas:'Historial de Reparaciones',
   dashboard:'Dashboard',planilla:'Registro Diario',historico:'Historico',reporte:'Cobranza / Alcaldia',
   // ⚠️ TODA página nueva va TAMBIÉN acá, no solo en PERMISOS. `aplicarPermisos()` recorre
   // NAV_LABELS para decidir qué ítem del menú se muestra: lo que no esté en esta lista queda
@@ -6864,10 +6866,10 @@ function renderMantSubnav(activo){
   }
   // ⛔ 'histfallas' NO es un permiso: hereda el del CHECKLIST. Es el mismo dato
   //    mirado hacia atrás, y una clave nueva obliga a tocar los doce roles.
-  var ids=['checklist','mecanico','km','llantas'];
+  var ids=['checklist','mecanico','km','llantas','validar-combustible'];
   var visibles=ids.reduce(function(s,i){return s+(perms.indexOf(i)>=0?1:0);},0);
-  var html=visibles>=2?('<div class="switch-row" style="margin-bottom:10px">'+tab('checklist','📋 Check List')+(perms.indexOf('checklist')>=0?('<div class="sw'+('histfallas'===activo?' on':'')+'" onclick="sp(\'histfallas\')">📜 Historial</div>'):'')+tab('mecanico','🔧 Mecánico')+tab('km','🛠 Km / Servicio')+tab('llantas','🔄 Llantas')+'</div>'):'';
-  ['subnav-checklist','subnav-mecanico','subnav-km','subnav-llantas','subnav-histfallas'].forEach(function(pid){var el=document.getElementById(pid);if(el)el.innerHTML=html;});
+  var html=visibles>=2?('<div class="switch-row" style="margin-bottom:10px">'+tab('checklist','📋 Check List')+(perms.indexOf('checklist')>=0?('<div class="sw'+('histfallas'===activo?' on':'')+'" onclick="sp(\'histfallas\')">📜 Historial</div>'):'')+tab('mecanico','🔧 Mecánico')+tab('km','🛠 Km / Servicio')+tab('llantas','🔄 Llantas')+tab('validar-combustible','⛽ Validar Mov. Comb.')+'</div>'):'';
+  ['subnav-checklist','subnav-mecanico','subnav-km','subnav-llantas','subnav-histfallas','subnav-validar-combustible'].forEach(function(pid){var el=document.getElementById(pid);if(el)el.innerHTML=html;});
 }
 // Entrada de menú unificada "Mantenimiento": abre el primer sub-módulo que el rol pueda ver.
 // (Órdenes de Servicio se movió a Financiero → Proveedores; ya NO vive en Mantenimiento.)
@@ -7011,6 +7013,8 @@ async function renderAsistenciaHoy(){
   var rows=[];
   if(DB_READY&&supabase){ try{ var q=supabase.from('asistencia_dia').select('*').eq('fecha',fecha).order('hora'); if(sede)q=q.eq('sitio_nombre',sede); var r=await q; if(r&&!r.error)rows=r.data||[]; }catch(e){} }
   window._ASIS_ROWS=rows; window._ASIS_META={fecha:fecha,sede:sede};
+  var _fQ=(gv('fich-buscar')||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); var _fC=(gv('fich-cargo-filtro')||'').trim().toLowerCase();
+  if(_fQ||_fC){ rows=rows.filter(function(a){ var nom=String(a.nombre||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''); var car=String(a.cargo||'').toLowerCase(); return (!_fQ||nom.indexOf(_fQ)>=0||car.indexOf(_fQ)>=0)&&(!_fC||car===_fC); }); }
   if(!rows.length){ cont.innerHTML='<div class="empty-state"><span class="ico">🕒</span>Sin asistencia para ese día'+(sede?(' en '+_fx(sede)):'')+'.</div>'; return; }
   cont.innerHTML='<div style="font-size:11px;color:var(--text3);margin-bottom:6px">'+rows.length+' persona(s) presentes</div>'+rows.map(function(a){
     var h=a.hora?new Date(a.hora):null; var hs=h?(String(h.getHours()).padStart(2,'0')+':'+String(h.getMinutes()).padStart(2,'0')):'';
@@ -7123,7 +7127,7 @@ function sp(id){
     if(id==='km'){renderMantSubnav('km');renderKm();renderTiposMant();_cargarMantTodo().then(function(){try{renderHistMant();}catch(e){}try{_poblarKmItem();}catch(e){}}).catch(function(){});}
     if(id==='banco'){renderBancoSubnav('banco');renderBNCDash();}
     if(id==='proveedores'){renderFinanzasSubnav('proveedores');cargarCxpAux().then(function(){fillFacProvSelect();renderCXP();renderRetenciones();});if(typeof cargarOrdenesServicio==='function')cargarOrdenesServicio().then(function(){try{fillCxpOrdenSelect();}catch(e){}try{renderOrdenesServicio();}catch(e){}}).catch(function(){});renderCXP();renderProveedoresLista();}
-    if(id==='documentos'){renderDocAlertas();renderDocTablas();}
+    if(id==='documentos'){poblarEmps();renderDocAlertas();renderDocTablas();}
     if(id==='asistencia'){
       // Al abrir, posicionarse en la semana/mes ACTUAL (si no, arrancaba en "Semana 1" y parecía vacío).
       try{var _sm=g('asis-mes');if(_sm&&typeof mesBtg==='function'){var _mv=mesBtg();if([].some.call(_sm.options,function(o){return o.value===_mv;}))_sm.value=_mv;}}catch(e){}
@@ -7159,6 +7163,7 @@ function sp(id){
     if(id==='porteria')portIniciar();
     if(id==='checklist'){renderMantSubnav('checklist');clIniciar();}if(id==='mensajes-wa')renderMensajesWA();
     if(id==='mecanico'){renderMantSubnav('mecanico');mecIniciar();}
+    if(id==='validar-combustible'){renderMantSubnav('validar-combustible');renderValidarCombustible();}
     if(id==='banco-bnc'){renderBancoSubnav('banco-bnc');bncCargarConfig();}
     if(id==='conciliacion'){renderBancoSubnav('conciliacion');renderConciliacionBNC();}
     if(id==='relacion'){renderBancoSubnav('relacion');relTab(REL_TAB||'pend');}
@@ -7991,6 +7996,7 @@ async function dbUp(t,d,c,v){
 function selBuscador(sel){
   try{
     if(!sel||sel.dataset.btgBuscador||!sel.parentNode)return;
+    if(sel.dataset.noBuscador==='1'||sel.getAttribute('data-no-buscador')==='1'||sel.id==='emp-filtro'||sel.id==='asis-cargo-filtro'||sel.id==='fich-cargo-filtro')return;
     if((sel.options?sel.options.length:0)<15)return; // solo los LARGOS
     sel.dataset.btgBuscador='1';
     var inp=document.createElement('input');
@@ -12603,9 +12609,13 @@ function _imauAsisKeyDB(){var des=gv('nm-des'); if(des){try{return 'imau_asis_se
 // pelado con la asistencia; se sigue leyendo para no perder lo que ya esté guardado.
 function _imauDecl(empId,fecha){
   var m=IMAU_ASIS[empId]&&IMAU_ASIS[empId][fecha];
-  if(m==='P'||m==='A')return {e:m,u:'',v:null};
-  if(m&&typeof m==='object')return {e:(m.e==='P'||m.e==='A')?m.e:'', u:m.u||'', v:(m.v==null||m.v==='')?null:(parseInt(m.v)||0)};
-  return {e:'',u:'',v:null};
+  if(m==='P'||m==='A')return {e:m,u:'',v:null,m:null};
+  if(m&&typeof m==='object')return {e:(m.e==='P'||m.e==='A')?m.e:'', u:m.u||'', v:(m.v==null||m.v==='')?null:(parseInt(m.v)||0), m:(m.m==null||m.m==='')?null:(parseFloat(m.m)||0)};
+  return {e:'',u:'',v:null,m:null};
+}
+function _imauMontoSemanal(empId){
+  var v=IMAU_ASIS[empId]&&IMAU_ASIS[empId]._monto;
+  return (v==null||v==='')?null:(parseFloat(v)||0);
 }
 // Presencia de una persona un día: manda lo DECLARADO por RRHH; si no hay, vale el fichaje real;
 // si tampoco, devuelve null = sin dato (que no es lo mismo que ausente).
@@ -12634,7 +12644,6 @@ async function cargarImauAsis(){
 function abrirImauAsis(empId){
   var x=(_IMAUMAP_UI||{})[empId];
   if(!x){alert('Recalculá la nómina primero');return;}
-  if(!x.dias.length){alert('No hay planillas cargadas en este período: no hay días que declarar.');return;}
   // Unidades que trabajaron cada día, para que el desplegable ofrezca solo camiones que salieron.
   function _uniDelDia(dia){
     var u=[];
@@ -12655,39 +12664,40 @@ function abrirImauAsis(empId){
       '<option value=""'+(!dec.u?' selected':'')+'>'+(x.unidad||'sin unidad')+' (la de siempre)</option>'+
       ops.map(function(c){ return '<option value="'+c+'"'+(dec.u===c?' selected':'')+'>'+c+' · '+(_IMAU_VJUNI[c+'|'+d.f]||0)+'v</option>'; }).join('')+
       '</select>';
-    return '<tr'+(paga?'':' style="opacity:.55"')+'>'+
+    return '<tr'+(paga?'':' style="opacity:.68"')+'>'+
       '<td><b>'+dw+'</b> <span style="font-family:var(--m);color:var(--text3)">'+d.f.slice(8,10)+'/'+d.f.slice(5,7)+'</span></td>'+
-      '<td style="min-width:132px">'+selUni+'</td>'+
-      '<td><input type="number" min="0" step="1" data-iv="'+d.f+'" value="'+(d.manual?d.viajes:'')+'" placeholder="'+d.vjUni+'" title="Viajes que hizo LA PERSONA ese día. Vacío = los de la unidad elegida." style="width:52px;font-family:var(--m);background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:2px 5px;border-radius:5px;font-size:10px"></td>'+
-      '<td style="font-size:10px">'+d.viajes+'v → '+(paga?'<b style="color:var(--yellow)">$'+fmtMon(d.usd)+'</b>':'<span style="color:var(--text3)">no paga</span>')+
-        (d.propia?'':' <span style="color:var(--amber)" title="Ese día se montó en otra unidad">↔</span>')+'</td>'+
-      '<td style="font-size:10px">'+(fico?'<span style="color:var(--green)">✅ fichó</span>':'<span style="color:var(--text3)">—</span>')+'</td>'+
+      '<td style="min-width:120px">'+selUni+'</td>'+
+      '<td><input type="number" min="0" step="1" data-iv="'+d.f+'" value="'+(d.manual?d.viajes:'')+'" placeholder="'+d.vjUni+'" title="Viajes que hizo LA PERSONA ese día. Vacío = los de la unidad elegida." style="width:48px;font-family:var(--m);background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:2px 5px;border-radius:5px;font-size:10px"></td>'+
+      '<td><input type="number" min="0" step="0.5" data-im="'+d.f+'" value="'+(dec.m!=null?dec.m:'')+'" placeholder="'+fmtMon(d.tarifa)+'" title="Monto manual en $ para este día (si no fichó igual se paga). Vacío = automático." style="width:62px;font-family:var(--m);background:var(--bg3);border:1px solid var(--border);color:var(--yellow);padding:2px 5px;border-radius:5px;font-size:10px"></td>'+
+      '<td style="font-size:10px">'+(fico?'<span style="color:var(--green)">✅ fichó</span>':'<span style="color:var(--text3)">sin fichaje</span>')+'</td>'+
       '<td><select data-ia="'+d.f+'" class="fc" style="font-size:10px;padding:2px 4px">'+
         '<option value=""'+(!dec.e?' selected':'')+'>— sin declarar '+(est==='P'?'(fichó)':'')+'</option>'+
         '<option value="P"'+(dec.e==='P'?' selected':'')+'>Sí fue</option>'+
         '<option value="A"'+(dec.e==='A'?' selected':'')+'>No fue</option>'+
       '</select></td></tr>';
   }).join('');
-  // Pie con los totales, igual que el desglose de choferes y ayudantes: lo que cobra, lo que está
-  // retenido esperando la declaración, y lo que no paga porque su unidad casi no salió.
-  var _tPaga=x.dias.reduce(function(s,d){return s+(d.usd||0);},0);
+  var _mSem=_imauMontoSemanal(empId);
+  var _tPaga=x.montoUsd||0;
   var _tEsp=x.dias.reduce(function(s,d){return s+((d.tarifa>0&&d.pres===null)?d.tarifa:0);},0);
   var _pie='<tr class="tr-tot"><td colspan="5" style="text-align:right"><b>Cobra esta semana</b></td>'+
            '<td style="font-family:var(--m);color:var(--yellow)"><b>$'+fmtMon(_tPaga)+'</b></td></tr>'+
            (_tEsp>0?'<tr><td colspan="5" style="text-align:right;color:var(--amber);font-size:11px">En espera de que declares la asistencia</td>'+
                     '<td style="font-family:var(--m);color:var(--amber)">$'+fmtMon(_tEsp)+'</td></tr>':'');
-  openModal('Asistencia IMAU — '+x.emp.nombre+' ('+(x.unidad||'sin unidad')+' habitual)',
-    '<p style="font-size:11px;color:var(--text2);margin-bottom:8px">El IMAU cobra por los viajes que hizo <b>ese día</b>, <b>y solo si fue a trabajar</b>. Un día <b>sin declarar y sin fichaje</b> no se paga y queda pendiente — no se le está quitando, falta el dato.</p>'+
-    '<p style="font-size:11px;color:var(--text2);margin-bottom:8px"><b>Unidad:</b> viene puesta la de siempre; cambiala solo el día que se montó en otra. <b>Viajes:</b> dejalo vacío y toma los de esa unidad. Se escribe únicamente cuando el día quedó partido — 2 viajes en su camión, se guardó, y 1 más en otro: son <b>3</b>, y el escalón va sobre los 3.</p>'+
-    '<table><thead><tr><th>Día</th><th>¿En qué unidad?</th><th>Viajes</th><th>Paga</th><th>Fichaje</th><th>¿Fue?</th></tr></thead><tbody>'+filas+_pie+'</tbody></table>'+
+  openModal('Asistencia y Pago IMAU — '+x.emp.nombre+' ('+(x.unidad||'sin unidad')+' habitual)',
+    '<p style="font-size:11px;color:var(--text2);margin-bottom:8px">Si el trabajador <b>no fichó</b> pero sí trabajó, podés marcar <b>Sí fue</b> o escribir directamente el <b>Monto $ manual</b> (por día o total semanal abajo) — nunca queda bloqueado por falta de fichaje.</p>'+
+    (filas?'<table><thead><tr><th>Día</th><th>¿En qué unidad?</th><th>Viajes</th><th>Monto $</th><th>Fichaje</th><th>¿Fue?</th></tr></thead><tbody>'+filas+_pie+'</tbody></table>':'<div style="font-size:11px;color:var(--text3);margin-bottom:10px">Sin planillas cargadas en este período. Podés colocar el monto semanal directo abajo.</div>')+
+    '<div style="margin-top:10px;padding:10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">'+
+      '<div><div style="font-size:12px;font-weight:700">💵 Monto semanal directo en $ (opcional)</div><div style="font-size:10px;color:var(--text3)">Si escribís un monto aquí, reemplaza el cálculo automático de la semana (útil si no fichó o hubo ajuste). Dejalo vacío para usar el desglose diario.</div></div>'+
+      '<input type="number" min="0" step="0.5" id="imau-monto-semanal" value="'+(_mSem!=null?_mSem:'')+'" placeholder="Auto ($'+fmtMon(_tPaga)+')" class="fc" style="width:120px;font-family:var(--m);color:var(--yellow);font-weight:700">'+
+    '</div>'+
     '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">'+
       '<button class="btn btn-s" onclick="closeModal()">Cancelar</button>'+
-      '<button class="btn btn-g" onclick="guardarImauAsisSel(\''+String(empId).replace(/'/g,'')+'\')">Guardar asistencia</button>'+
+      '<button class="btn btn-g" onclick="guardarImauAsisSel(\''+String(empId).replace(/'/g,'')+'\')">Guardar asistencia / pago</button>'+
     '</div>');
 }
 function guardarImauAsisSel(empId){
   var m={};
-  function _d(f){ return m[f]||(m[f]={e:'',u:'',v:null}); }
+  function _d(f){ return m[f]||(m[f]={e:'',u:'',v:null,m:null}); }
   Array.prototype.slice.call(document.querySelectorAll('select[data-ia]')).forEach(function(s){
     if(s.value==='P'||s.value==='A')_d(s.getAttribute('data-ia')).e=s.value;
   });
@@ -12698,14 +12708,20 @@ function guardarImauAsisSel(empId){
     var v=String(i.value||'').trim();
     if(v!=='')_d(i.getAttribute('data-iv')).v=Math.max(0,parseInt(v)||0);
   });
-  // Un día sin nada declarado no se guarda: así "sin dato" sigue siendo sin dato y no se convierte
-  // en una declaración vacía que el cálculo leería como respuesta.
-  Object.keys(m).forEach(function(f){ var d=m[f]; if(!d.e&&!d.u&&d.v==null)delete m[f]; });
+  Array.prototype.slice.call(document.querySelectorAll('input[data-im]')).forEach(function(i){
+    var v=String(i.value||'').trim();
+    if(v!==''){ var num=Math.max(0,parseFloat(v)||0); _d(i.getAttribute('data-im')).m=num; if(num>0 && !_d(i.getAttribute('data-im')).e) _d(i.getAttribute('data-im')).e='P'; }
+  });
+  Object.keys(m).forEach(function(f){ var d=m[f]; if(!d.e&&!d.u&&d.v==null&&d.m==null)delete m[f]; });
+  var mSemEl=document.getElementById('imau-monto-semanal');
+  if(mSemEl && String(mSemEl.value||'').trim()!==''){
+    m._monto=Math.max(0,parseFloat(mSemEl.value)||0);
+  }
   if(Object.keys(m).length)IMAU_ASIS[empId]=m; else delete IMAU_ASIS[empId];
   guardarImauAsis();
   try{closeModal();}catch(e){}
   try{calcNom();}catch(e){}
-  if(typeof mostrarToast==='function')mostrarToast('Asistencia guardada','exito');
+  if(typeof mostrarToast==='function')mostrarToast('Asistencia / pago IMAU guardado','exito');
 }
 function _patioKeyDB(){var des=gv('nm-des'); if(des){try{return 'patio_sem_'+_isoLocal(_lunesSem(des));}catch(e){}} return 'patio_'+(gv('nm-mes')||'')+'_'+(gv('nm-sem')||'');}
 function guardarPatioDias(){
@@ -13009,7 +13025,7 @@ function poblarSemanasNom(){
 //    el número no se habría podido explicar contra el Excel de la oficina.
 //    [[norma-un-valor-derivado-depende-de-la-version-de-su-regla]]
 var IMAU_REGLA_POR_VIAJE = '2026-09-01';   // desde acá, $2,50 por viaje (se acabó el escalón)
-var IMAU_REGLA_DOMINGO   = '2026-11-02';   // desde la SEM-35, el domingo va a $7,50 por viaje
+var IMAU_REGLA_DOMINGO   = '2026-10-26';   // desde la SEM-35 (domingo 01/11/2026 inclusive), el domingo va a $7,50 por viaje
 function _esDomingoISO(f){
   try{ return new Date(String(f).slice(0,10)+'T12:00:00').getDay()===0; }catch(e){ return false; }
 }
@@ -13314,20 +13330,20 @@ function calcNom(){
         // reparto no lo sabe nadie más que RRHH, por eso se puede escribir. Vacío = los de su
         // unidad, que es lo normal.
         var vj=(dec.v!=null)?dec.v:vjUni, tarifa=tarifaApoyoDia(vj, dia);
-        // La asistencia solo importa el día que HAY algo que pagar. Si hizo 1 viaje o ninguno, no
-        // cobra fue o no fue: no tiene sentido pedirle el dato a RRHH.
-        var pres=(tarifa>0)?_imauPresente(e.id,dia):'P';
-        var usd=(tarifa>0&&pres==='P')?tarifa:0;
+        var pres=(dec.m!=null&&dec.m>0)?'P':((tarifa>0)?_imauPresente(e.id,dia):'P');
+        var usd=(dec.m!=null)?dec.m:((tarifa>0&&pres==='P')?tarifa:0);
         reg.viajes+=vj;
         if(usd>0){ reg.diasPagos++; reg.montoUsd+=usd; }
         else if(tarifa>0&&pres==='A'){ reg.diasAusente++; }
         else if(tarifa>0&&pres===null){ reg.diasSinDato++; reg.usdRetenido+=tarifa; }
         if(dec.u&&dec.u!==reg.unidad)reg.diasFuera++;
         reg.dias.push({f:dia,viajes:vj,usd:usd,tarifa:tarifa,pres:pres,uni:uni,
-                       vjUni:vjUni,propia:(uni===reg.unidad),manual:(dec.v!=null)});
+                       vjUni:vjUni,propia:(uni===reg.unidad),manual:(dec.v!=null||dec.m!=null)});
       });
       reg.usdRetenido=Math.round(reg.usdRetenido*100)/100;
       reg.dias.sort(function(a,b){return a.f<b.f?-1:(a.f>b.f?1:0);});
+      var _mSemOverride=_imauMontoSemanal(e.id);
+      if(_mSemOverride!=null){ reg.montoUsd=_mSemOverride; reg.montoManualSemanal=true; }
       reg.montoUsd=Math.round(reg.montoUsd*100)/100;
       imauMap[e.id]=reg;
     });
@@ -13473,9 +13489,7 @@ function calcNom(){
         (_dSinPagar>0?'<span title="días en que hizo 1 viaje o ninguno: no pagan" style="color:var(--text3)">'+_dSinPagar+'—</span> ':'')+
         (x.diasFuera>0?'<span title="días declarados en OTRA unidad, no en la habitual" style="color:var(--amber)">'+x.diasFuera+'↔</span> ':'')+
         ((x.diasPagos+x.diasSinDato+x.diasAusente+_dSinPagar)===0?'<span style="color:var(--text3)">—</span> ':'');
-      var _lupa=x.dias.length
-        ? '<button class="btn btn-s btn-xs solo-ui" style="padding:0 4px;font-size:9px" onclick="abrirImauAsis(\''+String(x.emp.id).replace(/'/g,'')+'\')" title="Ver día por día y declarar si fue a trabajar">🔍</button>'
-        : '<span style="color:var(--text3)" title="Su unidad no tuvo planillas en este período">sin planillas</span>';
+      var _lupa='<button class="btn btn-s btn-xs solo-ui" style="padding:0 5px;font-size:9px" onclick="abrirImauAsis(\''+String(x.emp.id).replace(/'/g,'')+'\')" title="Ver día por día, declarar asistencia o colocar monto manual en $">✏️ $</button>';
       var _pend=(x.diasSinDato>0)
         ? ' <span style="font-size:9px;color:var(--amber)" title="No se le está pagando hasta que RRHH declare si fue.">⏳ $'+fmtMon(x.usdRetenido)+' en espera</span>'
         : '';
@@ -23651,7 +23665,7 @@ function abrirSENIAT(){var rif=_rifFmt(gv('pv-rif')).replace(/-/g,'');window.ope
 // ═══════════════════════════════════════════════════
 // DOCUMENTOS
 // ═══════════════════════════════════════════════════
-function switchDocTab(t){['alertas','cams','emps'].forEach(function(x){var el=g('tab-doc-'+x);var sw=g('sw-doc-'+x);if(el)el.style.display=x===t?'block':'none';if(sw){sw.classList.remove('on');if(x===t)sw.classList.add('on');}});if(t==='alertas')renderDocAlertas();if(t==='cams')renderDocTablas();if(t==='emps')renderDocTablas();}
+function switchDocTab(t){['alertas','cams','emps'].forEach(function(x){var el=g('tab-doc-'+x);var sw=g('sw-doc-'+x);if(el)el.style.display=x===t?'block':'none';if(sw){sw.classList.remove('on');if(x===t)sw.classList.add('on');}});if(t==='alertas')renderDocAlertas();if(t==='cams')renderDocTablas();if(t==='emps'){poblarEmps();renderDocTablas();}}
 
 function renderDocAlertas(){
   var vencidos=[],proximos=[];
@@ -24662,7 +24676,7 @@ async function registrarUsoInv(){
   var _fUso=gv('inv-uso-fecha')||fechaVE();
   if(_fUso>fechaVE()){alert('Esa fecha todavía no llegó. Revisá el día del uso.');return;}
   var factura=(gv('inv-uso-factura')||'').trim();
-  if(!factura){alert('Falta el N° de FACTURA. No se registra un repuesto sin factura (control anti-fuga).');return;}
+  // Factura opcional (07/12/2026: el área usuaria no maneja número de factura)
   var item=INVENTARIO.find(function(x){return x.id===itemId;});if(!item){alert('Item no encontrado');return;}
   if(item.stock<cant){alert('Stock insuficiente. Disponible: '+_invNum(item.stock)+' '+(item.unidad||''));return;}
   // Validación de GARANTÍA / falla recurrente.
@@ -27621,6 +27635,7 @@ var ROLES_NO_ASIGNABLES = ['superadmin','demo_admin','demo_operador','demo_rrhh'
 // instancia ya usa. `usuarios` es lo que devolvió la API — si no vino, se pinta el catálogo.
 function rolesParaElSelect(usuarios){
   var lista = ROLES_ASIGNABLES.slice(), vistos = {};
+  if(typeof SESION!=='undefined'&&SESION&&SESION.rol==='superadmin'){ lista.unshift(['superadmin', 'SuperAdmin']); }
   lista.forEach(function(r){ vistos[r[0]] = 1; });
   (usuarios || []).forEach(function(u){
     var r = u && u.rol;
@@ -31126,12 +31141,7 @@ function actualizarDropdownsCargos(){
     selEmp.value=valActual;
   }
   // Actualizar filtro de búsqueda
-  var selFiltro=g('emp-filtro');
-  if(selFiltro){
-    var filActual=selFiltro.value;
-    selFiltro.innerHTML='<option value="">Todos los cargos</option>'+ops+aviso;
-    selFiltro.value=filActual;
-  }
+  ['emp-filtro','asis-cargo-filtro','fich-cargo-filtro'].forEach(function(sid){ var selFiltro=g(sid); if(selFiltro){ var filActual=selFiltro.value; selFiltro.innerHTML='<option value="">Todos los cargos</option>'+ops+aviso; selFiltro.value=filActual; } });
 }
 
 function renderCfgCargos(){
@@ -32070,6 +32080,40 @@ function portIniciar(){
   try{ portHistSemana(); }catch(e){}
 }
 
+function _portRenderItem(r){
+  var sub = String(r.subtipo || r.tipo || '');
+  var esIngreso = /lleg|entr|ingres/i.test(sub);
+  var esSalida  = /sali/i.test(sub);
+  var badge = esIngreso
+    ? '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;background:rgba(34,197,94,.18);color:#22c55e;border:1px solid rgba(34,197,94,.4)">🟢 INGRESO</span>'
+    : (esSalida
+      ? '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;background:rgba(245,158,11,.18);color:#f59e0b;border:1px solid rgba(245,158,11,.45)">🟠 SALIDA</span>'
+      : '<span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(148,163,184,.16);color:var(--text2)">'+_escHtml(sub)+'</span>');
+  var titulo = r.nombre || r.detalle || r.tipo;
+  var cuerpo = (r.detalle && String(r.detalle).trim() && String(r.detalle).trim()!==String(titulo).trim()) ? String(r.detalle).trim() : '';
+  var quienLbl = (r.tipo==='incidencia' ? 'Reportó chofer: ' : '👮 Registró vigilante: ');
+  var fotoHtml = r.foto_url
+    ? '<div style="margin-top:6px"><a href="javascript:void(0)" onclick="verFotoPrivada(\'documentos\',\''+_escHtml(r.foto_url).replace(/'/g,"\\'")+'\')" style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.35);color:#38bdf8;font-size:11px;font-weight:700;text-decoration:none">📷 Ver imagen adjunta</a></div>'
+    : '';
+  return '<div style="padding:10px 12px;margin-bottom:8px;border-radius:10px;background:var(--bg3);border:1px solid var(--border);border-left:4px solid '+(esIngreso?'#22c55e':(esSalida?'#f59e0b':'#378add'))+'">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">'+
+      badge+
+      '<span style="font-family:var(--m);font-size:14px;font-weight:800;color:var(--text1)">🕒 '+_escHtml(r.hora||'--:--')+'</span>'+
+    '</div>'+
+    '<div style="font-size:14px;font-weight:700;color:var(--text1);margin-top:2px">'+_escHtml(titulo)+'</div>'+
+    (cuerpo?'<div style="font-size:12px;color:var(--text2);white-space:normal;overflow-wrap:anywhere;margin-top:3px">'+_escHtml(cuerpo)+'</div>':'')+
+    fotoHtml+
+    (r.vigilante?'<div style="font-size:11px;color:var(--text3);margin-top:5px;padding-top:4px;border-top:1px dashed var(--border)">'+quienLbl+'<b>'+_escHtml(r.vigilante)+'</b></div>':'')+
+  '</div>';
+}
+async function _portSubirFoto(inputId){
+  var el=document.getElementById(inputId);
+  var file=el&&el.files&&el.files[0];
+  if(!file) return null;
+  if(typeof _subirFotoInsumo==='function') return await _subirFotoInsumo(file);
+  return null;
+}
+
 function portCargarHoy(){
   var hoy=fechaVE();
   var lista=g('port-lista-hoy');
@@ -32083,20 +32127,7 @@ function portCargarHoy(){
     if(!res.data||!res.data.length){lista.innerHTML='<span style="color:var(--text3);font-size:12px">Sin registros hoy</span>';return;}
     var iconos={asistencia:'👥',entrada_salida:'🚶',galpon:'🚛',novedad:'⚠️',incidencia:'🚨'};
     var colores={asistencia:'#1d9e75',entrada_salida:'#378add',galpon:'#ef9f27',novedad:'#e24b4a',incidencia:'#dc2626'};
-    lista.innerHTML=res.data.map(function(r){
-      // ⛔ EL TEXTO DE LA NOVEDAD SE MUESTRA. Antes la lista pintaba `nombre||detalle`, y una
-      //    novedad se guarda con nombre «Novedad INFO» y el texto real en `detalle`: el título
-      //    ganaba siempre y lo escrito por el vigilante NO SE VEÍA EN NINGÚN LADO.
-      // 🔴 Lo reportó Alejandra el 07/09: «se encuentra un registro de novedad y no me da la
-      //    opción para visualizarlo». Tenía razón: no había opción, no estaba dibujado.
-      var titulo = r.nombre||r.detalle||r.tipo;
-      var cuerpo = (r.detalle && String(r.detalle).trim() && String(r.detalle).trim()!==String(titulo).trim()) ? String(r.detalle).trim() : '';
-      return '<div style="display:flex;align-items:flex-start;gap:8px;padding:8px 0;border-bottom:1px solid var(--border)">'+
-        '<div style="width:8px;height:8px;border-radius:50%;background:'+(colores[r.tipo]||'#888')+';flex-shrink:0;margin-top:5px"></div>'+
-        '<div style="flex:1;min-width:0"><div style="font-size:13px;color:var(--text1)">'+_escHtml(titulo)+'</div>'+
-        (cuerpo?'<div style="font-size:12px;color:var(--text2);white-space:normal;overflow-wrap:anywhere;margin-top:2px">'+_escHtml(cuerpo)+'</div>':'')+
-        '<div style="font-size:10px;color:var(--text3);margin-top:2px">'+_escHtml(r.hora)+' · '+_escHtml(r.subtipo||r.tipo)+(r.vigilante?(' · '+_escHtml(r.vigilante)):'')+'</div></div></div>';
-    }).join('');
+    lista.innerHTML=res.data.map(_portRenderItem).join('');
   }).catch(function(){lista.innerHTML='<span style="color:var(--red);font-size:12px">Error cargando registros</span>';});
 }
 
@@ -32185,17 +32216,7 @@ function portHistorial(){
         '<div style="font-size:11px;color:var(--text2);margin-bottom:8px"><b>'+filas.length+'</b> registro(s) · '+orden.length+' día(s) · del '+formatFecha(r.desde)+' al '+formatFecha(r.hasta)+(q?(' · «'+_escHtml(q)+'»'):'')+'</div>'+
         orden.map(function(f){
           return '<div style="margin-top:10px"><div style="font-size:11px;font-weight:800;color:var(--text2);border-bottom:1px solid var(--border);padding-bottom:3px">'+formatFecha(f)+' · '+porDia[f].length+'</div>'+
-            porDia[f].map(function(x){
-              var titulo=x.nombre||x.detalle||x.tipo;
-              var cuerpo=(x.detalle&&String(x.detalle).trim()&&String(x.detalle).trim()!==String(titulo).trim())?String(x.detalle).trim():'';
-              return '<div style="display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px solid var(--border)">'+
-                '<div style="width:8px;height:8px;border-radius:50%;background:'+(colores[x.tipo]||'#888')+';flex-shrink:0;margin-top:5px"></div>'+
-                '<div style="flex:1;min-width:0"><div style="font-size:13px;color:var(--text1)">'+(iconos[x.tipo]||'')+' '+_escHtml(titulo)+'</div>'+
-                (cuerpo?'<div style="font-size:12px;color:var(--text2);white-space:normal;overflow-wrap:anywhere;margin-top:2px">'+_escHtml(cuerpo)+'</div>':'')+
-                // ⚠️ En un reporte del chofer, la columna `vigilante` guarda a QUIEN REPORTÓ
-              //    —el chofer—, no a un vigilante. Se nombra por lo que es.
-              '<div style="font-size:10px;color:var(--text3);margin-top:2px">'+_escHtml(x.hora||'')+' · '+_escHtml(x.subtipo||x.tipo)+(x.vigilante?(' · '+(x.tipo==='incidencia'?'lo reportó ':'')+_escHtml(x.vigilante)):'')+'</div></div></div>';
-            }).join('')+'</div>';
+            porDia[f].map(_portRenderItem).join('')+'</div>';
         }).join('');
     })
     .catch(function(e){ cont.innerHTML='<span style="color:var(--red);font-size:12px">'+_escHtml((e&&e.message)||String(e))+'</span>'; });
@@ -32329,7 +32350,8 @@ async function portGuardarEntrada(){
   var hoy=fechaVE();
   var hora=new Date().toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit'});
   var obs=gv('port-ent-obs').trim();
-  var reg={tipo:'entrada_salida',fecha:hoy,hora:hora,nombre:nombre,detalle:obs,subtipo:tipo==='llego'?'Llegó':'Salió',vigilante:SESION.nombre||'Vigilante'};
+  var fotoUrl=await _portSubirFoto('port-ent-foto');
+  var reg={tipo:'entrada_salida',fecha:hoy,hora:hora,nombre:nombre,detalle:obs,subtipo:tipo==='llego'?'Llegó':'Salió',vigilante:SESION.nombre||'Vigilante',foto_url:fotoUrl||null};
   var res=await portGuardarRegistro(reg,'Registrado: '+nombre+' — '+(tipo==='llego'?'Llegó':'Salió'));
   if(res==='rechazado')return;   // se deja el modal abierto: lo escrito no se pierde
   g('port-ent-nombre').value='';g('port-ent-obs').value='';
@@ -32375,7 +32397,8 @@ async function portGuardarGalpon(){
   var hora=new Date().toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit'});
   var det=gv('port-galp-det').trim();
   var sub=tipo==='entro'?'Entró al galpón':'Salió del galpón';
-  var reg={tipo:'galpon',fecha:hoy,hora:hora,nombre:que,detalle:det,subtipo:sub,vigilante:SESION.nombre||'Vigilante'};
+  var fotoUrl=await _portSubirFoto('port-galp-foto');
+  var reg={tipo:'galpon',fecha:hoy,hora:hora,nombre:que,detalle:det,subtipo:sub,vigilante:SESION.nombre||'Vigilante',foto_url:fotoUrl||null};
   // El aviso de «repetido» necesita leer el estado de hoy, y eso pide conexion.
   // Sin conexion NO se cancela el registro: se avisa que no se pudo comprobar y
   // se guarda igual -- perder el movimiento es peor que registrar uno repetido.
@@ -32403,7 +32426,8 @@ async function portGuardarNovedad(){
   if(!texto||texto.length<5){alert('Describe lo que pasó con más detalle');return;}
   var hoy=fechaVE();
   var hora=new Date().toLocaleTimeString('es-VE',{hour:'2-digit',minute:'2-digit'});
-  var reg={tipo:'novedad',fecha:hoy,hora:hora,nombre:'Novedad '+nivel.toUpperCase(),detalle:texto,subtipo:nivel,vigilante:SESION.nombre||'Vigilante'};
+  var fotoUrl=await _portSubirFoto('port-nov-foto');
+  var reg={tipo:'novedad',fecha:hoy,hora:hora,nombre:'Novedad '+nivel.toUpperCase(),detalle:texto,subtipo:nivel,vigilante:SESION.nombre||'Vigilante',foto_url:fotoUrl||null};
   var res=await portGuardarRegistro(reg,'Novedad registrada');
   if(res==='rechazado')return;
   {
@@ -42080,4 +42104,162 @@ function _plantillaPlano(headers,rows,nombre){
   a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'}));
   a.download=nombre; a.click();
   setTimeout(function(){URL.revokeObjectURL(a.href);},1500);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// VALIDACIÓN DE MOVIMIENTOS INTERNOS DE COMBUSTIBLE (Mecánico + SuperAdmin/Admin/RRHH)
+// Cubre los 3 movimientos internos que registran los choferes:
+//   1. Unidad → Unidad (trasvases_unidad)
+//   2. Unidad → Tanque Aéreo (devoluciones_tanque)
+//   3. Tanque Aéreo → Unidad (surtidas con tanque galpon_1 / galpon_2)
+// Enlace directo: https://betangar.com/app.html#validar-combustible
+// ═══════════════════════════════════════════════════════════════════════════════
+var _VAL_COMB_CACHE = [];
+async function renderValidarCombustible(){
+  var el = document.getElementById('p-validar-combustible');
+  if(!el) return;
+  var filtro = (document.getElementById('vc-filtro-est')||{}).value || 'pendiente';
+  var tipoF  = (document.getElementById('vc-filtro-tipo')||{}).value || 'todos';
+  var guiaAbierta = localStorage.getItem('guia_validar_combustible') === '1';
+  if(!document.getElementById('vc-tabla-wrap')){
+    el.innerHTML =
+      '<div id="subnav-validar-combustible"></div>'+
+      '<div class="card" style="margin-bottom:10px;border-left:4px solid var(--teal)">'+
+        '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;cursor:pointer" onclick="var b=document.getElementById(\'guia-vc-body\');var ab=b.style.display===\'none\';b.style.display=ab?\'block\':\'none\';localStorage.setItem(\'guia_validar_combustible\',ab?\'1\':\'0\')">'+
+          '<div style="font-weight:700;font-size:13px">📖 Instructivo Operativo — Validación de Movimientos de Combustible</div>'+
+          '<span style="font-size:11px;color:var(--teal)">Mostrar / Ocultar ▾</span>'+
+        '</div>'+
+        '<div id="guia-vc-body" style="display:'+(guiaAbierta?'block':'none')+';margin-top:8px;font-size:12px;color:var(--text2);line-height:1.55">'+
+          '<b>Finalidad:</b> Validar o corregir los movimientos internos de gasoil registrados por los choferes (<b>Unidad → Unidad</b>, <b>Unidad → Tanque Aéreo</b> y <b>Tanque Aéreo → Unidad</b>).<br>'+
+          '<b>Procedimiento:</b> 1) Revise los movimientos pendientes (foto, litros, unidades y tanque). 2) Si los datos son correctos, toque <b>✅ Validar</b>. 3) Si hay un error en litros, unidad o tanque, toque <b>✏️ Editar</b>, corrija y guarde (queda validado y auditado).<br>'+
+          '<b>Responsables habituales:</b> Mecánico (quien ejecuta el movimiento físico) y Administración / SuperAdmin.<br>'+
+          '<b>Enlace directo para compartir:</b> <code style="user-select:all;background:var(--bg3);padding:2px 6px;border-radius:4px">'+location.origin+location.pathname+'#validar-combustible</code>'+
+        '</div>'+
+      '</div>'+
+      '<div class="card">'+
+        '<div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">'+
+          '<div class="st">⛽ Validación de Movimientos de Combustible</div>'+
+          '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+
+            '<select class="fc" id="vc-filtro-est" onchange="renderValidarCombustible()" style="padding:5px 8px;font-size:12px;width:auto">'+
+              '<option value="pendiente">⏳ Pendientes de validar</option>'+
+              '<option value="todos">📋 Todos (últimos 60 días)</option>'+
+              '<option value="validado">✅ Solo validados</option>'+
+            '</select>'+
+            '<select class="fc" id="vc-filtro-tipo" onchange="renderValidarCombustible()" style="padding:5px 8px;font-size:12px;width:auto">'+
+              '<option value="todos">Todos los tipos</option>'+
+              '<option value="u2u">🔁 Unidad → Unidad</option>'+
+              '<option value="u2t">⬆️ Unidad → Tanque Aéreo</option>'+
+              '<option value="t2u">⬇️ Tanque Aéreo → Unidad</option>'+
+            '</select>'+
+            '<button class="btn btn-s btn-sm" onclick="renderValidarCombustible()">↻ Actualizar</button>'+
+          '</div>'+
+        '</div>'+
+        '<div id="vc-tabla-wrap" style="margin-top:10px;overflow-x:auto"><div style="color:var(--text3);font-size:12px;padding:10px">Cargando movimientos…</div></div>'+
+      '</div>';
+    if(typeof renderMantSubnav==='function') renderMantSubnav('validar-combustible');
+  }
+  var wrap = document.getElementById('vc-tabla-wrap');
+  if(!(DB_READY&&supabase)){ wrap.innerHTML='<div style="color:var(--red);font-size:12px;padding:10px">Sin conexión a la base de datos.</div>'; return; }
+  wrap.innerHTML='<div style="color:var(--text3);font-size:12px;padding:10px">Consultando movimientos…</div>';
+  var hace60 = new Date(Date.now() - 60*86400000).toISOString().slice(0,10);
+  try{
+    var res = await Promise.all([
+      supabase.from('trasvases_unidad').select('*').gte('fecha', hace60).order('fecha',{ascending:false}).limit(200),
+      supabase.from('devoluciones_tanque').select('*').gte('fecha', hace60).order('fecha',{ascending:false}).limit(200),
+      supabase.from('surtidas').select('*').gte('fecha', hace60).in('tanque',['galpon_1','galpon_2','tanque-galpon-1','tanque-galpon-2']).order('fecha',{ascending:false}).limit(200)
+    ]);
+    var lista = [];
+    ((res[0]&&res[0].data)||[]).forEach(function(r){
+      lista.push({tipo:'u2u', tabla:'trasvases_unidad', id:r.id, fecha:String(r.fecha||'').slice(0,10),
+        origen:r.cam_origen||'—', destino:r.cam_destino||'—', litros:parseFloat(r.litros)||0,
+        chofer:r.chofer||r.registrado_por||'—', nota:r.nota||'', foto:r.foto_url||'',
+        estado:r.validado_estado||'pendiente', valPor:r.validado_por||'', valAt:r.validado_at||'', valNota:r.validado_nota||'', raw:r});
+    });
+    ((res[1]&&res[1].data)||[]).forEach(function(r){
+      lista.push({tipo:'u2t', tabla:'devoluciones_tanque', id:r.id, fecha:String(r.fecha||'').slice(0,10),
+        origen:r.cam||'—', destino:r.tanque||'Tanque Aéreo', litros:parseFloat(r.litros)||0,
+        chofer:r.chofer||r.registrado_por||'—', nota:r.nota||r.motivo||'', foto:r.foto_url||'',
+        estado:r.validado_estado||'pendiente', valPor:r.validado_por||'', valAt:r.validado_at||'', valNota:r.validado_nota||'', raw:r});
+    });
+    ((res[2]&&res[2].data)||[]).forEach(function(r){
+      if(r.anulada) return;
+      lista.push({tipo:'t2u', tabla:'surtidas', id:r.id, fecha:String(r.fecha||'').slice(0,10),
+        origen:r.tanque||'Tanque Aéreo', destino:r.cam||'—', litros:parseFloat(r.litros)||0,
+        chofer:r.chofer||r.registrado_por||'—', nota:r.nota||'', foto:r.foto_url||'',
+        estado:r.validado_estado||'pendiente', valPor:r.validado_por||'', valAt:r.validado_at||'', valNota:r.validado_nota||'', raw:r});
+    });
+    lista.sort(function(a,b){ return (b.fecha||'').localeCompare(a.fecha||''); });
+    _VAL_COMB_CACHE = lista;
+    var fil = lista.filter(function(x){
+      if(filtro==='pendiente' && x.estado==='validado') return false;
+      if(filtro==='validado' && x.estado!=='validado') return false;
+      if(tipoF!=='todos' && x.tipo!==tipoF) return false;
+      return true;
+    });
+    if(!fil.length){
+      wrap.innerHTML='<div style="color:var(--green);font-size:12px;padding:14px">✅ No hay movimientos '+(filtro==='pendiente'?'pendientes de validar':'con ese filtro')+'.</div>';
+      return;
+    }
+    var etiq = {u2u:'🔁 Unidad → Unidad', u2t:'⬆️ Unidad → Tanque Aéreo', t2u:'⬇️ Tanque Aéreo → Unidad'};
+    wrap.innerHTML = '<table><thead><tr><th>Fecha</th><th>Tipo</th><th>Origen → Destino</th><th style="text-align:right">Litros</th><th>Reportó</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>'+
+      fil.map(function(x, idx){
+        var ci = _VAL_COMB_CACHE.indexOf(x);
+        var estBadge = x.estado==='validado'
+          ? '<span style="color:var(--green);font-weight:700;font-size:11px">✅ Validado</span>'+(x.valPor?'<div style="font-size:10px;color:var(--text3)">'+_escHtml(x.valPor)+'</div>':'')
+          : '<span style="color:var(--amber);font-weight:700;font-size:11px">⏳ Pendiente</span>';
+        var fotoBtn = x.foto ? ' <a href="'+_escHtml(x.foto)+'" target="_blank" class="btn btn-s btn-xs" title="Ver foto">📷</a>' : '';
+        return '<tr>'+
+          '<td style="font-family:var(--m);white-space:nowrap">'+formatFecha(x.fecha)+'</td>'+
+          '<td style="font-size:11px;white-space:nowrap">'+etiq[x.tipo]+'</td>'+
+          '<td><b>'+_escHtml(x.origen)+'</b> → <b>'+_escHtml(x.destino)+'</b>'+(x.nota?'<div style="font-size:10px;color:var(--text3)">'+_escHtml(x.nota)+'</div>':'')+(x.valNota?'<div style="font-size:10px;color:var(--teal)">Nota val.: '+_escHtml(x.valNota)+'</div>':'')+'</td>'+
+          '<td style="text-align:right;font-family:var(--m);font-weight:700;color:var(--amber)">'+x.litros.toLocaleString('es-VE')+' L</td>'+
+          '<td style="font-size:11px">'+_escHtml(x.chofer)+'</td>'+
+          '<td>'+estBadge+'</td>'+
+          '<td style="white-space:nowrap">'+
+            (x.estado!=='validado'?'<button class="btn btn-g btn-xs" onclick="vcValidar('+ci+')">✅ Validar</button> ':'')+
+            '<button class="btn btn-s btn-xs" onclick="vcAbrirEditar('+ci+')">✏️ Editar</button>'+fotoBtn+
+          '</td></tr>';
+      }).join('')+'</tbody></table>';
+  }catch(e){
+    wrap.innerHTML='<div style="color:var(--red);font-size:12px;padding:10px">Error al cargar: '+_escHtml((e&&e.message)||String(e))+'</div>';
+  }
+}
+async function vcValidar(idx){
+  var x = _VAL_COMB_CACHE[idx]; if(!x) return;
+  if(!confirm('¿Confirmar como VALIDADO este movimiento de '+x.litros+' L ('+x.origen+' → '+x.destino+')?')) return;
+  var quien = (SESION&&SESION.nombre) || (SESION&&SESION.usuario) || 'Mecánico';
+  var r = await supabase.from(x.tabla).update({
+    validado_estado:'validado', validado_por:quien, validado_at:new Date().toISOString()
+  }).eq('id', x.id).select();
+  if(r.error){ mostrarToast('No se pudo validar: '+r.error.message,'error'); return; }
+  try{ audit('Validar combustible', x.tabla+' '+x.id+' ('+x.origen+' -> '+x.destino+' '+x.litros+'L)'); }catch(e){}
+  mostrarToast('✅ Movimiento validado','exito');
+  renderValidarCombustible();
+}
+function vcAbrirEditar(idx){
+  var x = _VAL_COMB_CACHE[idx]; if(!x) return;
+  openModal('✏️ Editar y Validar Movimiento',
+    '<div style="font-size:12px;color:var(--text2);margin-bottom:10px"><b>'+_escHtml(x.origen)+' → '+_escHtml(x.destino)+'</b> ('+formatFecha(x.fecha)+')</div>'+
+    '<div class="fg"><label>Litros reales</label><input type="number" step="0.1" min="0.1" class="fc" id="vc-ed-litros" value="'+x.litros+'"></div>'+
+    '<div class="fg"><label>Observación de validación</label><input class="fc" id="vc-ed-nota" value="'+_escHtml(x.valNota||'')+'" placeholder="Motivo del ajuste o confirmación..."></div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">'+
+      '<button class="btn btn-s" onclick="closeModal()">Cancelar</button>'+
+      '<button class="btn btn-g" onclick="vcGuardarEdicion('+idx+')">💾 Guardar y Validar</button>'+
+    '</div>');
+}
+async function vcGuardarEdicion(idx){
+  var x = _VAL_COMB_CACHE[idx]; if(!x) return;
+  var lit = parseFloat((document.getElementById('vc-ed-litros')||{}).value);
+  if(!(lit>0)){ alert('Indique un valor de litros mayor a cero.'); return; }
+  var nota = ((document.getElementById('vc-ed-nota')||{}).value||'').trim();
+  var quien = (SESION&&SESION.nombre) || (SESION&&SESION.usuario) || 'Mecánico';
+  var r = await supabase.from(x.tabla).update({
+    litros:lit, validado_estado:'validado', validado_por:quien,
+    validado_at:new Date().toISOString(), validado_nota:nota||null
+  }).eq('id', x.id).select();
+  if(r.error){ mostrarToast('No se pudo guardar: '+r.error.message,'error'); return; }
+  try{ audit('Editar/validar combustible', x.tabla+' '+x.id+' '+x.litros+'L -> '+lit+'L'+(nota?' · '+nota:'')); }catch(e){}
+  closeModal();
+  mostrarToast('✅ Movimiento corregido y validado','exito');
+  renderValidarCombustible();
 }

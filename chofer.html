@@ -4777,7 +4777,7 @@ function _fmtKm(inp, hintId){ return _kmInput(inp, hintId); }   // nombre viejo,
 //
 // Mientras tanto la red de seguridad es la auditoría: R8 recubica desde la tabla de la base y avisa
 // "litros que no cuadran con la tabla" en cuanto las dos dejen de coincidir. No se rompe en silencio.
-var CL_JAC_CUB={1:8.26,2:17.57,3:27.50,4:37.91,5:48.68,6:59.76,7:71.08,8:82.60,9:94.27,10:106.06,11:117.93,12:129.86,13:141.80,14:153.74,15:165.68,16:177.62,17:189.56,18:201.50,19:213.44,20:225.38,21:237.32,22:249.26,23:261.20,24:273.14,25:285.08,26:297.02,27:308.96,28:320.90,29:332.84,30:344.78,31:356.72,32:368.66,33:380.60,34:392.54,35:404.48,36:416.42,37:428.36,38:440.30,39:452.24,40:464.18,41:476.11,42:488.01,43:499.85,44:511.58,45:523.18,46:534.61,47:545.81,48:556.75,49:567.35,50:577.53,51:587.18,52:596.06};
+var CL_JAC_CUB={1:8.26,2:17.57,3:27.50,4:37.91,5:48.68,6:59.76,7:71.08,8:82.60,9:94.27,10:106.06,11:117.93,12:129.86,13:141.80,14:153.74,15:165.68,16:177.62,17:189.56,18:201.50,19:213.44,20:225.38,21:237.32,22:249.26,23:261.20,24:273.14,25:285.08,26:297.02,27:308.96,28:320.90,29:332.84,30:344.78,31:356.72,32:368.66,33:380.60,34:392.54,35:404.48,36:416.42,37:428.36,38:440.30,39:452.24,40:464.18,41:476.11,42:488.01,43:499.85,44:511.58,45:523.18,46:534.61,47:545.81,48:556.75,49:567.35,50:577.53,51:587.18,52:596.06,53:603.94};
 // ── LA TABLA ES DE UN TANQUE, NO DE "LA FLOTA" (2026-07-25) ──────────────────────────────
 // Máximo: «esa medida de 600 es de los JAC y en Flotilla hay muchas marcas». Acá funciona
 // porque los 12 camiones son EL MISMO camión y su tanque se midió con cinta. Pero el día que
@@ -5137,6 +5137,20 @@ async function _guardarChecklist(){
   //    Un candado que pide algo que la pantalla no muestra deja a la persona sin salida
   //    (le pasó a tres choferes hoy con los centímetros del tanque).
   if (CL_MODO !== 'salida') {
+    // ⛔ EL KILOMETRAJE DE LLEGADA ES OBLIGATORIO para cerrar la jornada (07/12/2026:
+    //    B007/B002 cerraba con hora y cm de llegada pero sin km_entrada → quedaba ABIERTO
+    //    en el Histórico de Jornada). Si el campo está visible, no se permite guardar sin km.
+    var _kmLleEl = document.getElementById('cl-km-llegada');
+    if (_kmLleEl && _kmLleEl.offsetParent !== null && !(_kmVal('cl-km-llegada') > 0)) {
+      mostrarToast('Escriba el kilometraje de llegada antes de cerrar la jornada','warn');
+      try{
+        _kmLleEl.style.outline = '2px solid rgba(248,113,113,.85)';
+        _kmLleEl.style.outlineOffset = '2px';
+        _kmLleEl.focus();
+        _kmLleEl.scrollIntoView({block:'center'});
+      }catch(e){}
+      return;
+    }
     var _combGrupo = document.getElementById('cl-comb-llegada-btns');
     if (_combGrupo && _combGrupo.offsetParent !== null && !CL_COMB_LLE) {
       mostrarToast('Marque con cuánto combustible llegó antes de guardar','warn');

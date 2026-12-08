@@ -335,6 +335,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     <div class="menu-item" onclick="location.href='mapa.html'" id="mi-mapa">📡 Flota en vivo (GPS)</div>
     <div class="menu-item" onclick="sp('entregas')" id="mi-entregas">📦 Trazabilidad</div>
     <div class="menu-item" onclick="sp('combustible')" id="mi-combustible">⛽ Combustible</div>
+    <div class="menu-item" onclick="sp('validar-combustible')" id="mi-validar-combustible">✅ Validar Mov. Combustible</div>
     <div class="menu-item" onclick="sp('requisitorio')" id="mi-requisitorio">📋 Requisitorios</div>
     <div class="menu-item" onclick="abrirMantenimiento()" id="mi-km">🔧 Mantenimiento</div>
     <div class="menu-item" onclick="sp('documentos')" id="mi-documentos">📑 Documentos</div>
@@ -1190,6 +1191,8 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     <button class="btn btn-g btn-sm" onclick="marcarTodosPresente()">✅ Todos Presente Hoy</button>
     <button class="btn btn-s btn-sm" onclick="exportarAsistencia()">Excel</button>
     <button class="btn btn-s btn-sm" onclick="imprimirAsistencia()">🖨 Imprimir</button>
+    <input class="fc" id="asis-buscar" placeholder="🔎 Buscar trabajador..." oninput="renderAsistencia()" style="max-width:190px;padding:6px 8px;font-size:11px">
+    <select class="fc" id="asis-cargo-filtro" data-no-buscador="1" onchange="renderAsistencia()" style="max-width:170px;padding:6px 8px;font-size:11px"><option value="">Todos los cargos</option></select>
   </div>
   <div class="g4" style="margin-bottom:10px">
     <div class="stat"><div class="stat-lbl">Empleados</div><div class="stat-val" id="asis-total">-</div></div>
@@ -1378,7 +1381,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       <div id="inv-uso-aviso" style="font-size:12px;color:var(--text2);margin:-2px 0 8px;min-height:16px"></div>
       <div class="fg"><label>Para que se uso</label><input class="fc" id="inv-uso-motivo" placeholder="Cambio preventivo, falla, etc..."></div>
       <div class="fr2">
-        <div class="fg"><label>N° de Factura <span style="color:var(--red)">*</span></label><input class="fc" id="inv-uso-factura" placeholder="Obligatorio" style="font-family:var(--m)"></div>
+        <div class="fg"><label>N° de Factura <span style="font-size:10px;color:var(--text3)">(opcional)</span></label><input class="fc" id="inv-uso-factura" placeholder="Opcional" style="font-family:var(--m)"></div>
         <div class="fg"><label>Foto de la pieza vieja</label><input type="file" accept="image/*" capture="environment" class="fc" id="inv-uso-foto" style="font-size:11px;padding:5px"></div>
       </div>
       <div style="font-size:10px;color:var(--text3);margin:-2px 0 8px">No se registra el repuesto sin <b>factura</b>. La <b>foto</b> de la pieza vieja queda como respaldo (anti-fuga). El sistema avisa si esta pieza ya se cambió hace poco (¿garantía?).</div>
@@ -2619,7 +2622,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
   <div id="tab-emp-lista">
     <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
       <input class="fc" id="emp-buscar" placeholder="Buscar empleado..." oninput="renderEmpleados()" style="max-width:200px;padding:6px 10px;font-size:12px">
-      <select class="fc" id="emp-filtro" onchange="renderEmpleados()" style="max-width:160px;padding:6px 8px;font-size:11px"><!-- ⛔ Los cargos NO van horneados aca: los pone actualizarDropdownsCargos() con los de ESTA empresa --><option value="">Todos los cargos</option></select>
+      <select class="fc" id="emp-filtro" data-no-buscador="1" onchange="renderEmpleados()" style="max-width:160px;padding:6px 8px;font-size:11px"><!-- ⛔ Los cargos NO van horneados aca: los pone actualizarDropdownsCargos() con los de ESTA empresa --><option value="">Todos los cargos</option></select>
       <label class="ctr" style="font-size:11px;color:var(--text2);cursor:pointer;gap:5px;font-weight:600"><input type="checkbox" id="emp-show-inactivos" onchange="renderEmpleados()" style="width:auto;cursor:pointer">Mostrar inactivos</label>
       <button class="btn btn-s btn-sm" style="margin-left:auto" onclick="descargarPlantillaEmpleados()" title="Descargá el Excel, que el cliente lo llene con cédulas/cuentas/sueldos, y volvé a subirlo">⬇️ Plantilla Excel</button>
       <label class="btn btn-s btn-sm" style="cursor:pointer">📥 Importar Excel<input type="file" accept=".xlsx,.xls" style="display:none" onchange="importarEmpleadosExcel(this)"></label>
@@ -3034,6 +3037,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
 
 <!-- CONFIG -->
 <div id="p-recordatorios" class="page"></div>
+<div id="p-validar-combustible" class="page"></div>
 <div id="p-agenda" class="page"></div>
 <div id="p-deudas" class="page"></div>
 
@@ -3515,7 +3519,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
   </div>
   <div class="card">
     <div class="st" style="margin-bottom:8px">✅ Asistencia</div>
-    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><input type="date" class="fc" id="asis-fecha" onchange="renderAsistenciaHoy()" style="max-width:160px"><select class="fc" id="asis-sede" onchange="renderAsistenciaHoy()" style="max-width:220px"><option value="">Todas las sedes</option></select><button class="btn btn-s btn-sm" onclick="renderAsistenciaHoy()">↻</button><button class="btn btn-g btn-sm" onclick="imprimirAsistenciaSede()">🖨️ Imprimir reporte</button></div>
+    <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:8px"><input type="date" class="fc" id="asis-fecha" onchange="renderAsistenciaHoy()" style="max-width:160px"><select class="fc" id="asis-sede" onchange="renderAsistenciaHoy()" style="max-width:220px"><option value="">Todas las sedes</option></select><input class="fc" id="fich-buscar" placeholder="🔎 Buscar trabajador..." oninput="renderAsistenciaHoy()" style="max-width:185px"><select class="fc" id="fich-cargo-filtro" data-no-buscador="1" onchange="renderAsistenciaHoy()" style="max-width:170px"><option value="">Todos los cargos</option></select><button class="btn btn-s btn-sm" onclick="renderAsistenciaHoy()">↻</button><button class="btn btn-g btn-sm" onclick="imprimirAsistenciaSede()">🖨️ Imprimir reporte</button></div>
     <div id="asis-hoy"></div>
   </div>
 </div>
@@ -3530,7 +3534,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261207-2056"></script>
+<script src="app.js?v=20261207-2300"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">
@@ -3562,6 +3566,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     <div class="fg"><label style="font-size:13px;color:var(--text2)">Observación (opcional)</label>
       <input class="fc" id="port-ent-obs" placeholder="Ej: Proveedor de repuestos..." style="font-size:14px">
     </div>
+    <div class="fg"><label style="font-size:13px;color:var(--text2)">📷 Foto (opcional)</label><input class="fc" type="file" id="port-ent-foto" accept="image/*" capture="environment" style="font-size:13px;padding:8px"></div>
     <button onclick="portGuardarEntrada()" class="btn btn-g" style="width:100%;padding:14px;font-size:15px;margin-top:4px">Registrar</button>
   </div>
 </div>
@@ -3585,6 +3590,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     <div class="fg"><label style="font-size:13px;color:var(--text2)">Detalle (opcional)</label>
       <input class="fc" id="port-galp-det" placeholder="Ej: Camión vacío, con carga de arena..." style="font-size:14px">
     </div>
+    <div class="fg"><label style="font-size:13px;color:var(--text2)">📷 Foto (opcional)</label><input class="fc" type="file" id="port-galp-foto" accept="image/*" capture="environment" style="font-size:13px;padding:8px"></div>
     <button onclick="portGuardarGalpon()" class="btn btn-g" style="width:100%;padding:14px;font-size:15px;margin-top:4px">Registrar</button>
   </div>
 </div>
@@ -3605,6 +3611,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
         <button id="btn-nov-urgente" onclick="portSelNivel('urgente')" class="btn" style="padding:10px;font-size:12px;border-radius:10px">🚨 Urgente</button>
       </div>
     </div>
+    <div class="fg"><label style="font-size:13px;color:var(--text2)">📷 Foto (opcional)</label><input class="fc" type="file" id="port-nov-foto" accept="image/*" capture="environment" style="font-size:13px;padding:8px"></div>
     <button onclick="portGuardarNovedad()" class="btn btn-g" style="width:100%;padding:14px;font-size:15px;margin-top:8px">Registrar Novedad</button>
   </div>
 </div>
@@ -4068,7 +4075,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
   </div>
 </div>
 
-<div class="section" id="sec-histfallas" style="display:none;overflow-y:auto;padding:14px 18px;min-height:100%">
+<div class="section" id="sec-histfallas" style="display:none;flex:1;overflow-y:auto;padding:14px 18px;min-height:100vh;background:var(--bg)">
   <div id="subnav-histfallas"></div>
   <div class="card">
     <div class="sh" style="display:flex;justify-content:space-between;align-items:center">
