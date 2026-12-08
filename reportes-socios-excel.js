@@ -104,6 +104,8 @@
 
       // 3. Cargar cobros para control de Aporte Social y Fiel Cumplimiento
       await rseCargarCobros();
+      // 4. Cargar Programador de Pagos y Distribución de Caja
+      await rseProgCargar();
     } catch (e) {
       console.log('[rseInicializar]', e && e.message);
     }
@@ -492,5 +494,210 @@
         '<tr><td><b>3. Relación de Viajes y Turno Nocturno</b></td><td>' + _esc(desde) + ' al ' + _esc(hasta) + '</td><td>Tablero por Unidad (JAC-B001 a JAC-B012) separando Diurno vs. Nocturno y Base Única de Viajes.</td></tr>' +
       '</tbody></table>';
     abrirImpresionPremium('Reportes Ejecutivos para Socios', 'Inversiones Betangar C.A. · Generado el ' + _hoyISO(), '', body);
+  };
+
+  // ============================================================================
+  // PROGRAMADOR DE PAGOS Y DISTRIBUCIÓN DE CAJA (ÓRDENES COMPLETAS O ABONOS)
+  // ============================================================================
+  var _RSE_PROG_ITEMS = [];
+
+  window.rseProgToggleGuia = function () {
+    var b = document.getElementById('rse-prog-guia-body');
+    var i = document.getElementById('rse-prog-guia-ico');
+    if (!b) return;
+    var ab = b.style.display !== 'none';
+    b.style.display = ab ? 'none' : 'block';
+    if (i) i.textContent = ab ? '▸' : '▾';
+    try { localStorage.setItem('guia_betangar_prog_pagos', ab ? '0' : '1'); } catch (e) {}
+  };
+
+  window.rseProgCargar = async function () {
+    var b = document.getElementById('rse-prog-guia-body');
+    var i = document.getElementById('rse-prog-guia-ico');
+    if (b) {
+      var sv = '0';
+      try { sv = localStorage.getItem('guia_betangar_prog_pagos') || '0'; } catch (e) {}
+      b.style.display = sv === '1' ? 'block' : 'none';
+      if (i) i.textContent = sv === '1' ? '▾' : '▸';
+    }
+    if (!(typeof DB_READY !== 'undefined' && DB_READY && supabase)) return;
+    try {
+      var p1 = supabase.from('cxp').select('id,prov_nombre,orden_id,factura,descripcion,nota,neto_pagar,total_usd,estado').order('fecha', { ascending: false }).limit(500);
+      var p2 = supabase.from('cxp_pagos').select('cxp_id,monto_usd').limit(2000);
+      var p3 = supabase.from('bnc_movimientos').select('saldo_anterior,fecha').order('fecha', { ascending: false }).limit(1);
+      var res = await Promise.all([p1, p2, p3]);
+      var cxps = res[0].data || [];
+      var pagos = res[1].data || [];
+      var saldoBk = (res[2].data && res[2].data[0]) ? _num(res[2].data[0].saldo_anterior) : 0;
+
+      var bkInp = document.getElementById('rse-prog-banco');
+      if (bkInp && !bkInp.value) bkInp.value = saldoBk.toFixed(2);
+
+      var abMap = {};
+      pagos.forEach(function (pg) { abMap[pg.cxp_id] = (abMap[pg.cxp_id] || 0) + _num(pg.monto_usd); });
+
+      _RSE_PROG_ITEMS = [];
+      cxps.forEach(function (c) {
+        var est = String(c.estado || '').toLowerCase();
+        if (est === 'pagada' || est === 'anulada') return;
+        var neto = _num(c.neto_pagar || c.total_usd);
+        var pend = Math.max(0, neto - (abMap[c.id] || 0));
+        if (pend <= 0.01) return;
+        _RSE_PROG_ITEMS.push({
+          key: c.id,
+          sel: false,
+          proveedor: c.prov_nombre || 'Sin proveedor',
+          ref: c.orden_id || c.factura || c.id,
+          detalle: c.descripcion || c.nota || '',
+          pendiente: pend,
+          monto: pend,
+        });
+      });
+      _rseProgRenderTabla();
+      rseProgRecalc();
+    } catch (e) {
+      console.log('[rseProgCargar]', e && e.message);
+    }
+  };
+
+  function _rseProgRenderTabla() {
+    var tb = document.getElementById('rse-prog-tb');
+    if (!tb) return;
+    if (!_RSE_PROG_ITEMS.length) {
+      tb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:12px">No hay CxP pendientes en BD. Use «➕ Abono / Pago libre» para simular un pago puntual.</td></tr>';
+      return;
+    }
+    var bcv = _RSE_TASAS.bcv || 1;
+    tb.innerHTML = _RSE_PROG_ITEMS.map(function (it, idx) {
+      var esAbono = it.monto > 0 && it.monto < it.pendiente - 0.01;
+      return '<tr>' +
+        '<td style="text-align:center"><input type="checkbox" ' + (it.sel ? 'checked' : '') + ' onchange="rseProgToggle(' + idx + ',this.checked)"></td>' +
+        '<td style="font-size:11px;font-weight:600">' + _esc(it.proveedor) + '</td>' +
+        '<td class="mono" style="font-size:11px">' + _esc(it.ref) + '</td>' +
+        '<td style="font-size:11px">' + _esc(it.detalle) + '</td>' +
+        '<td class="mono" style="text-align:right">$' + _fmt(it.pendiente) + '</td>' +
+        '<td style="text-align:right"><input class="fc" type="number" step="0.01" min="0" value="' + it.monto.toFixed(2) + '" onchange="rseProgMonto(' + idx + ',this.value)" style="width:95px;text-align:right;font-family:var(--m);padding:3px 6px;font-size:11px"></td>' +
+        '<td class="mono" style="text-align:right" id="rse-prog-bs-' + idx + '">Bs. ' + _fmt(it.monto * bcv) + '</td>' +
+        '<td style="font-size:10px" id="rse-prog-tp-' + idx + '">' + (esAbono ? '<span class="badge by">Abono parcial</span>' : '<span class="badge bg">Pago completo</span>') + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  window.rseProgToggle = function (idx, checked) {
+    if (!_RSE_PROG_ITEMS[idx]) return;
+    _RSE_PROG_ITEMS[idx].sel = !!checked;
+    rseProgRecalc();
+  };
+
+  window.rseProgMonto = function (idx, val) {
+    if (!_RSE_PROG_ITEMS[idx]) return;
+    var m = Math.max(0, _num(val));
+    _RSE_PROG_ITEMS[idx].monto = m;
+    if (m > 0) _RSE_PROG_ITEMS[idx].sel = true;
+    _rseProgRenderTabla();
+    rseProgRecalc();
+  };
+
+  window.rseProgSeleccionarTodas = function (flag) {
+    _RSE_PROG_ITEMS.forEach(function (it) { it.sel = !!flag; });
+    _rseProgRenderTabla();
+    rseProgRecalc();
+  };
+
+  window.rseProgAgregarManual = function () {
+    var prov = prompt('Nombre del proveedor (ej: Cauchera Humberto):', '');
+    if (!prov) return;
+    var mnt = _num(prompt('Monto a programar en USD ($) (puede ser abono parcial):', '0'));
+    if (mnt <= 0) return;
+    var det = prompt('Detalle u Orden # (opcional):', 'Abono programado') || '';
+    _RSE_PROG_ITEMS.unshift({
+      key: 'MAN-' + Date.now(),
+      sel: true,
+      proveedor: prov.trim(),
+      ref: 'MANUAL',
+      detalle: det.trim(),
+      pendiente: mnt,
+      monto: mnt,
+    });
+    _rseProgRenderTabla();
+    rseProgRecalc();
+  };
+
+  window.rseProgRecalc = function () {
+    var bcv = _RSE_TASAS.bcv || 1;
+    var eur = _RSE_TASAS.euro || bcv;
+    var bancoBs = _num(document.getElementById('rse-prog-banco')?.value);
+
+    var nomUsd = document.getElementById('rse-prog-inc-nom')?.checked ? _num(document.getElementById('rse-res-nomina')?.value || _RSE_RES.nomina_usd) : 0;
+    var gasUsd = document.getElementById('rse-prog-inc-gas')?.checked ? _num(document.getElementById('rse-res-gasoil')?.value || _RSE_RES.gasoil_usd) : 0;
+    var cuoEur = document.getElementById('rse-prog-inc-cuo')?.checked ? _num(document.getElementById('rse-res-cuota')?.value || _RSE_RES.cuota_eur) : 0;
+
+    var lNom = document.getElementById('rse-prog-lbl-nom'); if (lNom) lNom.textContent = '$' + _fmt(nomUsd, 0) + ' (Bs. ' + _fmt(nomUsd * bcv, 0) + ')';
+    var lGas = document.getElementById('rse-prog-lbl-gas'); if (lGas) lGas.textContent = '$' + _fmt(gasUsd, 0) + ' (Bs. ' + _fmt(gasUsd * bcv, 0) + ')';
+    var lCuo = document.getElementById('rse-prog-lbl-cuo'); if (lCuo) lCuo.textContent = '€' + _fmt(cuoEur, 0) + ' (Bs. ' + _fmt(cuoEur * eur, 0) + ')';
+
+    var resBs = nomUsd * bcv + gasUsd * bcv + cuoEur * eur;
+    var selItems = _RSE_PROG_ITEMS.filter(function (x) { return x.sel && x.monto > 0; });
+    var provUsd = selItems.reduce(function (a, x) { return a + x.monto; }, 0);
+    var provBs = provUsd * bcv;
+    var totalProgBs = resBs + provBs;
+    var libreBs = bancoBs - totalProgBs;
+
+    var kpis = document.getElementById('rse-prog-kpis');
+    if (kpis) {
+      var clr = libreBs >= 0 ? 'var(--green)' : 'var(--red)';
+      kpis.innerHTML =
+        '<div class="kpi"><div class="kl">Disponible Banco</div><div class="kv" style="font-size:14px">Bs. ' + _fmt(bancoBs, 0) + '</div><div class="ks">$' + _fmt(bancoBs / bcv, 0) + ' BCV</div></div>' +
+        '<div class="kpi"><div class="kl">Reservas Operativas</div><div class="kv" style="font-size:14px">Bs. ' + _fmt(resBs, 0) + '</div><div class="ks">$' + _fmt(resBs / bcv, 0) + ' eq.</div></div>' +
+        '<div class="kpi"><div class="kl">Proveedores (' + selItems.length + ' selec.)</div><div class="kv" style="font-size:14px">$' + _fmt(provUsd, 2) + '</div><div class="ks">Bs. ' + _fmt(provBs, 0) + '</div></div>' +
+        '<div class="kpi" style="border-color:' + clr + '"><div class="kl">Saldo Libre Restante</div><div class="kv" style="font-size:14px;color:' + clr + '">Bs. ' + _fmt(libreBs, 0) + '</div><div class="ks" style="color:' + clr + '">$' + _fmt(libreBs / bcv, 2) + ' BCV</div></div>';
+    }
+    return { bancoBs: bancoBs, resBs: resBs, nomUsd: nomUsd, gasUsd: gasUsd, cuoEur: cuoEur, selItems: selItems, provUsd: provUsd, provBs: provBs, libreBs: libreBs, bcv: bcv, eur: eur };
+  };
+
+  window.rseProgExportarExcel = function () {
+    if (!_requireXLSX()) return;
+    var st = rseProgRecalc();
+    var wb = XLSX.utils.book_new();
+    var aoa = [
+      ['INVERSIONES BETANGAR C.A. — PROGRAMACIÓN DE PAGOS Y DISTRIBUCIÓN DE CAJA'],
+      ['Fecha: ' + _hoyISO() + ' · Tasa BCV: Bs. ' + _fmt(st.bcv) + ' · EURO: Bs. ' + _fmt(st.eur)],
+      [],
+      ['CONCEPTO', 'MONTO DIVISA', 'TASA', 'MONTO BS.'],
+      ['Saldo Disponible en Banco', st.bancoBs / st.bcv, 'BCV', st.bancoBs],
+      ['(-) Reserva Nómina', st.nomUsd, 'BCV', st.nomUsd * st.bcv],
+      ['(-) Reserva Gasoil', st.gasUsd, 'BCV', st.gasUsd * st.bcv],
+      ['(-) Cuota Especial', st.cuoEur, 'EURO', st.cuoEur * st.eur],
+      ['(-) Total Proveedores Programados (' + st.selItems.length + ')', st.provUsd, 'BCV', st.provBs],
+      ['(=) SALDO LIBRE RESTANTE EN BANCO', st.libreBs / st.bcv, 'BCV', st.libreBs],
+      [],
+      ['PROVEEDOR', 'ORDEN / FACTURA', 'DETALLE', 'SALDO PEND. ($)', 'A PROGRAMAR ($)', 'EQUIV. BS.', 'MODALIDAD'],
+    ];
+    st.selItems.forEach(function (it) {
+      var mod = it.monto < it.pendiente - 0.01 ? 'Abono parcial' : 'Pago completo';
+      aoa.push([it.proveedor, it.ref, it.detalle, it.pendiente, it.monto, it.monto * st.bcv, mod]);
+    });
+    var ws = XLSX.utils.aoa_to_sheet(aoa);
+    _setColWidths(ws, [30, 18, 28, 16, 16, 18, 16]);
+    XLSX.utils.book_append_sheet(wb, ws, 'PROGRAMACION_PAGOS');
+    XLSX.writeFile(wb, 'Programacion_Pagos_Betangar_' + _hoyISO() + '.xlsx');
+    _toast('✅ Programación de Pagos descargada en Excel', 'exito');
+  };
+
+  window.rseProgImprimir = function () {
+    var st = rseProgRecalc();
+    if (typeof abrirImpresionPremium !== 'function') { window.print(); return; }
+    var filas = st.selItems.map(function (it) {
+      var mod = it.monto < it.pendiente - 0.01 ? 'Abono parcial' : 'Pago completo';
+      return '<tr><td><b>' + _esc(it.proveedor) + '</b></td><td class="mono">' + _esc(it.ref) + '</td><td>' + _esc(it.detalle) + '</td><td class="mono" style="text-align:right">$' + _fmt(it.monto) + '</td><td class="mono" style="text-align:right">Bs. ' + _fmt(it.monto * st.bcv) + '</td><td>' + mod + '</td></tr>';
+    }).join('') || '<tr><td colspan="6" style="text-align:center;color:#64748b">Sin pagos a proveedores seleccionados</td></tr>';
+    var body =
+      '<div style="display:flex;align-items:center;gap:14px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;margin-bottom:12px">' +
+        '<img src="logo.png" alt="Betangar" style="height:48px;width:auto">' +
+        '<div><div style="font-size:15px;font-weight:800;color:#0f2340">PROGRAMACIÓN DE PAGOS Y DISTRIBUCIÓN DE CAJA</div>' +
+        '<div style="font-size:11px;color:#475569">Tasa BCV: Bs. ' + _fmt(st.bcv) + ' · EURO: Bs. ' + _fmt(st.eur) + ' · Disponible Banco: Bs. ' + _fmt(st.bancoBs) + ' · <b>Saldo Libre Restante: Bs. ' + _fmt(st.libreBs) + ' ($' + _fmt(st.libreBs / st.bcv) + ')</b></div></div>' +
+      '</div>' +
+      '<table><thead><tr><th>Proveedor</th><th>Orden / Fact.</th><th>Detalle</th><th style="text-align:right">A Pagar ($)</th><th style="text-align:right">Equiv. Bs.</th><th>Modalidad</th></tr></thead><tbody>' + filas + '</tbody></table>';
+    abrirImpresionPremium('Programación de Pagos — Betangar', 'Distribución de Caja · ' + _hoyISO(), '', body);
   };
 })();

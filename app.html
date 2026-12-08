@@ -2862,12 +2862,67 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       </div>
 
       <!-- Control Aporte Social (3%) y Fiel Cumplimiento Betangar (7% - 7,5%) -->
-      <div class="st" style="font-size:11px;margin-bottom:6px">Control de Aporte Social (3%) y Fiel Cumplimiento Betangar (7%–7,5%)</div>
+      <div class="st" style="font-size:11px;margin-bottom:6px">Control por Factura — Fiel 10% (Alcaldía), Aporte Social (3%) y Fiel Betangar (7%–7,5%)</div>
       <div class="tw" style="max-height:260px;overflow:auto">
         <table>
-          <thead><tr><th>Fecha</th><th>Factura</th><th style="text-align:right">Monto Bs.</th><th>Aporte Social (3%) y Nota</th><th>Fiel Betangar (7%–7,5%)</th><th></th></tr></thead>
-          <tbody id="rse-tb-cobros"><tr><td colspan="6" style="text-align:center;color:var(--text3)">Cargando cobros…</td></tr></tbody>
+          <thead><tr><th>Fecha</th><th>Factura</th><th style="text-align:right">Viajes / Base $</th><th>Fiel 10% Alcaldía</th><th>Aporte Social (3%) y Nota</th><th>Fiel Betangar (% y Estado)</th><th></th></tr></thead>
+          <tbody id="rse-tb-cobros"><tr><td colspan="7" style="text-align:center;color:var(--text3)">Cargando facturas…</td></tr></tbody>
         </table>
+      </div>
+    </div>
+
+    <!-- PROGRAMADOR DE PAGOS Y DISTRIBUCIÓN DE CAJA (POR PROVEEDOR: ELEGIR 1, 2, 3, 4 ÓRDENES O ABONO MONTO FIJO) -->
+    <div class="card" id="rse-prog-panel" style="margin-top:12px;border:1px solid var(--border)">
+      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div class="st">💳 Programador de Pagos a Proveedores y Distribución de Caja</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn btn-s btn-xs" onclick="rseProgSeleccionarTodas(true)">☑ Todos</button>
+          <button class="btn btn-s btn-xs" onclick="rseProgSeleccionarTodas(false)">☐ Limpiar</button>
+          <button class="btn btn-s btn-xs" onclick="rseProgAgregarManual()">➕ Abono / Pago libre</button>
+          <button class="btn btn-g btn-xs" onclick="rseProgGuardarBD()">💾 Guardar programación</button>
+        </div>
+      </div>
+
+      <!-- Instructivo Operativo colapsable obligatorio (GuiaModulo) -->
+      <div style="margin:6px 0 10px;border:1px solid var(--border);border-radius:8px;overflow:hidden">
+        <button type="button" onclick="rseProgToggleGuia()" style="width:100%;text-align:left;background:var(--bg3);border:0;padding:6px 10px;font-size:11px;font-weight:700;color:var(--text2);cursor:pointer;display:flex;justify-content:space-between;align-items:center">
+          <span>📘 Instructivo Operativo — Programador de Pagos y Distribución de Caja</span>
+          <span id="rse-prog-guia-ico">▸</span>
+        </button>
+        <div id="rse-prog-guia-body" style="display:none;padding:9px 12px;font-size:11px;color:var(--text2);line-height:1.5;background:var(--bg2)">
+          <div><b>Finalidad del módulo:</b> Simular, guardar y aprobar la distribución semanal del dinero en banco (CTA 1 + CTA 2 en Bs.) antes de transferir, permitiendo por cada proveedor elegir <b>1, 2, 3, 4 o más órdenes específicas</b> o programar un <b>abono de monto fijo ($)</b>.</div>
+          <div style="margin-top:5px"><b>Procedimiento paso a paso:</b> 1) Verifique los saldos reales BNC (CTA 1 + CTA 2) y la tasa BCV/EURO del día. 2) Marque las reservas operativas a apartar (Nómina, Gasoil, Cuota). 3) En cada proveedor elija modo <i>Por órdenes</i> (despliegue <i>▾ Órdenes</i> y tilde 1, 2, 3 o las órdenes que desee pagar) o modo <i>Abono fijo ($)</i> para escribir un monto puntual. 4) Pulse <b>💾 Guardar programación</b> para que quede persistida en Betangar y exporte a Excel o imprima con logo.</div>
+          <div style="margin-top:5px"><b>Responsables habituales:</b> Administración (Keily, Alejandra, Gladys) y Gerencia General (Máximo).</div>
+        </div>
+      </div>
+
+      <!-- Barra de Saldos Reales en Banco (CTA 1 + CTA 2) y Reservas -->
+      <div class="fr4" style="margin-bottom:8px;align-items:end">
+        <div class="fg">
+          <label>Disponible Banco CTA 1 + CTA 2 (Bs.)</label>
+          <input class="fc" id="rse-prog-banco" type="number" step="0.01" oninput="rseProgRecalc()" style="font-family:var(--m)">
+          <div id="rse-prog-bnc-detalle" style="font-size:10px;color:var(--text3);margin-top:2px">—</div>
+        </div>
+        <div class="fg"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="rse-prog-inc-nom" checked onchange="rseProgRecalc()"> Incluir Nómina ($)</label><div id="rse-prog-lbl-nom" style="font-size:11px;color:var(--text3)">—</div></div>
+        <div class="fg"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="rse-prog-inc-gas" checked onchange="rseProgRecalc()"> Incluir Gasoil ($)</label><div id="rse-prog-lbl-gas" style="font-size:11px;color:var(--text3)">—</div></div>
+        <div class="fg"><label style="display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="rse-prog-inc-cuo" checked onchange="rseProgRecalc()"> Incluir Cuota (€)</label><div id="rse-prog-lbl-cuo" style="font-size:11px;color:var(--text3)">—</div></div>
+      </div>
+
+      <!-- KPIs en vivo de Distribución -->
+      <div id="rse-prog-kpis" class="g4" style="margin-bottom:10px"></div>
+
+      <!-- Tabla agrupada por Proveedor con despliegue de Órdenes individuales o Abono fijo -->
+      <div class="tw" style="max-height:420px;overflow:auto;margin-bottom:10px">
+        <table>
+          <thead><tr><th style="width:32px">✓</th><th>Proveedor / Órdenes</th><th>Modo de Pago</th><th style="text-align:right">Deuda / Órdenes ($)</th><th style="text-align:right">A programar ($)</th><th style="text-align:right">Equiv. Bs. (BCV)</th><th>Detalle</th></tr></thead>
+          <tbody id="rse-prog-tb"><tr><td colspan="7" style="text-align:center;color:var(--text3)">Cargando CxP y órdenes abiertas por proveedor…</td></tr></tbody>
+        </table>
+      </div>
+
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <button class="btn btn-g btn-sm" onclick="rseProgExportarExcel()">📥 Exportar Programación (.xlsx)</button>
+        <button class="btn btn-s btn-sm" onclick="rseProgImprimir()">🖨️ Imprimir Programación (Logo Betangar)</button>
+        <span id="rse-prog-saved-lbl" style="font-size:11px;color:var(--text3)"></span>
       </div>
     </div>
   </div>
@@ -4357,6 +4412,6 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
   </div>
 </div>
 <script src="guias-modulos.js?v=20261129-1952"></script>
-<script src="reportes-socios-excel.js?v=20261207-2056"></script>
+<script src="reportes-socios-excel.js?v=20261207-2218"></script>
 </body>
 </html>
