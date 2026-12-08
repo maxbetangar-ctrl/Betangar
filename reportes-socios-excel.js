@@ -124,49 +124,80 @@
   window.rseCargarCobros = async function () {
     var tb = document.getElementById('rse-tb-cobros');
     if (!tb || !(typeof DB_READY !== 'undefined' && DB_READY && supabase)) return;
-    var r = await supabase.from('cobros_factura')
-      .select('id,fact,pata,fecha,monto_bs,obs,aporte_social_estado,aporte_social_nota,fiel_betangar_pct,fiel_betangar_estado')
-      .order('fecha', { ascending: false })
+    var pAb = supabase.from('abonos')
+      .select('id,f,fact,v,m,obs,aporte_social_estado,aporte_social_nota,fiel_betangar_pct,fiel_betangar_estado')
+      .order('f', { ascending: false })
+      .order('id', { ascending: false })
       .limit(25);
-    if (r.error) { tb.innerHTML = '<tr><td colspan="6" style="color:var(--red)">Error: ' + _esc(r.error.message) + '</td></tr>'; return; }
+    var pVc = supabase.from('v_cobro_facturas')
+      .select('factura,base_usd,fiel_esperado_usd,fiel_cobrado,fecha_fiel')
+      .limit(100);
+    var res = await Promise.all([pAb, pVc]);
+    var r = res[0];
+    if (r.error) { tb.innerHTML = '<tr><td colspan="7" style="color:var(--red)">Error: ' + _esc(r.error.message) + '</td></tr>'; return; }
+    var vcMap = {};
+    ((res[1] && res[1].data) || []).forEach(function (v) {
+      var k = String(v.factura || '').replace(/^0+/, '');
+      if (k) vcMap[k] = v;
+    });
     _RSE_COBROS = r.data || [];
     if (!_RSE_COBROS.length) {
-      tb.innerHTML = '<tr><td colspan="6" style="color:var(--text3);text-align:center">Sin cobros registrados</td></tr>';
+      tb.innerHTML = '<tr><td colspan="7" style="color:var(--text3);text-align:center">Sin facturas registradas</td></tr>';
       return;
     }
     tb.innerHTML = _RSE_COBROS.map(function (c) {
+      var kFact = String(c.fact || '').replace(/^0+/, '');
+      var vc = vcMap[kFact] || null;
+      var baseUsd = _num(vc ? vc.base_usd : c.m);
+      var fielUsd = _num(vc ? vc.fiel_esperado_usd : (baseUsd * 0.10));
+      var fielCob = vc ? !!vc.fiel_cobrado : false;
+      var fielHtml = fielCob
+        ? ('<span class="badge bg">Cobrado</span><div class="mono" style="font-size:10px;color:var(--text3)">$' + _fmt(fielUsd) + '</div>')
+        : ('<span class="badge by">Pendiente</span><div class="mono" style="font-size:10px;color:var(--amber)">$' + _fmt(fielUsd) + '</div>');
       var asEst = c.aporte_social_estado || 'Pendiente por pagar';
+      var fcPct = _num(c.fiel_betangar_pct) || 7;
       var fcEst = c.fiel_betangar_estado || 'Pendiente por pagar al Sr. Máximo';
       return '<tr>' +
-        '<td class="mono" style="font-size:11px">' + _esc(c.fecha || '') + '</td>' +
+        '<td class="mono" style="font-size:11px">' + _esc(c.f || '') + '</td>' +
         '<td class="mono" style="font-weight:700">' + _esc(c.fact || '—') + '</td>' +
-        '<td class="mono" style="text-align:right">Bs. ' + _fmt(c.monto_bs) + '</td>' +
+        '<td class="mono" style="text-align:right;font-size:11px"><b>' + _num(c.v) + ' v.</b><div style="color:var(--text3)">$' + _fmt(baseUsd) + '</div></td>' +
+        '<td style="font-size:11px">' + fielHtml + '</td>' +
         '<td><select class="fc" style="font-size:11px;padding:3px 6px" id="rse-as-' + _esc(c.id) + '">' +
           ['Pendiente por pagar', 'Cancelado a la Alcaldía', 'Pendiente devolución'].map(function (o) {
             return '<option' + (o === asEst ? ' selected' : '') + '>' + o + '</option>';
           }).join('') + '</select>' +
           '<input class="fc" style="font-size:10px;padding:3px 6px;margin-top:3px" id="rse-asn-' + _esc(c.id) + '" value="' + _esc(c.aporte_social_nota || '') + '" placeholder="Nota (ej: cama clínica)"></td>' +
-        '<td><select class="fc" style="font-size:11px;padding:3px 6px" id="rse-fc-' + _esc(c.id) + '">' +
+        '<td><div style="display:flex;gap:4px;align-items:center">' +
+          '<input class="fc" type="number" step="0.5" min="0" max="15" style="width:54px;font-size:11px;padding:3px 5px;font-family:var(--m)" id="rse-fcp-' + _esc(c.id) + '" value="' + fcPct + '" title="% Fiel Betangar">' +
+          '<select class="fc" style="font-size:11px;padding:3px 6px;flex:1" id="rse-fc-' + _esc(c.id) + '">' +
           ['Pendiente por pagar al Sr. Máximo', 'Cancelado'].map(function (o) {
             return '<option' + (o === fcEst ? ' selected' : '') + '>' + o + '</option>';
-          }).join('') + '</select></td>' +
-        '<td><button class="btn btn-g btn-xs" onclick="rseGuardarCobro(\'' + _esc(c.id) + '\')">💾</button></td>' +
+          }).join('') + '</select></div></td>' +
+        '<td><button class="btn btn-g btn-xs" onclick="rseGuardarCobro(\'' + _esc(c.id) + '\', \'' + _esc(c.fact || '') + '\')">💾</button></td>' +
       '</tr>';
     }).join('');
   };
 
-  window.rseGuardarCobro = async function (id) {
+  window.rseGuardarCobro = async function (id, fact) {
     if (!(typeof DB_READY !== 'undefined' && DB_READY && supabase)) return;
     var asEst = document.getElementById('rse-as-' + id)?.value || '';
     var asNota = (document.getElementById('rse-asn-' + id)?.value || '').trim();
+    var fcPct = _num(document.getElementById('rse-fcp-' + id)?.value) || 7;
     var fcEst = document.getElementById('rse-fc-' + id)?.value || '';
-    var r = await supabase.from('cobros_factura').update({
+    var payload = {
       aporte_social_estado: asEst,
       aporte_social_nota: asNota || null,
+      fiel_betangar_pct: fcPct,
       fiel_betangar_estado: fcEst,
-    }).eq('id', id).select();
-    if (r.error) _toast('Error al guardar: ' + r.error.message, 'error');
-    else _toast('✅ Estado de factura guardado', 'exito');
+    };
+    var numId = /^\d+$/.test(String(id)) ? Number(id) : id;
+    var r = await supabase.from('abonos').update(payload).eq('id', numId).select();
+    if (r.error) { _toast('Error al guardar factura: ' + r.error.message, 'error'); return; }
+    if (fact) {
+      var r2 = await supabase.from('cobros_factura').update(payload).eq('fact', fact);
+      if (r2.error) console.log('[rseGuardarCobro sync cobros_factura]', r2.error.message);
+    }
+    _toast('✅ Estado de factura ' + (fact || id) + ' guardado', 'exito');
   };
 
   function _requireXLSX() {
@@ -497,9 +528,18 @@
   };
 
   // ============================================================================
-  // PROGRAMADOR DE PAGOS Y DISTRIBUCIÓN DE CAJA (ÓRDENES COMPLETAS O ABONOS)
+  // PROGRAMADOR DE PAGOS Y DISTRIBUCIÓN DE CAJA (POR PROVEEDOR: ÓRDENES O ABONO)
   // ============================================================================
-  var _RSE_PROG_ITEMS = [];
+  var _RSE_PROG_PROVS = [];
+  var _RSE_PROG_MANUALES = [];
+  var _RSE_PROG_SAVED = null;
+
+  function _extraerMontoTexto(txt) {
+    var m = String(txt || '').match(/(\d+(?:[.,]\d+)?)\s*\$/);
+    if (!m) m = String(txt || '').match(/\$\s*(\d+(?:[.,]\d+)?)/);
+    if (!m) return 0;
+    return _num(m[1].replace(',', '.'));
+  }
 
   window.rseProgToggleGuia = function () {
     var b = document.getElementById('rse-prog-guia-body');
@@ -524,35 +564,135 @@
     try {
       var p1 = supabase.from('cxp').select('id,prov_nombre,orden_id,factura,descripcion,nota,neto_pagar,total_usd,estado').order('fecha', { ascending: false }).limit(500);
       var p2 = supabase.from('cxp_pagos').select('cxp_id,monto_usd').limit(2000);
-      var p3 = supabase.from('bnc_movimientos').select('saldo_anterior,fecha').order('fecha', { ascending: false }).limit(1);
-      var res = await Promise.all([p1, p2, p3]);
+      var p3 = supabase.from('ordenes_servicio').select('id,fecha,cams,proveedor,item,notas,estado,costo_usd').eq('estado', 'emitida').order('fecha', { ascending: false }).limit(200);
+      var p4 = supabase.from('bnc_movimientos').select('cuenta,fecha,id,tipo,monto,saldo_anterior').in('cuenta', ['01910031682131012653', '01910040502140088290']).order('fecha', { ascending: false }).order('id', { ascending: false }).limit(60);
+      var p5 = supabase.from('configuracion').select('valor').eq('clave', 'socios_programacion_pagos').maybeSingle();
+      var res = await Promise.all([p1, p2, p3, p4, p5]);
+
       var cxps = res[0].data || [];
       var pagos = res[1].data || [];
-      var saldoBk = (res[2].data && res[2].data[0]) ? _num(res[2].data[0].saldo_anterior) : 0;
+      var ordenes = res[2].data || [];
+      var movsBnc = res[3].data || [];
+      _RSE_PROG_SAVED = null;
+      if (res[4] && res[4].data && res[4].data.valor) {
+        try { _RSE_PROG_SAVED = JSON.parse(res[4].data.valor); } catch (e) {}
+      }
+
+      // Calcular saldo real CTA 1 + CTA 2 (misma lógica del header BNC)
+      var ultPorCta = {};
+      movsBnc.forEach(function (m) {
+        if (!ultPorCta[m.cuenta]) ultPorCta[m.cuenta] = m;
+      });
+      function _saldoMov(m) {
+        if (!m) return 0;
+        var sa = _num(m.saldo_anterior);
+        var mo = _num(m.monto);
+        var esCred = /^(c|cred|ing)/i.test(String(m.tipo || ''));
+        return esCred ? (sa + mo) : (sa - mo);
+      }
+      var s1 = _saldoMov(ultPorCta['01910031682131012653']);
+      var s2 = _saldoMov(ultPorCta['01910040502140088290']);
+      var saldoTotal = s1 + s2;
 
       var bkInp = document.getElementById('rse-prog-banco');
-      if (bkInp && !bkInp.value) bkInp.value = saldoBk.toFixed(2);
+      if (bkInp && !bkInp.value) bkInp.value = saldoTotal.toFixed(2);
+      var detBnc = document.getElementById('rse-prog-bnc-detalle');
+      if (detBnc) detBnc.textContent = 'CTA 1: Bs. ' + _fmt(s1, 2) + ' · CTA 2: Bs. ' + _fmt(s2, 2);
 
       var abMap = {};
       pagos.forEach(function (pg) { abMap[pg.cxp_id] = (abMap[pg.cxp_id] || 0) + _num(pg.monto_usd); });
 
-      _RSE_PROG_ITEMS = [];
+      var provMap = {};
+      function _ensureProv(nombre) {
+        var k = String(nombre || 'Sin proveedor').trim();
+        if (!provMap[k]) {
+          provMap[k] = {
+            proveedor: k,
+            sel: false,
+            modo: 'ordenes',
+            abono: 0,
+            expanded: false,
+            ordenes: [],
+          };
+        }
+        return provMap[k];
+      }
+
+      // 1) CxP abiertas
+      var cxpOrdSet = {};
       cxps.forEach(function (c) {
+        if (c.orden_id) cxpOrdSet[String(c.orden_id)] = true;
         var est = String(c.estado || '').toLowerCase();
-        if (est === 'pagada' || est === 'anulada') return;
+        if (est === 'pagada' || est === 'pagado' || est === 'anulada') return;
         var neto = _num(c.neto_pagar || c.total_usd);
         var pend = Math.max(0, neto - (abMap[c.id] || 0));
         if (pend <= 0.01) return;
-        _RSE_PROG_ITEMS.push({
-          key: c.id,
-          sel: false,
-          proveedor: c.prov_nombre || 'Sin proveedor',
-          ref: c.orden_id || c.factura || c.id,
-          detalle: c.descripcion || c.nota || '',
-          pendiente: pend,
+        var p = _ensureProv(c.prov_nombre);
+        p.ordenes.push({
+          key: 'CXP-' + c.id,
+          ref: c.orden_id || c.factura || String(c.id),
+          fecha: c.fecha || '',
+          detalle: c.descripcion || c.nota || 'CxP abierta',
           monto: pend,
+          sel: false,
         });
       });
+
+      // 2) Órdenes de servicio emitidas (sin CxP aún)
+      ordenes.forEach(function (o) {
+        if (cxpOrdSet[String(o.id)]) return;
+        var p = _ensureProv(o.proveedor);
+        var m = _num(o.costo_usd) || _extraerMontoTexto(o.item || o.notas);
+        var camsTxt = Array.isArray(o.cams) ? o.cams.join(',') : String(o.cams || '');
+        p.ordenes.push({
+          key: 'OS-' + o.id,
+          ref: String(o.id),
+          fecha: o.fecha || '',
+          detalle: (camsTxt ? '[' + camsTxt + '] ' : '') + (o.item || o.notas || 'Orden emitida'),
+          monto: m,
+          sel: false,
+        });
+      });
+
+      _RSE_PROG_PROVS = Object.keys(provMap).map(function (k) { return provMap[k]; })
+        .sort(function (a, b) {
+          var ta = a.ordenes.reduce(function (s, x) { return s + x.monto; }, 0);
+          var tb = b.ordenes.reduce(function (s, x) { return s + x.monto; }, 0);
+          return tb - ta || b.ordenes.length - a.ordenes.length;
+        });
+
+      // Restaurar estado guardado en BD si existe
+      _RSE_PROG_MANUALES = [];
+      if (_RSE_PROG_SAVED) {
+        var incN = document.getElementById('rse-prog-inc-nom');
+        var incG = document.getElementById('rse-prog-inc-gas');
+        var incC = document.getElementById('rse-prog-inc-cuo');
+        if (incN && typeof _RSE_PROG_SAVED.inc_nom === 'boolean') incN.checked = _RSE_PROG_SAVED.inc_nom;
+        if (incG && typeof _RSE_PROG_SAVED.inc_gas === 'boolean') incG.checked = _RSE_PROG_SAVED.inc_gas;
+        if (incC && typeof _RSE_PROG_SAVED.inc_cuo === 'boolean') incC.checked = _RSE_PROG_SAVED.inc_cuo;
+        var svProvs = _RSE_PROG_SAVED.proveedores || {};
+        _RSE_PROG_PROVS.forEach(function (p) {
+          var sp = svProvs[p.proveedor];
+          if (!sp) return;
+          p.sel = !!sp.sel;
+          p.modo = sp.modo === 'abono' ? 'abono' : 'ordenes';
+          p.abono = _num(sp.abono);
+          var selKeys = sp.ordenes_sel || {};
+          var mntKeys = sp.ordenes_mnt || {};
+          p.ordenes.forEach(function (o) {
+            if (selKeys[o.key]) o.sel = true;
+            if (mntKeys[o.key] != null) o.monto = _num(mntKeys[o.key]);
+          });
+        });
+        if (Array.isArray(_RSE_PROG_SAVED.manuales)) {
+          _RSE_PROG_MANUALES = _RSE_PROG_SAVED.manuales.map(function (m) {
+            return { key: m.key || ('MAN-' + Date.now()), sel: m.sel !== false, proveedor: m.proveedor || 'Pago libre', detalle: m.detalle || '', monto: _num(m.monto) };
+          });
+        }
+        var svLbl = document.getElementById('rse-prog-saved-lbl');
+        if (svLbl && _RSE_PROG_SAVED.updated_at) svLbl.textContent = 'Última programación guardada: ' + _RSE_PROG_SAVED.updated_at;
+      }
+
       _rseProgRenderTabla();
       rseProgRecalc();
     } catch (e) {
@@ -560,68 +700,243 @@
     }
   };
 
+  function _montoProv(p) {
+    if (!p.sel) return 0;
+    if (p.modo === 'abono') return Math.max(0, _num(p.abono));
+    return p.ordenes.reduce(function (a, o) { return a + (o.sel ? _num(o.monto) : 0); }, 0);
+  }
+
   function _rseProgRenderTabla() {
     var tb = document.getElementById('rse-prog-tb');
     if (!tb) return;
-    if (!_RSE_PROG_ITEMS.length) {
-      tb.innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:12px">No hay CxP pendientes en BD. Use «➕ Abono / Pago libre» para simular un pago puntual.</td></tr>';
+    var bcv = _RSE_TASAS.bcv || 1;
+    var html = [];
+
+    _RSE_PROG_MANUALES.forEach(function (m, mIdx) {
+      var mnt = m.sel ? _num(m.monto) : 0;
+      html.push(
+        '<tr style="background:rgba(56,189,248,.06)">' +
+          '<td style="text-align:center"><input type="checkbox" ' + (m.sel ? 'checked' : '') + ' onchange="rseProgManualToggle(' + mIdx + ',this.checked)"></td>' +
+          '<td style="font-size:11px;font-weight:700">' + _esc(m.proveedor) + ' <span class="badge bb" style="font-size:9px">Manual</span></td>' +
+          '<td style="font-size:11px;color:var(--text3)">Pago / Abono libre</td>' +
+          '<td class="mono" style="text-align:right;font-size:11px">$' + _fmt(m.monto) + '</td>' +
+          '<td style="text-align:right"><input class="fc" type="number" step="0.01" min="0" value="' + _num(m.monto).toFixed(2) + '" onchange="rseProgManualMonto(' + mIdx + ',this.value)" style="width:92px;text-align:right;font-family:var(--m);padding:3px 6px;font-size:11px"></td>' +
+          '<td class="mono" style="text-align:right;font-size:11px">Bs. ' + _fmt(mnt * bcv) + '</td>' +
+          '<td style="font-size:10px;display:flex;align-items:center;justify-content:space-between;gap:6px"><span>' + _esc(m.detalle || '—') + '</span><button class="btn btn-s btn-xs" onclick="rseProgEliminarManual(' + mIdx + ')" title="Quitar">✕</button></td>' +
+        '</tr>'
+      );
+    });
+
+    _RSE_PROG_PROVS.forEach(function (p, pIdx) {
+      var deudaTot = p.ordenes.reduce(function (a, o) { return a + _num(o.monto); }, 0);
+      var selCount = p.ordenes.filter(function (o) { return o.sel; }).length;
+      var aProg = _montoProv(p);
+      var detTxt = p.modo === 'abono'
+        ? '<span class="badge by">Abono fijo</span>'
+        : ('<span class="badge bg">' + selCount + '/' + p.ordenes.length + ' órd.</span>');
+      var montoCell = p.modo === 'abono'
+        ? '<input class="fc" type="number" step="0.01" min="0" value="' + _num(p.abono).toFixed(2) + '" onchange="rseProgMonto(' + pIdx + ',this.value)" style="width:92px;text-align:right;font-family:var(--m);padding:3px 6px;font-size:11px">'
+        : '<span class="mono" style="font-weight:700">$' + _fmt(aProg) + '</span>';
+
+      html.push(
+        '<tr>' +
+          '<td style="text-align:center"><input type="checkbox" ' + (p.sel ? 'checked' : '') + ' onchange="rseProgToggle(' + pIdx + ',this.checked)"></td>' +
+          '<td style="font-size:11px;font-weight:700">' +
+            '<div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap">' +
+              '<span>' + _esc(p.proveedor) + '</span>' +
+              '<button type="button" class="btn btn-s btn-xs" style="padding:1px 6px;font-size:10px" onclick="rseProgExpand(' + pIdx + ')">' + (p.expanded ? '▾' : '▸') + ' Órdenes (' + p.ordenes.length + ')</button>' +
+            '</div>' +
+          '</td>' +
+          '<td><select class="fc" style="font-size:11px;padding:3px 6px" onchange="rseProgModo(' + pIdx + ',this.value)">' +
+            '<option value="ordenes"' + (p.modo === 'ordenes' ? ' selected' : '') + '>Por órdenes</option>' +
+            '<option value="abono"' + (p.modo === 'abono' ? ' selected' : '') + '>Abono fijo ($)</option>' +
+          '</select></td>' +
+          '<td class="mono" style="text-align:right;font-size:11px">$' + _fmt(deudaTot) + ' <span style="color:var(--text3)">(' + p.ordenes.length + ')</span></td>' +
+          '<td style="text-align:right">' + montoCell + '</td>' +
+          '<td class="mono" style="text-align:right;font-size:11px">Bs. ' + _fmt(aProg * bcv) + '</td>' +
+          '<td style="font-size:10px">' + detTxt + '</td>' +
+        '</tr>'
+      );
+
+      if (p.expanded) {
+        var subRows = p.ordenes.map(function (o, oIdx) {
+          return '<div style="display:flex;align-items:center;gap:8px;padding:4px 6px;border-bottom:1px solid var(--border);font-size:11px">' +
+            '<input type="checkbox" ' + (o.sel ? 'checked' : '') + ' ' + (p.modo === 'abono' ? 'disabled' : '') + ' onchange="rseProgOrdenToggle(' + pIdx + ',' + oIdx + ',this.checked)">' +
+            '<span class="mono" style="min-width:92px;font-weight:700">' + _esc(o.ref) + '</span>' +
+            '<span class="mono" style="min-width:74px;color:var(--text3)">' + _esc(o.fecha) + '</span>' +
+            '<span style="flex:1">' + _esc(o.detalle) + '</span>' +
+            '<input class="fc" type="number" step="0.01" min="0" value="' + _num(o.monto).toFixed(2) + '" onchange="rseProgOrdenMonto(' + pIdx + ',' + oIdx + ',this.value)" style="width:82px;text-align:right;font-family:var(--m);padding:2px 5px;font-size:11px" title="Monto USD de esta orden">' +
+          '</div>';
+        }).join('');
+        html.push('<tr><td></td><td colspan="6" style="background:var(--bg3);padding:4px 8px">' + subRows + '</td></tr>');
+      }
+    });
+
+    if (!html.length) {
+      tb.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--text3);padding:12px">No hay CxP ni órdenes abiertas. Use «➕ Abono / Pago libre» para programar un pago.</td></tr>';
       return;
     }
-    var bcv = _RSE_TASAS.bcv || 1;
-    tb.innerHTML = _RSE_PROG_ITEMS.map(function (it, idx) {
-      var esAbono = it.monto > 0 && it.monto < it.pendiente - 0.01;
-      return '<tr>' +
-        '<td style="text-align:center"><input type="checkbox" ' + (it.sel ? 'checked' : '') + ' onchange="rseProgToggle(' + idx + ',this.checked)"></td>' +
-        '<td style="font-size:11px;font-weight:600">' + _esc(it.proveedor) + '</td>' +
-        '<td class="mono" style="font-size:11px">' + _esc(it.ref) + '</td>' +
-        '<td style="font-size:11px">' + _esc(it.detalle) + '</td>' +
-        '<td class="mono" style="text-align:right">$' + _fmt(it.pendiente) + '</td>' +
-        '<td style="text-align:right"><input class="fc" type="number" step="0.01" min="0" value="' + it.monto.toFixed(2) + '" onchange="rseProgMonto(' + idx + ',this.value)" style="width:95px;text-align:right;font-family:var(--m);padding:3px 6px;font-size:11px"></td>' +
-        '<td class="mono" style="text-align:right" id="rse-prog-bs-' + idx + '">Bs. ' + _fmt(it.monto * bcv) + '</td>' +
-        '<td style="font-size:10px" id="rse-prog-tp-' + idx + '">' + (esAbono ? '<span class="badge by">Abono parcial</span>' : '<span class="badge bg">Pago completo</span>') + '</td>' +
-      '</tr>';
-    }).join('');
+    tb.innerHTML = html.join('');
   }
 
-  window.rseProgToggle = function (idx, checked) {
-    if (!_RSE_PROG_ITEMS[idx]) return;
-    _RSE_PROG_ITEMS[idx].sel = !!checked;
+  window.rseProgExpand = function (pIdx) {
+    var p = _RSE_PROG_PROVS[pIdx];
+    if (!p) return;
+    p.expanded = !p.expanded;
+    _rseProgRenderTabla();
+  };
+
+  window.rseProgToggle = function (pIdx, checked) {
+    var p = _RSE_PROG_PROVS[pIdx];
+    if (!p) return;
+    p.sel = !!checked;
+    if (p.sel && p.modo === 'ordenes' && !p.ordenes.some(function (o) { return o.sel; })) {
+      p.ordenes.forEach(function (o) { o.sel = true; });
+    }
+    _rseProgRenderTabla();
     rseProgRecalc();
   };
 
-  window.rseProgMonto = function (idx, val) {
-    if (!_RSE_PROG_ITEMS[idx]) return;
+  window.rseProgModo = function (pIdx, modo) {
+    var p = _RSE_PROG_PROVS[pIdx];
+    if (!p) return;
+    p.modo = modo === 'abono' ? 'abono' : 'ordenes';
+    if (p.modo === 'abono' && p.abono <= 0) {
+      p.abono = p.ordenes.reduce(function (a, o) { return a + _num(o.monto); }, 0);
+    }
+    _rseProgRenderTabla();
+    rseProgRecalc();
+  };
+
+  window.rseProgOrdenToggle = function (pIdx, oIdx, checked) {
+    var p = _RSE_PROG_PROVS[pIdx];
+    if (!p || !p.ordenes[oIdx]) return;
+    p.ordenes[oIdx].sel = !!checked;
+    p.sel = p.ordenes.some(function (o) { return o.sel; });
+    _rseProgRenderTabla();
+    rseProgRecalc();
+  };
+
+  window.rseProgOrdenMonto = function (pIdx, oIdx, val) {
+    var p = _RSE_PROG_PROVS[pIdx];
+    if (!p || !p.ordenes[oIdx]) return;
+    p.ordenes[oIdx].monto = Math.max(0, _num(val));
+    if (p.ordenes[oIdx].monto > 0) { p.ordenes[oIdx].sel = true; p.sel = true; }
+    _rseProgRenderTabla();
+    rseProgRecalc();
+  };
+
+  window.rseProgMonto = function (pIdx, val) {
+    var p = _RSE_PROG_PROVS[pIdx];
+    if (!p) return;
     var m = Math.max(0, _num(val));
-    _RSE_PROG_ITEMS[idx].monto = m;
-    if (m > 0) _RSE_PROG_ITEMS[idx].sel = true;
+    p.abono = m;
+    p.modo = 'abono';
+    if (m > 0) p.sel = true;
+    _rseProgRenderTabla();
+    rseProgRecalc();
+  };
+
+  window.rseProgManualToggle = function (mIdx, checked) {
+    if (!_RSE_PROG_MANUALES[mIdx]) return;
+    _RSE_PROG_MANUALES[mIdx].sel = !!checked;
+    _rseProgRenderTabla();
+    rseProgRecalc();
+  };
+
+  window.rseProgManualMonto = function (mIdx, val) {
+    if (!_RSE_PROG_MANUALES[mIdx]) return;
+    _RSE_PROG_MANUALES[mIdx].monto = Math.max(0, _num(val));
+    if (_RSE_PROG_MANUALES[mIdx].monto > 0) _RSE_PROG_MANUALES[mIdx].sel = true;
+    _rseProgRenderTabla();
+    rseProgRecalc();
+  };
+
+  window.rseProgEliminarManual = function (mIdx) {
+    _RSE_PROG_MANUALES.splice(mIdx, 1);
     _rseProgRenderTabla();
     rseProgRecalc();
   };
 
   window.rseProgSeleccionarTodas = function (flag) {
-    _RSE_PROG_ITEMS.forEach(function (it) { it.sel = !!flag; });
+    _RSE_PROG_PROVS.forEach(function (p) {
+      p.sel = !!flag;
+      p.ordenes.forEach(function (o) { o.sel = !!flag; });
+    });
+    _RSE_PROG_MANUALES.forEach(function (m) { m.sel = !!flag; });
     _rseProgRenderTabla();
     rseProgRecalc();
   };
 
   window.rseProgAgregarManual = function () {
-    var prov = prompt('Nombre del proveedor (ej: Cauchera Humberto):', '');
+    var prov = prompt('Nombre del proveedor (ej: Coperca Guantes):', '');
     if (!prov) return;
     var mnt = _num(prompt('Monto a programar en USD ($) (puede ser abono parcial):', '0'));
     if (mnt <= 0) return;
     var det = prompt('Detalle u Orden # (opcional):', 'Abono programado') || '';
-    _RSE_PROG_ITEMS.unshift({
+    _RSE_PROG_MANUALES.unshift({
       key: 'MAN-' + Date.now(),
       sel: true,
       proveedor: prov.trim(),
-      ref: 'MANUAL',
       detalle: det.trim(),
-      pendiente: mnt,
       monto: mnt,
     });
     _rseProgRenderTabla();
     rseProgRecalc();
   };
+
+  window.rseProgGuardarBD = async function () {
+    if (!(typeof DB_READY !== 'undefined' && DB_READY && supabase)) { _toast('Sin conexión a BD', 'error'); return; }
+    var provObj = {};
+    _RSE_PROG_PROVS.forEach(function (p) {
+      var oSel = {};
+      var oMnt = {};
+      p.ordenes.forEach(function (o) {
+        if (o.sel) oSel[o.key] = true;
+        oMnt[o.key] = _num(o.monto);
+      });
+      provObj[p.proveedor] = { sel: !!p.sel, modo: p.modo, abono: _num(p.abono), ordenes_sel: oSel, ordenes_mnt: oMnt };
+    });
+    var ahora = _hoyISO() + ' ' + new Date().toTimeString().slice(0, 5);
+    var payload = {
+      updated_at: ahora,
+      inc_nom: !!document.getElementById('rse-prog-inc-nom')?.checked,
+      inc_gas: !!document.getElementById('rse-prog-inc-gas')?.checked,
+      inc_cuo: !!document.getElementById('rse-prog-inc-cuo')?.checked,
+      proveedores: provObj,
+      manuales: _RSE_PROG_MANUALES,
+    };
+    var r = await supabase.from('configuracion').upsert([{ clave: 'socios_programacion_pagos', valor: JSON.stringify(payload) }]);
+    if (r.error) { _toast('No se pudo guardar programación: ' + r.error.message, 'error'); return; }
+    var svLbl = document.getElementById('rse-prog-saved-lbl');
+    if (svLbl) svLbl.textContent = 'Última programación guardada: ' + ahora;
+    _toast('✅ Programación de pagos guardada en Betangar', 'exito');
+  };
+
+  function _rseProgItemsActivos() {
+    var out = [];
+    _RSE_PROG_MANUALES.forEach(function (m) {
+      if (m.sel && _num(m.monto) > 0) {
+        out.push({ proveedor: m.proveedor, ref: 'MANUAL', detalle: m.detalle || 'Pago libre', pendiente: _num(m.monto), monto: _num(m.monto), modalidad: 'Pago / Abono libre' });
+      }
+    });
+    _RSE_PROG_PROVS.forEach(function (p) {
+      if (!p.sel) return;
+      var deudaTot = p.ordenes.reduce(function (a, o) { return a + _num(o.monto); }, 0);
+      if (p.modo === 'abono') {
+        if (_num(p.abono) > 0) {
+          out.push({ proveedor: p.proveedor, ref: p.ordenes.length + ' órd.', detalle: 'Abono fijo a cuenta', pendiente: deudaTot, monto: _num(p.abono), modalidad: 'Abono fijo' });
+        }
+      } else {
+        p.ordenes.forEach(function (o) {
+          if (o.sel && _num(o.monto) > 0) {
+            out.push({ proveedor: p.proveedor, ref: o.ref, detalle: o.detalle, pendiente: _num(o.monto), monto: _num(o.monto), modalidad: 'Orden seleccionada' });
+          }
+        });
+      }
+    });
+    return out;
+  }
 
   window.rseProgRecalc = function () {
     var bcv = _RSE_TASAS.bcv || 1;
@@ -637,7 +952,7 @@
     var lCuo = document.getElementById('rse-prog-lbl-cuo'); if (lCuo) lCuo.textContent = '€' + _fmt(cuoEur, 0) + ' (Bs. ' + _fmt(cuoEur * eur, 0) + ')';
 
     var resBs = nomUsd * bcv + gasUsd * bcv + cuoEur * eur;
-    var selItems = _RSE_PROG_ITEMS.filter(function (x) { return x.sel && x.monto > 0; });
+    var selItems = _rseProgItemsActivos();
     var provUsd = selItems.reduce(function (a, x) { return a + x.monto; }, 0);
     var provBs = provUsd * bcv;
     var totalProgBs = resBs + provBs;
@@ -649,7 +964,7 @@
       kpis.innerHTML =
         '<div class="kpi"><div class="kl">Disponible Banco</div><div class="kv" style="font-size:14px">Bs. ' + _fmt(bancoBs, 0) + '</div><div class="ks">$' + _fmt(bancoBs / bcv, 0) + ' BCV</div></div>' +
         '<div class="kpi"><div class="kl">Reservas Operativas</div><div class="kv" style="font-size:14px">Bs. ' + _fmt(resBs, 0) + '</div><div class="ks">$' + _fmt(resBs / bcv, 0) + ' eq.</div></div>' +
-        '<div class="kpi"><div class="kl">Proveedores (' + selItems.length + ' selec.)</div><div class="kv" style="font-size:14px">$' + _fmt(provUsd, 2) + '</div><div class="ks">Bs. ' + _fmt(provBs, 0) + '</div></div>' +
+        '<div class="kpi"><div class="kl">Proveedores (' + selItems.length + ' ítems)</div><div class="kv" style="font-size:14px">$' + _fmt(provUsd, 2) + '</div><div class="ks">Bs. ' + _fmt(provBs, 0) + '</div></div>' +
         '<div class="kpi" style="border-color:' + clr + '"><div class="kl">Saldo Libre Restante</div><div class="kv" style="font-size:14px;color:' + clr + '">Bs. ' + _fmt(libreBs, 0) + '</div><div class="ks" style="color:' + clr + '">$' + _fmt(libreBs / bcv, 2) + ' BCV</div></div>';
     }
     return { bancoBs: bancoBs, resBs: resBs, nomUsd: nomUsd, gasUsd: gasUsd, cuoEur: cuoEur, selItems: selItems, provUsd: provUsd, provBs: provBs, libreBs: libreBs, bcv: bcv, eur: eur };
@@ -664,7 +979,7 @@
       ['Fecha: ' + _hoyISO() + ' · Tasa BCV: Bs. ' + _fmt(st.bcv) + ' · EURO: Bs. ' + _fmt(st.eur)],
       [],
       ['CONCEPTO', 'MONTO DIVISA', 'TASA', 'MONTO BS.'],
-      ['Saldo Disponible en Banco', st.bancoBs / st.bcv, 'BCV', st.bancoBs],
+      ['Saldo Disponible en Banco (CTA 1 + CTA 2)', st.bancoBs / st.bcv, 'BCV', st.bancoBs],
       ['(-) Reserva Nómina', st.nomUsd, 'BCV', st.nomUsd * st.bcv],
       ['(-) Reserva Gasoil', st.gasUsd, 'BCV', st.gasUsd * st.bcv],
       ['(-) Cuota Especial', st.cuoEur, 'EURO', st.cuoEur * st.eur],
@@ -674,11 +989,10 @@
       ['PROVEEDOR', 'ORDEN / FACTURA', 'DETALLE', 'SALDO PEND. ($)', 'A PROGRAMAR ($)', 'EQUIV. BS.', 'MODALIDAD'],
     ];
     st.selItems.forEach(function (it) {
-      var mod = it.monto < it.pendiente - 0.01 ? 'Abono parcial' : 'Pago completo';
-      aoa.push([it.proveedor, it.ref, it.detalle, it.pendiente, it.monto, it.monto * st.bcv, mod]);
+      aoa.push([it.proveedor, it.ref, it.detalle, it.pendiente, it.monto, it.monto * st.bcv, it.modalidad]);
     });
     var ws = XLSX.utils.aoa_to_sheet(aoa);
-    _setColWidths(ws, [30, 18, 28, 16, 16, 18, 16]);
+    _setColWidths(ws, [30, 18, 28, 16, 16, 18, 18]);
     XLSX.utils.book_append_sheet(wb, ws, 'PROGRAMACION_PAGOS');
     XLSX.writeFile(wb, 'Programacion_Pagos_Betangar_' + _hoyISO() + '.xlsx');
     _toast('✅ Programación de Pagos descargada en Excel', 'exito');
@@ -688,8 +1002,7 @@
     var st = rseProgRecalc();
     if (typeof abrirImpresionPremium !== 'function') { window.print(); return; }
     var filas = st.selItems.map(function (it) {
-      var mod = it.monto < it.pendiente - 0.01 ? 'Abono parcial' : 'Pago completo';
-      return '<tr><td><b>' + _esc(it.proveedor) + '</b></td><td class="mono">' + _esc(it.ref) + '</td><td>' + _esc(it.detalle) + '</td><td class="mono" style="text-align:right">$' + _fmt(it.monto) + '</td><td class="mono" style="text-align:right">Bs. ' + _fmt(it.monto * st.bcv) + '</td><td>' + mod + '</td></tr>';
+      return '<tr><td><b>' + _esc(it.proveedor) + '</b></td><td class="mono">' + _esc(it.ref) + '</td><td>' + _esc(it.detalle) + '</td><td class="mono" style="text-align:right">$' + _fmt(it.monto) + '</td><td class="mono" style="text-align:right">Bs. ' + _fmt(it.monto * st.bcv) + '</td><td>' + _esc(it.modalidad) + '</td></tr>';
     }).join('') || '<tr><td colspan="6" style="text-align:center;color:#64748b">Sin pagos a proveedores seleccionados</td></tr>';
     var body =
       '<div style="display:flex;align-items:center;gap:14px;padding:10px;border:1px solid #cbd5e1;border-radius:8px;background:#f8fafc;margin-bottom:12px">' +

@@ -22,7 +22,11 @@ test('reportes-socios-excel.js expone los 3 descargadores Excel, BCV del día, c
   assert.match(rseJs, /window\.rseGuardarCobro\s*=/);
   assert.match(rseJs, /window\.rseProgRecalc\s*=/);
   assert.match(rseJs, /window\.rseProgMonto\s*=/);
+  assert.match(rseJs, /window\.rseProgGuardarBD\s*=/);
+  assert.match(rseJs, /window\.rseProgModo\s*=/);
+  assert.match(rseJs, /window\.rseProgOrdenToggle\s*=/);
   assert.match(rseJs, /window\.rseProgExportarExcel\s*=/);
+  assert.match(rseJs, /socios_programacion_pagos/);
   assert.match(rseJs, /tasas_diarias/);
   assert.match(rseJs, /socios_reservas_semanales/);
   assert.match(rseJs, /guia_betangar_reportes_socios/);
