@@ -2814,7 +2814,62 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       </div>
     </div>
     <div id="rs-numeros" style="margin-bottom:12px"></div>
-    <div id="rs-corridas"></div>
+    <div id="rs-corridas" style="margin-bottom:12px"></div>
+
+    <!-- REPORTES EXCEL PARA SOCIOS (100% AUTOMÁTICO CON TASA BCV DEL DÍA) -->
+    <div class="card" id="rse-panel" style="margin-top:12px;border:1px solid var(--border)">
+      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div class="st" style="display:flex;align-items:center;gap:8px">
+          <img src="logo.png" alt="Betangar" style="height:26px;width:auto;border-radius:4px">
+          <span>📊 Reportes Excel para Socios (100% Automáticos)</span>
+        </div>
+        <div id="rse-tasa-badge" style="font-size:11px;color:var(--teal);background:var(--bg3);padding:4px 10px;border-radius:6px">💱 Cargando tasa BCV del día…</div>
+      </div>
+
+      <!-- Instructivo Operativo colapsable obligatorio (GuiaModulo) -->
+      <div style="margin:8px 0 12px;border:1px solid var(--border);border-radius:8px;overflow:hidden">
+        <button type="button" onclick="rseToggleGuia()" style="width:100%;text-align:left;background:var(--bg3);border:0;padding:7px 10px;font-size:11px;font-weight:700;color:var(--text2);cursor:pointer;display:flex;justify-content:space-between;align-items:center">
+          <span>📘 Instructivo Operativo — Reportes Excel para Socios</span>
+          <span id="rse-guia-ico">▸</span>
+        </button>
+        <div id="rse-guia-body" style="display:none;padding:10px 12px;font-size:11px;color:var(--text2);line-height:1.5;background:var(--bg2)">
+          <div><b>Finalidad del módulo:</b> Generar en 1 clic los 3 libros Excel que se entregan a los socios (Informe de Gestión Administrativa, Cuentas por Pagar con Historial de Pagos y Relación de Viajes con Turno Nocturno por unidad) usando datos vivos de Betangar y la tasa BCV/EURO oficial del día.</div>
+          <div style="margin-top:6px"><b>Procedimiento paso a paso:</b> 1) Verifique la tasa BCV/EURO del día arriba. 2) Ajuste si hace falta el mes del banco, el rango de viajes o las 3 reservas semanales (Nómina, Gasoil, Cuota) y pulse <i>Guardar reservas</i>. 3) Actualice en la tabla inferior el estatus de Aporte Social (3%) y Fiel Cumplimiento Betangar (7%–7,5%) si cambió alguna factura. 4) Pulse el botón del Excel que necesite descargar.</div>
+          <div style="margin-top:6px"><b>Responsables habituales:</b> Administración / Control de Flota (Alejandra, Keily, Gladys) y Gerencia General (Máximo).</div>
+        </div>
+      </div>
+
+      <!-- Filtros y Reservas Semanales -->
+      <div class="fr4" style="margin-bottom:10px">
+        <div class="fg"><label>Mes Banco (Informe Gestión)</label><input class="fc" id="rse-mes" type="month"></div>
+        <div class="fg"><label>Corte Nueva Gestión (cambio tarifa)</label><input class="fc" id="rse-corte-gestion" type="date" value="2026-10-05" title="Desde esta fecha aplica tarifa Nueva Gestión ($261,20/viaje); antes aplica Gestión Anterior ($316,88/viaje)"></div>
+        <div class="fg"><label>Viajes Desde (vacío = Todo)</label><input class="fc" id="rse-v-desde" type="date"></div>
+        <div class="fg"><label>Viajes Hasta</label><input class="fc" id="rse-v-hasta" type="date"></div>
+      </div>
+      <div class="fr4" style="margin-bottom:10px;align-items:end">
+        <div class="fg"><label>Reserva Nómina Sem. ($)</label><input class="fc" id="rse-res-nomina" type="number" step="0.01" value="16000"></div>
+        <div class="fg"><label>Reserva Gasoil Sem. ($)</label><input class="fc" id="rse-res-gasoil" type="number" step="0.01" value="4000"></div>
+        <div class="fg"><label>Cuota Especial (€)</label><input class="fc" id="rse-res-cuota" type="number" step="0.01" value="400"></div>
+        <div class="fg"><button class="btn btn-s btn-sm" style="width:100%" onclick="rseGuardarReservas()">💾 Guardar reservas</button></div>
+      </div>
+
+      <!-- Botones de descarga 1-clic -->
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+        <button class="btn btn-g btn-sm" onclick="rseDescargarInformeGestion()">📥 1. Informe de Gestión (.xlsx)</button>
+        <button class="btn btn-g btn-sm" onclick="rseDescargarCxP()">📥 2. CxP, Pagos y Flujo (.xlsx)</button>
+        <button class="btn btn-g btn-sm" onclick="rseDescargarViajes()">📥 3. Viajes y Turno Nocturno (.xlsx)</button>
+        <button class="btn btn-s btn-sm" onclick="rseImprimirPortada()">🖨️ Portada con Logo</button>
+      </div>
+
+      <!-- Control Aporte Social (3%) y Fiel Cumplimiento Betangar (7% - 7,5%) -->
+      <div class="st" style="font-size:11px;margin-bottom:6px">Control de Aporte Social (3%) y Fiel Cumplimiento Betangar (7%–7,5%)</div>
+      <div class="tw" style="max-height:260px;overflow:auto">
+        <table>
+          <thead><tr><th>Fecha</th><th>Factura</th><th style="text-align:right">Monto Bs.</th><th>Aporte Social (3%) y Nota</th><th>Fiel Betangar (7%–7,5%)</th><th></th></tr></thead>
+          <tbody id="rse-tb-cobros"><tr><td colspan="6" style="text-align:center;color:var(--text3)">Cargando cobros…</td></tr></tbody>
+        </table>
+      </div>
+    </div>
   </div>
   <div id="tab-fin-banco" style="display:none">
     <div class="g2">
@@ -3420,7 +3475,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261125-ciclo-pago-a-pago-expedientes-20261126-20261206-req-presupuesto-fase2"></script>
+<script src="app.js?v=20261207-2056"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">
@@ -4302,5 +4357,6 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
   </div>
 </div>
 <script src="guias-modulos.js?v=20261129-1952"></script>
+<script src="reportes-socios-excel.js?v=20261207-2056"></script>
 </body>
 </html>

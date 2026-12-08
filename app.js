@@ -26615,7 +26615,7 @@ function emailArteCumple(){
 // ═══════════════════════════════════════════════════
 // FINANCIERO
 // ═══════════════════════════════════════════════════
-function switchFinTab(t){['dash','ingresos','gastos','vars','nompago','banco','socios'].forEach(function(x){var el=g('tab-fin-'+x);var sw=g('sw-fin-'+x);if(el)el.style.display=x===t?'block':'none';if(sw){sw.classList.remove('on');if(x===t)sw.classList.add('on');}});if(t==='dash')renderFinDash();if(t==='ingresos'){renderAlcResumen();renderPagosAlcTabla();autoLlenarTasasEnFormularios();calcPagoAlc();}if(t==='gastos')renderGastosFijos();if(t==='vars')renderGastosVariables();if(t==='banco')renderBancoFin();if(t==='socios')renderResumenSocios();}
+function switchFinTab(t){['dash','ingresos','gastos','vars','nompago','banco','socios'].forEach(function(x){var el=g('tab-fin-'+x);var sw=g('sw-fin-'+x);if(el)el.style.display=x===t?'block':'none';if(sw){sw.classList.remove('on');if(x===t)sw.classList.add('on');}});if(t==='dash')renderFinDash();if(t==='ingresos'){renderAlcResumen();renderPagosAlcTabla();autoLlenarTasasEnFormularios();calcPagoAlc();}if(t==='gastos')renderGastosFijos();if(t==='vars')renderGastosVariables();if(t==='banco')renderBancoFin();if(t==='socios'){renderResumenSocios();if(typeof rseInicializar==='function')rseInicializar();}}
 
 // ── EL PERÍODO DEL RESUMEN FINANCIERO ────────────────────────────────────────────────────────
 // ⛔ ESTE SELECTOR NO HACÍA NADA. Estaba en la pantalla desde siempre —«Esta Semana / Este Mes /
