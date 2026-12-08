@@ -40052,7 +40052,7 @@ async function renderComprasUsd(){
   if(!(DB_READY&&supabase)){ el.innerHTML='<div style="color:var(--text3);padding:10px">Conectá la base.</div>'; return; }
   try{
     var r=await supabase.from('bnc_movimientos')
-      .select('id,fecha,monto,tasa_real,tasa_estimada,descripcion,concepto_banco,control_number')
+      .select('id,fecha,monto,tasa_real,tasa_estimada,descripcion,concepto_banco,tipo_banco,clasificado_por,control_number')
       .eq('categoria','compra_divisas').order('fecha',{ascending:false});
     if(r.error)throw new Error(r.error.message);
     var ms=r.data||[];
@@ -40084,6 +40084,10 @@ async function renderComprasUsd(){
         var bcol=bp==null?'var(--text3)':(bp>=25?'var(--red)':bp>=18?'var(--amber)':'var(--green)');
         var brTxt=bp==null?'<span style="color:var(--text3)">—</span>'
           :('<b style="color:'+bcol+'">'+bp.toFixed(1)+'%</b><div style="font-size:9px;color:var(--text3)">pagó de más $'+Number(br.pago_de_mas_usd).toLocaleString('es-VE',{maximumFractionDigits:0})+'</div>');
+        var esInt=(m.clasificado_por==='banco:type_intervencion_cargo')||/intervencion\s+cambiaria/i.test(m.tipo_banco||'');
+        var aQuien=esInt
+          ?'<span title="El BNC a veces copia el concepto de una transferencia vecina en el cargo de intervención cambiaria; el abono en USD entró en la cuenta en divisas.">Intervención Cambiaria BNC (Cta USD)</span>'
+          :relCorto(m.concepto_banco||m.descripcion,34);
         return '<tr'+(usd==null?' style="background:rgba(220,38,38,.06)"':'')+'>'+
           '<td style="font-size:11px;white-space:nowrap">'+formatFecha(m.fecha)+'</td>'+
           '<td style="text-align:right;font-family:var(--m)">'+Number(m.monto).toLocaleString('es-VE',{minimumFractionDigits:2})+'</td>'+
@@ -40092,7 +40096,7 @@ async function renderComprasUsd(){
           '<td style="text-align:right;font-family:var(--m);font-weight:700" id="cusd-'+relEsc(m.id)+'">'+
              (usd==null?'<span style="color:var(--red);font-weight:400;font-size:11px">falta la tasa</span>':('$'+usd.toLocaleString('es-VE',{minimumFractionDigits:2})))+'</td>'+
           '<td style="text-align:right;font-family:var(--m);font-size:11px">'+brTxt+'</td>'+
-          '<td style="font-size:11px">'+relCorto(m.concepto_banco||m.descripcion,34)+
+          '<td style="font-size:11px">'+aQuien+
              (m.tasa_estimada?' <span class="badge by" title="La tasa no la declaró nadie: se dedujo. El número se usa pero queda marcado.">estimada</span>':'')+'</td>'+
           '<td><button class="btn btn-g btn-xs" onclick="cuGuardar(\''+relEsc(m.id)+'\')">Guardar</button></td></tr>';
       }).join('')+'</tbody></table></div>'+
@@ -40142,12 +40146,21 @@ async function cuGuardar(id){
   try{
     var res=await supabase.from('bnc_movimientos')
       .update({tasa_real:t, tasa_estimada:false, clasificado_por:'manual:'+quien, clasificado_at:new Date().toISOString()})
-      .eq('id',id);
+      .eq('id',id).select('monto').maybeSingle();
     if(res.error){ mostrarToast('No se pudo guardar: '+res.error.message,'error'); return; }
+    var mntBs=Number(res.data&&res.data.monto||0);
+    if(mntBs>0){
+      var nuevoUsd=Math.round((mntBs/t)*100)/100;
+      var rf=await supabase.from('btg_fondo_divisas')
+        .update({tasa:t, usd:nuevoUsd})
+        .eq('mov_id',id);
+      if(rf.error) console.error('[cuGuardar sync btg_fondo_divisas]',rf.error.message);
+    }
   }catch(e){ mostrarToast('No se pudo guardar: '+(e.message||e),'error'); return; }
   audit('compra_divisas_tasa','mov '+id+' → tasa '+t);
   mostrarToast('Guardado','exito');
   renderComprasUsd();
+  try{ renderFondoUsd(); }catch(e){}
 }
 // ── EL FONDO: cuánto se compró, en qué se usó, cuánto queda ────────────────────────────────────
 // El saldo NO sale del banco: los dólares los compra Auto Unión y los aplica a la deuda en el
