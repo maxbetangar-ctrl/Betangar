@@ -29,7 +29,7 @@ test('E1: ccDespachosFecha y ccLitrosCamRango respetan cfg.surtidasCorte y descu
 });
 
 test('E2: imprimirCentroCostos selecciona tanque, costo_definido y litros_transporte', () => {
-  assert.ok(appJs.includes("select('fecha,cam,litros,tanque,costo_definido,costo_usd,costo_litro_usd,litros_transporte,anulada')"));
+  assert.ok(appJs.includes("select('fecha,cam,litros,tanque,costo_definido,costo_usd,costo_litro_usd,validado_estado,anulada')"));
 });
 
 test('E3: Financiero suma COMB_PERIODOS en egGas', () => {

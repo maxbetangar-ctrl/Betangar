@@ -2149,13 +2149,17 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
   <div id="subnav-combustible"></div>
   <div class="g3" style="margin-bottom:10px">
     <div class="card">
-      <div class="sh"><div class="st">Tanque Interno</div></div>
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px">Tumaca + Boscán · Capacidad: 4.600L</div>
+      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+        <div class="st">Tanques Internos (Galpón)</div>
+        <button class="btn btn-s btn-xs" onclick="cargarSaldosTanquesGalpon(true)" title="Recalcular saldos reales desde movimientos">↻ Recalcular</button>
+      </div>
+      <div id="tank-cap-sub" style="font-size:11px;color:var(--text3);margin-bottom:6px">Galpón 1 + Galpón 2 · Capacidad real: 4.397 L (calculado en vivo)</div>
       <div class="tank-viz"><div class="tank-fill" id="tank-fill"></div><div class="tank-lbl" id="tank-lbl">-</div></div>
       <div id="tank-alerta" style="font-size:11px;text-align:center;margin-top:4px"></div>
+      <div id="tank-desglose-galpon" style="margin-top:8px;display:flex;flex-direction:column;gap:6px"></div>
       <div class="sep"></div>
       <div class="fr2">
-        <div class="fg"><label>Nivel Actual (L)</label><input class="fc" id="tank-niv" type="number" placeholder="4600" oninput="updTank()"></div>
+        <div class="fg"><label>Nivel Total (L)</label><input class="fc" id="tank-niv" type="number" placeholder="4397" oninput="updTank()"></div>
         <div class="fg"><label>Ajuste manual (L)</label><input class="fc" id="tank-add" type="number" placeholder="0"></div>
       </div>
       <div class="fg"><label>Fecha del ajuste</label><input class="fc" id="tank-f" type="date"></div>
@@ -2166,13 +2170,16 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       <div style="font-size:11px;color:var(--text3);margin-bottom:6px">El precio $/L se fija en la COMPRA (a la tasa de hoy) y el tanque queda con ESE costo hasta la próxima compra. El despacho a camión usa el costo del tanque.</div>
       <div class="fr2">
         <div class="fg"><label>Proveedor</label><select class="fc" id="gcomp-prov" onchange="gcompPrefillPrecio()"><option value="tumaca">Tumaca</option><option value="boscan">Transporte Boscán</option></select></div>
-        <div class="fg"><label>Litros comprados</label><input class="fc" id="gcomp-lit" type="number" placeholder="0"></div>
+        <div class="fg"><label>Tanque destino</label><select class="fc" id="gcomp-tanque"><option value="galpon_1">🛢️ Galpón 1</option><option value="galpon_2">🛢️ Galpón 2</option></select></div>
       </div>
       <div class="fr2">
+        <div class="fg"><label>Litros comprados</label><input class="fc" id="gcomp-lit" type="number" placeholder="0"></div>
         <div class="fg"><label>Precio ($/litro)</label><input class="fc" id="gcomp-precio" type="number" step="0.001" placeholder="Ej: 0.83"></div>
-        <div class="fg"><label>Tasa (para Bs / CxP)</label><select class="fc" id="gcomp-tasa"><option value="bcvDolar">BCV Dólar</option><option value="bcvEuro">BCV Euro</option><option value="binance">Binance</option><option value="promedio">Promedio</option></select></div>
       </div>
-      <div class="fg"><label>Fecha</label><input class="fc" id="gcomp-f" type="date"></div>
+      <div class="fr2">
+        <div class="fg"><label>Tasa (para Bs / CxP)</label><select class="fc" id="gcomp-tasa"><option value="bcvDolar">BCV Dólar</option><option value="bcvEuro">BCV Euro</option><option value="binance">Binance</option><option value="promedio">Promedio</option></select></div>
+        <div class="fg"><label>Fecha</label><input class="fc" id="gcomp-f" type="date"></div>
+      </div>
       <button class="btn btn-g btn-sm" style="width:100%" onclick="guardarCompraCombustible()">🛢️ Registrar Compra</button>
     </div>
     <div class="card">
@@ -2247,9 +2254,10 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       <div class="st">🔁 Movimientos de Combustible en Patio (Traslados y Salidas)</div>
     </div>
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
-      <button type="button" id="comb-tab-dev" onclick="combSwitchMovTab('dev')" class="btn btn-g btn-sm" style="flex:1;min-width:150px;font-weight:700">🛢️ Camión → Tanque Galpón</button>
-      <button type="button" id="comb-tab-trs" onclick="combSwitchMovTab('trs')" class="btn btn-s btn-sm" style="flex:1;min-width:150px;font-weight:700">🔁 Camión → Camión</button>
-      <button type="button" id="comb-tab-stq" onclick="combSwitchMovTab('stq')" class="btn btn-s btn-sm" style="flex:1;min-width:150px;font-weight:700">🪫 Salida de Tanque</button>
+      <button type="button" id="comb-tab-dev" onclick="combSwitchMovTab('dev')" class="btn btn-g btn-sm" style="flex:1;min-width:140px;font-weight:700">🛢️ Camión → Galpón</button>
+      <button type="button" id="comb-tab-t2t" onclick="combSwitchMovTab('t2t')" class="btn btn-s btn-sm" style="flex:1;min-width:140px;font-weight:700">🔄 Galpón ↔ Galpón</button>
+      <button type="button" id="comb-tab-trs" onclick="combSwitchMovTab('trs')" class="btn btn-s btn-sm" style="flex:1;min-width:140px;font-weight:700">🔁 Camión → Camión</button>
+      <button type="button" id="comb-tab-stq" onclick="combSwitchMovTab('stq')" class="btn btn-s btn-sm" style="flex:1;min-width:140px;font-weight:700">🪫 Salida de Tanque</button>
     </div>
 
     <!-- PANEL 1: CAMIÓN → TANQUE DEL GALPÓN (devoluciones_tanque) -->
@@ -2324,6 +2332,31 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       <div style="font-weight:700;margin:6px 0;font-size:12px">Últimas salidas de tanque</div>
       <div class="tw" style="max-height:200px;overflow-y:auto">
         <table><thead><tr><th>Fecha</th><th>Tanque</th><th>Destino</th><th style="text-align:right">Litros</th><th>Nota</th><th>Registrado por</th></tr></thead><tbody id="comb-stq-lista"><tr><td colspan="6" style="text-align:center;color:var(--text3)">Cargando…</td></tr></tbody></table>
+      </div>
+    </div>
+
+    <!-- PANEL 4: GALPÓN ↔ GALPÓN (trasvases_tanque) -->
+    <div id="comb-panel-t2t" style="display:none">
+      <div style="font-size:11px;color:var(--text3);margin-bottom:8px;line-height:1.4">
+        Cuando se pasa gasoil de <b>Galpón 1 a Galpón 2</b> (o viceversa). <b>Debita automáticamente</b> el tanque de origen y <b>suma automáticamente</b> al tanque destino; el total combinado del galpón se mantiene igual.
+      </div>
+      <div class="fr3">
+        <div class="fg"><label>Fecha</label><input class="fc" id="comb-t2t-fecha" type="date"></div>
+        <div class="fg"><label>Tanque Origen (de donde SALE)</label><select class="fc" id="comb-t2t-origen" onchange="combT2tCambioOrigen()"><option value="galpon_1">🛢️ Galpón 1</option><option value="galpon_2">🛢️ Galpón 2</option></select></div>
+        <div class="fg"><label>Tanque Destino (a donde ENTRA)</label><select class="fc" id="comb-t2t-destino"><option value="galpon_2" selected>🛢️ Galpón 2</option><option value="galpon_1">🛢️ Galpón 1</option></select></div>
+      </div>
+      <div class="fr2">
+        <div class="fg">
+          <label>Litros trasladados</label>
+          <input class="fc" id="comb-t2t-lit" type="text" inputmode="decimal" placeholder="0" oninput="combT2tLitInput()">
+          <div id="comb-t2t-lit-hint" style="font-size:11px;min-height:15px;margin-top:2px"></div>
+        </div>
+        <div class="fg"><label>Motivo / Nota (opcional)</label><input class="fc" id="comb-t2t-nota" type="text" placeholder="Ej: balanceo de reserva, limpieza de tanque 1"></div>
+      </div>
+      <button class="btn btn-g btn-sm" id="comb-t2t-btn" onclick="combT2tGuardar()" style="width:100%;margin-bottom:10px">🔄 Registrar Traslado entre Tanques</button>
+      <div style="font-weight:700;margin:6px 0;font-size:12px">Últimos traslados Galpón ↔ Galpón</div>
+      <div class="tw" style="max-height:200px;overflow-y:auto">
+        <table><thead><tr><th>Fecha</th><th>Origen</th><th>Destino</th><th style="text-align:right">Litros</th><th>Nota</th><th>Registrado por</th></tr></thead><tbody id="comb-t2t-lista"><tr><td colspan="6" style="text-align:center;color:var(--text3)">Cargando…</td></tr></tbody></table>
       </div>
     </div>
   </div>
@@ -3542,7 +3575,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261209-conectividad-deducciones-582l-busq"></script>
+<script src="app.js?v=20261210-tanques-interconexion"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">

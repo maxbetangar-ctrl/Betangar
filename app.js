@@ -16542,20 +16542,193 @@ function recalcCostoTanqueDesdeCompras(){
 function updTank(){
   var rawNiv=parseFloat(gv('tank-niv'));
   var niv=isNaN(rawNiv)?(parseFloat(tankNivel)||0):Math.max(0,rawNiv);
-  tankNivel=niv;var cap=cfg.tanque||4600;
+  tankNivel=niv;
+  var cap=(window.SALDOS_TANQUES_GALPON&&window.SALDOS_TANQUES_GALPON.capTotal)?window.SALDOS_TANQUES_GALPON.capTotal:(cfg.tanque||4397);
   var pct=Math.min(100,Math.max(0,(niv/cap)*100));
   var fill=g('tank-fill');var lbl=g('tank-lbl');var al=g('tank-alerta');
   if(fill){fill.style.height=pct+'%';fill.style.background=pct<20?'linear-gradient(0deg,#ef4444,#f87171)':pct<40?'linear-gradient(0deg,#f59e0b,#fbbf24)':'linear-gradient(0deg,#22c55e,#4ade80)';}
-  if(lbl)lbl.textContent=niv.toLocaleString()+' L ('+pct.toFixed(0)+'%)';
+  if(lbl)lbl.textContent=Math.round(niv).toLocaleString('es-VE')+' L ('+pct.toFixed(0)+'%)';
   if(al){if(pct<20){al.textContent='⚠ Nivel critico';al.style.color='var(--red)';}else if(pct<40){al.textContent='⚡ Nivel bajo';al.style.color='var(--yellow)';}else{al.textContent='';}}
   if(pct<20){
     var _waKey='btg_wa_tank_low_'+(typeof fechaVE==='function'?fechaVE():'');
     try{
       if(!localStorage.getItem(_waKey)){
         localStorage.setItem(_waKey,'1');
-        sendWA('⛽ ALERTA: Tanque Tumaca al '+pct.toFixed(0)+'%. Solo '+niv+' litros.',['operativo','mecanica']);
+        sendWA('⛽ ALERTA: Tanque Tumaca al '+pct.toFixed(0)+'%. Solo '+Math.round(niv)+' litros.',['operativo','mecanica']);
       }
     }catch(e){}
+  }
+}
+
+// ── MOTOR UNIFICADO DE SALDOS POR TANQUE DEL GALPÓN (Galpón 1 y Galpón 2) ────────────────
+function _normTanqueGalpon(t){
+  var s=String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/[\s-]+/g,'_');
+  if(!s) return '';
+  if(s.indexOf('galpon_2')>=0 || s.indexOf('galpon2')>=0 || s==='tanque_2' || s==='g2') return 'galpon_2';
+  if(s.indexOf('galpon_1')>=0 || s.indexOf('galpon1')>=0 || s==='tanque_1' || s==='g1' || s==='galpon' || s==='tanque_galpon') return 'galpon_1';
+  return '';
+}
+function _etiquetaTanqueGalpon(t){
+  return _normTanqueGalpon(t)==='galpon_2' ? 'Galpón 2' : 'Galpón 1';
+}
+function calcularSaldosTanquesGalpon(fuentes){
+  fuentes = fuentes || {};
+  var caps = fuentes.capacidades || {};
+  var c1 = parseFloat(caps.galpon_1) || 2198.61;
+  var c2 = parseFloat(caps.galpon_2) || 2198.61;
+  var mk = function(id, nombre, cap){
+    return { id:id, nombre:nombre, cap:cap, compras:0, devoluciones:0, trasvIn:0, trasvOut:0, surtidas:0, salidas:0, despachosHist:0, entradas:0, salidasTot:0, saldo:0 };
+  };
+  var T = { galpon_1: mk('galpon_1','Galpón 1',c1), galpon_2: mk('galpon_2','Galpón 2',c2) };
+  var corte = String(fuentes.corte || '').slice(0,10);
+
+  (fuentes.gasoil || []).forEach(function(r){
+    var lit = parseFloat(r.lit) || 0;
+    if(!(lit > 0)) return;
+    var esComp = (String(r.tipo_operacion||'').toLowerCase()==='compra') || (String(r.cam||'').toUpperCase().indexOf('COMPRA')===0);
+    var tq = _normTanqueGalpon(r.tanque) || 'galpon_1';
+    if(esComp){
+      T[tq].compras += lit;
+    } else {
+      var src = String(r.src||'').toLowerCase();
+      var f = String(r.f||'').slice(0,10);
+      if(src==='estacion') return;
+      if(corte && f >= corte) return;
+      T[tq].despachosHist += lit;
+    }
+  });
+
+  (fuentes.devoluciones || []).forEach(function(d){
+    if(d.validado_estado==='rechazado') return;
+    var lit = parseFloat(d.litros) || 0;
+    if(!(lit > 0)) return;
+    var tq = _normTanqueGalpon(d.tanque) || 'galpon_1';
+    T[tq].devoluciones += lit;
+  });
+
+  (fuentes.surtidas || []).forEach(function(s){
+    if(s.anulada || s.validado_estado==='rechazado') return;
+    var lit = parseFloat(s.litros) || 0;
+    if(!(lit > 0)) return;
+    var tq = _normTanqueGalpon(s.tanque);
+    if(!tq) return;
+    T[tq].surtidas += lit;
+  });
+
+  (fuentes.salidas || []).forEach(function(st){
+    if(st.validado_estado==='rechazado') return;
+    var lit = parseFloat(st.litros) || 0;
+    if(!(lit > 0)) return;
+    var tq = _normTanqueGalpon(st.tanque) || 'galpon_1';
+    T[tq].salidas += lit;
+  });
+
+  (fuentes.trasvasesTanque || []).forEach(function(tt){
+    if(tt.validado_estado==='rechazado') return;
+    var lit = parseFloat(tt.litros) || 0;
+    if(!(lit > 0)) return;
+    var ori = _normTanqueGalpon(tt.tanque_origen);
+    var des = _normTanqueGalpon(tt.tanque_destino);
+    if(!ori || !des || ori === des) return;
+    T[ori].trasvOut += lit;
+    T[des].trasvIn += lit;
+  });
+
+  ['galpon_1','galpon_2'].forEach(function(k){
+    var x = T[k];
+    x.entradas = Math.round((x.compras + x.devoluciones + x.trasvIn) * 100) / 100;
+    x.salidasTot = Math.round((x.despachosHist + x.surtidas + x.salidas + x.trasvOut) * 100) / 100;
+    x.saldo = Math.round((x.entradas - x.salidasTot) * 100) / 100;
+  });
+
+  var total = Math.round((T.galpon_1.saldo + T.galpon_2.saldo) * 100) / 100;
+  var capTotal = Math.round((T.galpon_1.cap + T.galpon_2.cap) * 100) / 100;
+  return { galpon_1: T.galpon_1, galpon_2: T.galpon_2, total: total, capTotal: capTotal };
+}
+window.calcularSaldosTanquesGalpon = calcularSaldosTanquesGalpon;
+window._normTanqueGalpon = _normTanqueGalpon;
+
+function renderDesgloseTanquesGalpon(res){
+  var box = g('tank-desglose-galpon');
+  if(!box || !res) return;
+  var sub = g('tank-cap-sub');
+  if(sub) sub.textContent = 'Galpón 1 + Galpón 2 · Capacidad real: ' + Math.round(res.capTotal).toLocaleString('es-VE') + ' L (calculado en vivo)';
+  var mkCard = function(t){
+    var pct = t.cap > 0 ? Math.max(0, Math.min(100, (t.saldo / t.cap) * 100)) : 0;
+    var col = t.saldo < 0 ? 'var(--red)' : pct < 20 ? 'var(--red)' : pct < 40 ? 'var(--yellow)' : 'var(--green2)';
+    var detalle = [];
+    if(t.compras) detalle.push('+'+Math.round(t.compras).toLocaleString('es-VE')+' comp.');
+    if(t.devoluciones) detalle.push('+'+Math.round(t.devoluciones).toLocaleString('es-VE')+' dev.');
+    if(t.trasvIn) detalle.push('+'+Math.round(t.trasvIn).toLocaleString('es-VE')+' trasv.↑');
+    if(t.surtidas) detalle.push('−'+Math.round(t.surtidas).toLocaleString('es-VE')+' surt.');
+    if(t.salidas) detalle.push('−'+Math.round(t.salidas).toLocaleString('es-VE')+' patio');
+    if(t.trasvOut) detalle.push('−'+Math.round(t.trasvOut).toLocaleString('es-VE')+' trasv.↓');
+    return '<div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:7px 9px">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;font-size:12px;margin-bottom:4px">'+
+        '<b>🛢️ '+t.nombre+'</b>'+
+        '<span style="font-family:var(--m);font-weight:700;color:'+col+'">'+Math.round(t.saldo).toLocaleString('es-VE')+' L <span style="font-weight:400;color:var(--text3);font-size:10px">/ '+Math.round(t.cap).toLocaleString('es-VE')+' L</span></span>'+
+      '</div>'+
+      '<div style="height:6px;background:rgba(255,255,255,.07);border-radius:99px;overflow:hidden">'+
+        '<div style="height:100%;width:'+pct.toFixed(1)+'%;background:'+col+';transition:width .25s"></div>'+
+      '</div>'+
+      '<div style="font-size:10px;color:var(--text3);margin-top:4px;line-height:1.35">'+
+        (detalle.length ? detalle.join(' · ') : 'Sin movimientos registrados')+
+        (t.saldo < 0 ? ' · <span style="color:var(--red);font-weight:700">⚠️ Revisar movimientos pendientes/reclasificar</span>' : '')+
+      '</div>'+
+    '</div>';
+  };
+  box.innerHTML = mkCard(res.galpon_1) + mkCard(res.galpon_2);
+}
+
+async function cargarSaldosTanquesGalpon(avisar){
+  if(!(DB_READY && supabase)) return null;
+  try{
+    var resArr = await Promise.all([
+      supabase.from('devoluciones_tanque').select('id,fecha,cam,tanque,litros,validado_estado').limit(1000),
+      supabase.from('surtidas').select('id,fecha,cam,tanque,litros,validado_estado,anulada').in('tanque',['galpon_1','galpon_2','tanque-galpon-1','tanque-galpon-2']).limit(1000),
+      supabase.from('salidas_tanque').select('id,fecha,tanque,destino,litros,validado_estado').limit(1000),
+      supabase.from('trasvases_tanque').select('id,fecha,tanque_origen,tanque_destino,litros,nota,registrado_por,validado_estado').order('fecha',{ascending:false}).limit(1000)
+    ]);
+    var devs = (resArr[0] && resArr[0].data) || [];
+    var surs = (resArr[1] && resArr[1].data) || [];
+    var sals = (resArr[2] && resArr[2].data) || [];
+    var t2ts = (resArr[3] && !resArr[3].error && resArr[3].data) ? resArr[3].data : [];
+    window.SALIDAS_TANQUE_CACHE = sals;
+    window.TRASV_TANQUE_CACHE = t2ts;
+    var caps = { galpon_1: 2198.61, galpon_2: 2198.61 };
+    if(typeof COMB_TANQUES!=='undefined' && Array.isArray(COMB_TANQUES)){
+      COMB_TANQUES.forEach(function(ct){
+        var k = _normTanqueGalpon(ct.id || ct.nombre);
+        if(k && parseFloat(ct.capacidad_litros)>0) caps[k] = parseFloat(ct.capacidad_litros);
+      });
+    }
+    var corte = (typeof cfg!=='undefined' && cfg && cfg.surtidasCorte) ? String(cfg.surtidasCorte).slice(0,10) : '';
+    var saldos = calcularSaldosTanquesGalpon({
+      gasoil: (typeof GASOIL!=='undefined' ? GASOIL : []),
+      surtidas: surs,
+      devoluciones: devs,
+      salidas: sals,
+      trasvasesTanque: t2ts,
+      corte: corte,
+      capacidades: caps
+    });
+    window.SALDOS_TANQUES_GALPON = saldos;
+    var prevNiv = parseFloat(tankNivel) || 0;
+    tankNivel = Math.max(0, Math.round(saldos.total * 10) / 10);
+    sv('tank-niv', String(Math.round(tankNivel)));
+    updTank();
+    renderDesgloseTanquesGalpon(saldos);
+    if(Math.abs(prevNiv - tankNivel) >= 0.5 && typeof guardarNivelTanque==='function'){
+      try{ guardarNivelTanque(); }catch(_e){}
+    }
+    try{ if(typeof renderCCBalance==='function') renderCCBalance(); }catch(_e2){}
+    if(avisar && typeof mostrarToast==='function'){
+      mostrarToast('🛢️ Saldos recalculados: G1 '+Math.round(saldos.galpon_1.saldo)+' L · G2 '+Math.round(saldos.galpon_2.saldo)+' L (Total '+Math.round(saldos.total)+' L)','exito');
+    }
+    return saldos;
+  }catch(e){
+    console.warn('cargarSaldosTanquesGalpon:', e && e.message || e);
+    return null;
   }
 }
 async function addCombustible(){
@@ -16663,6 +16836,7 @@ async function _persistirDespacho(r, bajarTanque){
 // COMPRA de combustible a proveedor de tanque (Tumaca/Boscán): sube el tanque y genera CxP.
 function guardarCompraCombustible(){
   var prov=(gv('gcomp-prov')||'tumaca');
+  var tanqueDest=_normTanqueGalpon(gv('gcomp-tanque'))||'galpon_1';
   var lit=parseFloat(gv('gcomp-lit'))||0;
   var precio=parseFloat(gv('gcomp-precio'))||0; // $/L (precio en dólares; la tasa es solo para Bs/CxP)
   var tasaTipo=gv('gcomp-tasa')||'bcvDolar';
@@ -16677,14 +16851,14 @@ function guardarCompraCombustible(){
     var totalUsd=lit*costoUnit;
     // Sube el tanque + actualiza su COSTO $/L (promedio ponderado con lo que ya había en el
     // tanque). El despacho a camión usará ESTE costo, no la tasa del día.
-    var cap=cfg.tanque||4600;
+    var cap=(window.SALDOS_TANQUES_GALPON&&window.SALDOS_TANQUES_GALPON.capTotal)?window.SALDOS_TANQUES_GALPON.capTotal:(cfg.tanque||4397);
     // #29: avisar si la compra EXCEDE la capacidad libre. El tanque topa en 'cap' pero la CxP/gasoil
     // se registran por los litros COMPRADOS → si sobran por rebose casi siempre es un typo. Se avisa
     // con el detalle y se deja corregir (cancelar) o confirmar a conciencia (tiene almacenamiento extra).
     var espacioLibre=Math.max(0, cap-(parseFloat(tankNivel)||0));
     if(lit > espacioLibre + 0.01){
       var sobran=Math.round((lit-espacioLibre)*10)/10;
-      if(!confirm('⚠️ El tanque solo tiene espacio para '+Math.round(espacioLibre)+' L (capacidad '+cap+' L, nivel actual '+Math.round(tankNivel)+' L).\n\nEstás comprando '+lit+' L → '+sobran+' L NO caben en el tanque, pero la cuenta por pagar se genera por los '+lit+' L completos.\n\nSi fue un error, cancelá y corregí los litros. ¿Registrar la compra igual?')) return;
+      if(!confirm('⚠️ El tanque solo tiene espacio para '+Math.round(espacioLibre)+' L (capacidad '+Math.round(cap)+' L, nivel actual '+Math.round(tankNivel)+' L).\n\nEstás comprando '+lit+' L → '+sobran+' L NO caben en el tanque, pero la cuenta por pagar se genera por los '+lit+' L completos.\n\nSi fue un error, cancelá y corregí los litros. ¿Registrar la compra igual?')) return;
     }
     var nivelPrev=tankNivel;
     tankNivel=Math.min(cap, tankNivel+lit);
@@ -16693,8 +16867,8 @@ function guardarCompraCombustible(){
     tankCostoLitro=(nivelPrev+litEntran)>0 ? Math.round(((nivelPrev*baseCost+litEntran*costoUnit)/(nivelPrev+litEntran))*1000)/1000 : costoUnit;
     sv('tank-niv',tankNivel.toString()); updTank(); guardarNivelTanque(); guardarCostoTanque();
     // Registro en gasoil (tipo compra) — Supabase primero, confirmar según respuesta
-    var r={f:f,cam:'COMPRA · '+provLabel,lit:lit,src:provLabel,m:parseFloat(totalUsd.toFixed(2)),tipo_operacion:'compra'};
-    var gRow={f:r.f,cam:r.cam,lit:r.lit,src:r.src,m:r.m,tipo_operacion:'compra'};
+    var r={f:f,cam:'COMPRA · '+provLabel,lit:lit,src:provLabel,m:parseFloat(totalUsd.toFixed(2)),tipo_operacion:'compra',tanque:tanqueDest};
+    var gRow={f:r.f,cam:r.cam,lit:r.lit,src:r.src,m:r.m,tipo_operacion:'compra',tanque:tanqueDest};
     var okG=false, enColaG=false;
     if(DB_READY&&supabase){
       try{var resG=await supabase.from('gasoil').insert([gRow]).select();
@@ -16745,9 +16919,10 @@ function guardarCompraCombustible(){
       guardarEnCola('cxp',cxpRow);
     }
     sv('gcomp-lit','');
-    audit('Compra combustible',provLabel+' '+lit+'L $'+totalUsd.toFixed(2));
+    audit('Compra combustible',provLabel+' '+lit+'L -> '+_etiquetaTanqueGalpon(tanqueDest)+' $'+totalUsd.toFixed(2));
     renderGasoil();
-    if(typeof mostrarToast==='function')mostrarToast((okG?'✅ Compra: ':'⚠️ Compra EN COLA (sin conexión): ')+lit+' L '+provLabel+' · $'+totalUsd.toFixed(2)+' · tanque a $'+tankCostoLitro.toFixed(3)+'/L'+(okCxp?' · CxP generada':''),okG?'exito':'error');
+    try{ if(typeof cargarSaldosTanquesGalpon==='function') cargarSaldosTanquesGalpon(); }catch(_e){}
+    if(typeof mostrarToast==='function')mostrarToast((okG?'✅ Compra: ':'⚠️ Compra EN COLA (sin conexión): ')+lit+' L '+provLabel+' ('+_etiquetaTanqueGalpon(tanqueDest)+') · $'+totalUsd.toFixed(2)+' · tanque a $'+tankCostoLitro.toFixed(3)+'/L'+(okCxp?' · CxP generada':''),okG?'exito':'error');
   })();
 }
 async function guardarGasol(){
@@ -16994,7 +17169,7 @@ async function imprimirCentroCostos(){
       if(rs&&rs.error){
         var _cod=String(rs.error.code||''), _msg=String(rs.error.message||'');
         if(_cod==='PGRST202'||_cod==='42883'||/does not exist|Could not find the function|schema cache/i.test(_msg)){
-          var rd=await supabase.from('surtidas').select('fecha,cam,litros,tanque,costo_definido,costo_usd,costo_litro_usd,litros_transporte,anulada')
+          var rd=await supabase.from('surtidas').select('fecha,cam,litros,tanque,costo_definido,costo_usd,costo_litro_usd,validado_estado,anulada')
                    .gte('fecha',desde).lte('fecha',hasta);
           if(rd&&rd.error)fallas.push('combustible: '+(rd.error.message||'no se pudo leer'));
           else _surt=rd.data||[];
@@ -20138,6 +20313,7 @@ async function _soGuardar(){
   mostrarToast('✅ Surtida agregada','exito');
   closeModal();
   if(typeof scRecargar==='function') scRecargar();
+  try{ if(typeof cargarSaldosTanquesGalpon==='function') cargarSaldosTanquesGalpon(); }catch(_e){}
 }
 
 function abrirModalPeriodo(){
@@ -34541,6 +34717,7 @@ async function _stqPersistir(opts){
     try{ audit('salida_tanque', formatFecha(fecha)+' · '+row.tanque+' · '+lit+' L · '+row.destino); }catch(e){}
     mostrarToast(ok?'✅ Salida registrada ('+formatFecha(fecha)+')':'📵 Guardada en cola offline (se sube al reconectar)',ok?'exito':'warn');
     stqRenderLista();
+    try{ if(typeof cargarSaldosTanquesGalpon==='function') cargarSaldosTanquesGalpon(); }catch(_e){}
     return true;
   } finally {
     if(btn){ btn.disabled=false; btn.textContent=t0||'✅ Registrar salida'; }
@@ -34901,6 +35078,7 @@ async function _devPersistir(opts){
     mostrarToast(ok?'✅ Traslado al galpón registrado ('+formatFecha(fecha)+')':'📵 Guardado en cola offline (se sube al reconectar)',ok?'exito':'warn');
     try{ if(typeof cargarDevolucionesUnidad==='function') cargarDevolucionesUnidad(); }catch(e){}
     devLista();
+    try{ if(typeof cargarSaldosTanquesGalpon==='function') cargarSaldosTanquesGalpon(); }catch(_e){}
     return true;
   }catch(e){ mostrarToast('No se pudo guardar: '+(e&&e.message||e),'error'); return false; }
   finally {
@@ -34972,7 +35150,7 @@ async function devLista(){
 
 // ── MÓDULO COMBUSTIBLE: Movimientos de Patio (pestañas y wrappers) ──────────────────────
 function combSwitchMovTab(tab){
-  ['dev','trs','stq'].forEach(function(k){
+  ['dev','t2t','trs','stq'].forEach(function(k){
     var p=g('comb-panel-'+k), b=g('comb-tab-'+k);
     if(p) p.style.display=(k===tab)?'block':'none';
     if(b){
@@ -34983,14 +35161,129 @@ function combSwitchMovTab(tab){
 }
 function combMovIniciar(){
   var hoy = fechaVE();
-  ['tank-f','gcomp-f','gp-f','comb-dev-fecha','comb-trs-fecha','comb-stq-fecha'].forEach(function(id){
+  ['tank-f','gcomp-f','gp-f','comb-dev-fecha','comb-t2t-fecha','comb-trs-fecha','comb-stq-fecha'].forEach(function(id){
     var el=g(id); if(el && !el.value) el.value=hoy;
   });
   trsLlenarSelects();
   devLlenarSelects();
   devLista();
+  t2tLista();
   trsLista();
   stqRenderLista();
+  try{ if(typeof cargarSaldosTanquesGalpon==='function') cargarSaldosTanquesGalpon(); }catch(_e){}
+}
+
+// ── TRASVASE ENTRE TANQUES DEL GALPÓN (Galpón 1 ↔ Galpón 2) ────────────────────────────
+var T2T_MAX_L = 2200;
+function combT2tCambioOrigen(){
+  var ori = gv('comb-t2t-origen') || 'galpon_1';
+  var desEl = g('comb-t2t-destino');
+  if(desEl) desEl.value = (ori==='galpon_1') ? 'galpon_2' : 'galpon_1';
+}
+function combT2tLitInput(){
+  var h=g('comb-t2t-lit-hint'); if(!h) return;
+  var v=String((g('comb-t2t-lit')||{}).value||'').replace(',','.').trim();
+  var l=parseFloat(v);
+  if(!isFinite(l)||l<=0){ h.textContent=''; return; }
+  if(l>T2T_MAX_L){ h.style.color='var(--red)'; h.textContent='⛔ '+l.toLocaleString('es-VE')+' L excede la capacidad del tanque ('+T2T_MAX_L.toLocaleString('es-VE')+' L).'; }
+  else { h.style.color='var(--text3)'; h.textContent=l.toLocaleString('es-VE')+' L'; }
+}
+async function _t2tPersistir(opts){
+  var fecha = String(opts.fecha||'').trim();
+  if(!fecha){ mostrarToast('Seleccioná la fecha del traslado','error'); return false; }
+  var ori = _normTanqueGalpon(opts.origen);
+  var des = _normTanqueGalpon(opts.destino);
+  if(!ori || !des){ mostrarToast('Elegí tanque de origen y tanque destino','error'); return false; }
+  if(ori === des){ mostrarToast('El tanque de origen y el destino no pueden ser el mismo','error'); return false; }
+  var lit = opts.lit;
+  if(!(lit>0)){ mostrarToast('Escribí cuántos litros se trasladaron','error'); return false; }
+  if(lit>T2T_MAX_L){
+    mostrarToast('En el tanque no caben '+lit.toLocaleString('es-VE')+' L (máximo '+T2T_MAX_L.toLocaleString('es-VE')+' L).','error');
+    if(opts.litEl){ try{ opts.litEl.focus(); opts.litEl.select(); }catch(e){} }
+    return false;
+  }
+  var nota = String(opts.nota||'').trim();
+  var lblOri = _etiquetaTanqueGalpon(ori), lblDes = _etiquetaTanqueGalpon(des);
+  if(!confirm('¿Registrar traslado el '+formatFecha(fecha)+' de '+lit.toLocaleString('es-VE')+' L desde '+lblOri+' hacia '+lblDes+'?\n\n'+
+              'Se debitará de '+lblOri+' y se sumará automáticamente a '+lblDes+'.')) return false;
+
+  var btn=opts.btn; var t0=btn?btn.textContent:'';
+  if(btn){ btn.disabled=true; btn.textContent='Guardando…'; }
+  var row={
+    id:'TT-'+Date.now(),
+    fecha:fecha,
+    tanque_origen:ori,
+    tanque_destino:des,
+    litros:lit,
+    nota:nota||null,
+    registrado_por:(SESION&&SESION.nombre)||'',
+    validado_estado:'validado',
+    validado_por:(SESION&&SESION.nombre)||'Oficina',
+    validado_at:new Date().toISOString()
+  };
+  var ok=false, enCola=false;
+  try{
+    if(DB_READY&&supabase){
+      var res=await supabase.from('trasvases_tanque').insert([row]).select();
+      if(res.error){
+        if(typeof _esErrorRed==='function'&&_esErrorRed(res.error)) enCola=true;
+        else { mostrarToast('No se pudo guardar: '+res.error.message,'error'); return false; }
+      } else if(!res.data||!res.data.length){ mostrarToast('No se guardó: la base no devolvió la fila','error'); return false; }
+      else ok=true;
+    } else { enCola=true; }
+    if(enCola) guardarEnCola('trasvases_tanque',row);
+    try{ audit('trasvase_tanque', formatFecha(fecha)+' · '+lblOri+' → '+lblDes+' · '+lit+' L'+(nota?(' · '+nota):'')); }catch(e){}
+    mostrarToast(ok?'✅ Traslado '+lblOri+' → '+lblDes+' ('+lit.toLocaleString('es-VE')+' L) registrado':'📵 Guardado en cola offline',ok?'exito':'warn');
+    t2tLista();
+    try{ if(typeof cargarSaldosTanquesGalpon==='function') await cargarSaldosTanquesGalpon(); }catch(_e){}
+    return true;
+  }catch(e){ mostrarToast('No se pudo guardar: '+(e&&e.message||e),'error'); return false; }
+  finally {
+    if(btn){ btn.disabled=false; btn.textContent=t0||'🔄 Registrar Traslado entre Tanques'; }
+  }
+}
+async function combT2tGuardar(){
+  var v=String((g('comb-t2t-lit')||{}).value||'').replace(',','.').trim();
+  var lit=parseFloat(v);
+  var ok = await _t2tPersistir({
+    fecha: gv('comb-t2t-fecha'),
+    origen: gv('comb-t2t-origen'),
+    destino: gv('comb-t2t-destino'),
+    lit: isFinite(lit)?lit:null,
+    litEl: g('comb-t2t-lit'),
+    nota: (g('comb-t2t-nota')||{}).value||'',
+    btn: g('comb-t2t-btn')
+  });
+  if(ok){
+    try{ g('comb-t2t-lit').value=''; g('comb-t2t-nota').value=''; combT2tLitInput(); }catch(e){}
+  }
+}
+async function t2tLista(){
+  var tb=g('comb-t2t-lista');
+  if(!tb) return;
+  if(!(DB_READY&&supabase)){
+    tb.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--text3)">Sin conexión a la base.</td></tr>';
+    return;
+  }
+  var r=await supabase.from('trasvases_tanque').select('*')
+    .order('fecha',{ascending:false}).order('created_at',{ascending:false}).limit(20);
+  if(r.error){
+    tb.innerHTML='<tr><td colspan="6" style="color:var(--red)">No se pudo leer: '+_mEsc(r.error.message)+'</td></tr>';
+    return;
+  }
+  var d=(r.data||[]).filter(function(x){ return x.validado_estado!=='rechazado'; });
+  if(!d.length){
+    tb.innerHTML='<tr><td colspan="6" style="text-align:center;color:var(--text3)">Todavía no se registró ningún traslado entre Galpón 1 y Galpón 2.</td></tr>';
+    return;
+  }
+  tb.innerHTML=d.map(function(x){
+    return '<tr><td>'+formatFecha(x.fecha)+'</td>'+
+      '<td>🛢️ '+_mEsc(_etiquetaTanqueGalpon(x.tanque_origen))+'</td>'+
+      '<td>🛢️ '+_mEsc(_etiquetaTanqueGalpon(x.tanque_destino))+'</td>'+
+      '<td style="text-align:right;font-family:var(--m);color:var(--amber);font-weight:700">'+(parseFloat(x.litros)||0).toLocaleString('es-VE')+' L</td>'+
+      '<td style="font-size:11px;color:var(--text3)">'+_mEsc(x.nota||'—')+'</td>'+
+      '<td style="font-size:11px;color:var(--text3)">'+_mEsc(x.registrado_por||'—')+'</td></tr>';
+  }).join('');
 }
 function combStqLitInput(){
   var h=g('comb-stq-lit-hint'); if(!h) return;
@@ -39209,10 +39502,13 @@ function ccLitrosGalponSalidasNetasFecha(fecha){
       var tq=String(s.tanque||'').toLowerCase();
       return String(s.fecha||'').slice(0,10)===fecha && !s.anulada && s.validado_estado!=='rechazado' && (tq.indexOf('galpon')>=0);
     }).reduce(function(a,x){return a+(parseFloat(x.litros)||0);},0);
+    var salPatio=(window.SALIDAS_TANQUE_CACHE||[]).filter(function(st){
+      return String(st.fecha||'').slice(0,10)===fecha && st.validado_estado!=='rechazado';
+    }).reduce(function(a,x){return a+(parseFloat(x.litros)||0);},0);
     var dev=(typeof DEVOL_UNIDAD!=='undefined'?DEVOL_UNIDAD:[]).filter(function(d){
       return String(d.fecha||'').slice(0,10)===fecha && d.validado_estado!=='rechazado';
     }).reduce(function(a,x){return a+(parseFloat(x.litros)||0);},0);
-    return Math.max(0, salSur - dev);
+    return (salSur + salPatio) - dev;
   }
   return ccDespachosFecha(fecha).filter(function(x){
     var s=String(x.src||'').toLowerCase();
@@ -39226,29 +39522,50 @@ function renderCCBalance(){
   var ini=ccLitrosGalponFecha(fecha,'inicio');
   var fin=ccLitrosGalponFecha(fecha,'fin');
   var compras=ccLitrosComprasFecha(fecha);
-  var despachos=ccLitrosGalponSalidasNetasFecha(fecha);
-  var esperado=(ini!=null)?(ini+compras-despachos):null;
+  var corte=(typeof cfg!=='undefined'&&cfg&&cfg.surtidasCorte)?String(cfg.surtidasCorte).slice(0,10):'';
+  var postCorte = !!(corte && fecha>=corte);
+  var devDia = postCorte ? (typeof DEVOL_UNIDAD!=='undefined'?DEVOL_UNIDAD:[]).filter(function(d){
+    return String(d.fecha||'').slice(0,10)===fecha && d.validado_estado!=='rechazado';
+  }).reduce(function(a,x){return a+(parseFloat(x.litros)||0);},0) : 0;
+  var surDia = postCorte ? (typeof SURTIDAS!=='undefined'?SURTIDAS:[]).filter(function(s){
+    var tq=String(s.tanque||'').toLowerCase();
+    return String(s.fecha||'').slice(0,10)===fecha && !s.anulada && s.validado_estado!=='rechazado' && (tq.indexOf('galpon')>=0);
+  }).reduce(function(a,x){return a+(parseFloat(x.litros)||0);},0) : ccDespachosFecha(fecha).filter(function(x){return String(x.src||'').toLowerCase()!=='estacion';}).reduce(function(a,x){return a+(parseFloat(x.lit)||0);},0);
+  var patioDia = postCorte ? (window.SALIDAS_TANQUE_CACHE||[]).filter(function(st){
+    return String(st.fecha||'').slice(0,10)===fecha && st.validado_estado!=='rechazado';
+  }).reduce(function(a,x){return a+(parseFloat(x.litros)||0);},0) : 0;
+  var esperado=(ini!=null)?(ini+compras+devDia-surDia-patioDia):null;
   var dif=(esperado!=null&&fin!=null)?(esperado-fin):null;
-  function fl(v){return v==null?'<span style="color:var(--text3)">— sin medición</span>':('<b style="font-family:var(--m)">'+(Math.round(v)).toLocaleString()+' L</b>');}
+  function fl(v){return v==null?'<span style="color:var(--text3)">— sin medición</span>':('<b style="font-family:var(--m)">'+(Math.round(v)).toLocaleString('es-VE')+' L</b>');}
   var html='<table style="width:100%;font-size:13px"><tbody>'+
     '<tr><td>Litros inicio (mañana)</td><td style="text-align:right">'+fl(ini)+'</td></tr>'+
-    '<tr><td>+ Compras del día (Tumaca/Boscán)</td><td style="text-align:right;color:var(--green2)">+'+Math.round(compras).toLocaleString()+' L</td></tr>'+
-    '<tr><td>− Despachos a camiones</td><td style="text-align:right;color:var(--yellow)">−'+Math.round(despachos).toLocaleString()+' L</td></tr>'+
+    '<tr><td>+ Compras del día (Tumaca/Boscán)</td><td style="text-align:right;color:var(--green2)">+'+Math.round(compras).toLocaleString('es-VE')+' L</td></tr>'+
+    (devDia>0?'<tr><td>+ Devoluciones (Camión → Galpón)</td><td style="text-align:right;color:var(--green2)">+'+Math.round(devDia).toLocaleString('es-VE')+' L</td></tr>':'')+
+    '<tr><td>− Surtidas a camiones</td><td style="text-align:right;color:var(--yellow)">−'+Math.round(surDia).toLocaleString('es-VE')+' L</td></tr>'+
+    (patioDia>0?'<tr><td>− Salidas de patio (Planta/Otros)</td><td style="text-align:right;color:var(--yellow)">−'+Math.round(patioDia).toLocaleString('es-VE')+' L</td></tr>':'')+
     '<tr style="border-top:1px solid var(--border)"><td><b>= Esperado fin del día</b></td><td style="text-align:right">'+fl(esperado)+'</td></tr>'+
     '<tr><td><b>Real fin del día (medición tarde)</b></td><td style="text-align:right">'+fl(fin)+'</td></tr>';
   if(dif!=null){
     var ad=Math.abs(dif), col=ad>50?'var(--red)':ad>20?'var(--yellow)':'var(--green2)';
     var txt=ad>50?'⚠️ FUGA/FALTANTE CRÍTICO':ad>20?'⚠ Diferencia a revisar':'✓ Dentro de tolerancia';
-    html+='<tr style="border-top:2px solid '+col+'"><td><b>Diferencia</b></td><td style="text-align:right;color:'+col+'"><b>'+(dif>0?'−':'+')+Math.round(ad).toLocaleString()+' L</b></td></tr>'+
+    html+='<tr style="border-top:2px solid '+col+'"><td><b>Diferencia</b></td><td style="text-align:right;color:'+col+'"><b>'+(dif>0?'−':'+')+Math.round(ad).toLocaleString('es-VE')+' L</b></td></tr>'+
       '<tr><td colspan="2" style="color:'+col+';font-size:12px;text-align:center;padding-top:4px">'+txt+'</td></tr>';
   }
   html+='</tbody></table>';
   if(ini==null||fin==null)html+='<div style="font-size:11px;color:var(--text3);margin-top:8px">Registra medición de <b>Inicio</b> y <b>Fin</b> del día para calcular el balance completo.</div>';
-  // Detalle por tanque
+  // Detalle por tanque (incluye trasvases Galpón 1 <-> Galpón 2 del día)
+  var t2tDia=(window.TRASV_TANQUE_CACHE||[]).filter(function(x){ return String(x.fecha||'').slice(0,10)===fecha && x.validado_estado!=='rechazado'; });
   html+='<div style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px;font-size:12px">';
   ccTanquesGalpon().forEach(function(t){
+    var k=_normTanqueGalpon(t.id||t.nombre);
     var mi=ccMedicion(t.id,fecha,'inicio'), mf2=ccMedicion(t.id,fecha,'fin');
-    html+='<div style="display:flex;justify-content:space-between;margin-bottom:3px"><span>'+t.nombre+'</span><span style="font-family:var(--m);color:var(--text2)">ini '+(mi?Math.round(mi.litros_calculados)+'L':'—')+' · fin '+(mf2?Math.round(mf2.litros_calculados)+'L':'—')+'</span></div>';
+    var trNet=t2tDia.reduce(function(acc,x){
+      if(_normTanqueGalpon(x.tanque_destino)===k) acc+=(parseFloat(x.litros)||0);
+      if(_normTanqueGalpon(x.tanque_origen)===k) acc-=(parseFloat(x.litros)||0);
+      return acc;
+    },0);
+    var trStr = trNet!==0 ? (' · trasv '+(trNet>0?'+':'')+Math.round(trNet)+'L') : '';
+    html+='<div style="display:flex;justify-content:space-between;margin-bottom:3px"><span>'+t.nombre+'</span><span style="font-family:var(--m);color:var(--text2)">ini '+(mi?Math.round(mi.litros_calculados)+'L':'—')+' · fin '+(mf2?Math.round(mf2.litros_calculados)+'L':'—')+trStr+'</span></div>';
   });
   html+='</div>';
   box.innerHTML=html;
@@ -43021,6 +43338,7 @@ async function renderValidarCombustible(){
               '<option value="u2u">🔁 Unidad → Unidad</option>'+
               '<option value="u2t">⬆️ Unidad → Tanque Aéreo</option>'+
               '<option value="t2u">⬇️ Tanque Aéreo → Unidad</option>'+
+              '<option value="t2t">🔄 Galpón ↔ Galpón</option>'+
               '<option value="t2o">🏭 Tanque Aéreo → Planta / Otro</option>'+
             '</select>'+
             '<button class="btn btn-s btn-sm" onclick="renderValidarCombustible()">↻ Actualizar</button>'+
@@ -43041,7 +43359,8 @@ async function renderValidarCombustible(){
       supabase.from('trasvases_unidad').select('*').gte('fecha', hace60).order('fecha',{ascending:false}).limit(200),
       supabase.from('devoluciones_tanque').select('*').gte('fecha', hace60).order('fecha',{ascending:false}).limit(200),
       supabase.from('surtidas').select('*').gte('fecha', hace60).in('tanque',['galpon_1','galpon_2','tanque-galpon-1','tanque-galpon-2']).order('fecha',{ascending:false}).limit(200),
-      supabase.from('salidas_tanque').select('*').gte('fecha', hace60).order('fecha',{ascending:false}).limit(200)
+      supabase.from('salidas_tanque').select('*').gte('fecha', hace60).order('fecha',{ascending:false}).limit(200),
+      supabase.from('trasvases_tanque').select('*').gte('fecha', hace60).order('fecha',{ascending:false}).limit(200)
     ]);
     var lista = [];
     ((res[0]&&res[0].data)||[]).forEach(function(r){
@@ -43073,6 +43392,12 @@ async function renderValidarCombustible(){
         chofer:r.registrado_por||'Oficina', nota:r.nota||'', foto:'',
         estado:r.validado_estado||'pendiente', valPor:r.validado_por||'', valAt:r.validado_at||'', valNota:r.validado_nota||'', raw:r});
     });
+    ((res[4]&&!res[4].error&&res[4].data)||[]).forEach(function(r){
+      lista.push({tipo:'t2t', tabla:'trasvases_tanque', id:r.id, fecha:String(r.fecha||'').slice(0,10),
+        origen:_etiquetaTanqueGalpon(r.tanque_origen), destino:_etiquetaTanqueGalpon(r.tanque_destino), litros:parseFloat(r.litros)||0,
+        chofer:r.registrado_por||'Oficina', nota:r.nota||'', foto:'',
+        estado:r.validado_estado||'pendiente', valPor:r.validado_por||'', valAt:r.validado_at||'', valNota:r.validado_nota||'', raw:r});
+    });
     lista.sort(function(a,b){ return (b.fecha||'').localeCompare(a.fecha||''); });
     _VAL_COMB_CACHE = lista;
     var fil = lista.filter(function(x){
@@ -43086,7 +43411,7 @@ async function renderValidarCombustible(){
       wrap.innerHTML='<div style="color:var(--green);font-size:12px;padding:14px">✅ No hay movimientos '+(filtro==='pendiente'?'pendientes de validar':'con ese filtro')+'.</div>';
       return;
     }
-    var etiq = {u2u:'🔁 Unidad → Unidad', u2t:'⬆️ Unidad → Tanque Aéreo', t2u:'⬇️ Tanque Aéreo → Unidad', t2o:'🏭 Tanque → Planta/Otro'};
+    var etiq = {u2u:'🔁 Unidad → Unidad', u2t:'⬆️ Unidad → Tanque Aéreo', t2u:'⬇️ Tanque Aéreo → Unidad', t2t:'🔄 Galpón ↔ Galpón', t2o:'🏭 Tanque → Planta/Otro'};
     wrap.innerHTML = '<table><thead><tr><th>Fecha</th><th>Tipo</th><th>Origen → Destino</th><th style="text-align:right">Litros</th><th>Reportó / Chofer 2</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>'+
       fil.map(function(x){
         var ci = _VAL_COMB_CACHE.indexOf(x);
@@ -43120,6 +43445,8 @@ async function _vcRefrescarMotoresComb(){
   try{ if(typeof cargarSurtidasRent==='function') await cargarSurtidasRent(); }catch(_e2){}
   try{ if(typeof cargarDevolucionesUnidad==='function') await cargarDevolucionesUnidad(); }catch(_e3){}
   try{ if(typeof cargarTrasvasesUnidad==='function') await cargarTrasvasesUnidad(); }catch(_e4){}
+  try{ if(typeof cargarSaldosTanquesGalpon==='function') await cargarSaldosTanquesGalpon(); }catch(_e5){}
+  try{ if(typeof renderCCBalance==='function') renderCCBalance(); }catch(_e6){}
 }
 async function vcValidar(idx){
   var x = _VAL_COMB_CACHE[idx]; if(!x) return;
@@ -43160,13 +43487,17 @@ function vcEditarTipoCambio(){
   var wCam = document.getElementById('vc-ed-w-cam');
   var wCam2 = document.getElementById('vc-ed-w-cam2');
   var wTq = document.getElementById('vc-ed-w-tq');
+  var wTq2 = document.getElementById('vc-ed-w-tq2');
   var wDest = document.getElementById('vc-ed-w-dest');
   var lCam = document.getElementById('vc-ed-lbl-cam');
-  if(wCam) wCam.style.display = (t==='t2o') ? 'none' : '';
+  var lTq = document.getElementById('vc-ed-lbl-tq');
+  if(wCam) wCam.style.display = (t==='t2o' || t==='t2t') ? 'none' : '';
   if(wCam2) wCam2.style.display = (t==='u2u') ? '' : 'none';
-  if(wTq) wTq.style.display = (t==='t2u' || t==='u2t' || t==='t2o') ? '' : 'none';
+  if(wTq) wTq.style.display = (t==='t2u' || t==='u2t' || t==='t2o' || t==='t2t') ? '' : 'none';
+  if(wTq2) wTq2.style.display = (t==='t2t') ? '' : 'none';
   if(wDest) wDest.style.display = (t==='t2o') ? '' : 'none';
   if(lCam) lCam.textContent = (t==='u2u') ? 'Unidad Origen' : (t==='u2t' ? 'Unidad que devuelve' : 'Unidad que recibe');
+  if(lTq) lTq.textContent = (t==='t2t') ? 'Tanque Origen (Galpón)' : 'Tanque del Galpón';
 }
 function vcAbrirEditar(idx){
   var x = _VAL_COMB_CACHE[idx]; if(!x) return;
@@ -43175,8 +43506,10 @@ function vcAbrirEditar(idx){
   var cams = (typeof _unidadesTodas==='function') ? _unidadesTodas() : ['JAC-B001','JAC-B002','JAC-B003','JAC-B004','JAC-B005','JAC-B006','JAC-B007','JAC-B008','JAC-B009','JAC-B010','JAC-B011','JAC-B012'];
   var cam1 = raw.cam || raw.cam_origen || '';
   var cam2 = raw.cam_destino || '';
-  var tqRaw = String(raw.tanque || 'galpon_1');
-  var tqNorm = (tqRaw.indexOf('2')>=0) ? 'galpon_2' : 'galpon_1';
+  var tqRaw = String(raw.tanque_origen || raw.tanque || 'galpon_1');
+  var tqNorm = (_normTanqueGalpon(tqRaw) || 'galpon_1');
+  var tqDestRaw = String(raw.tanque_destino || (tqNorm==='galpon_1'?'galpon_2':'galpon_1'));
+  var tqDestNorm = (_normTanqueGalpon(tqDestRaw) || (tqNorm==='galpon_1'?'galpon_2':'galpon_1'));
   var optsCam = function(sel){
     return '<option value="">— Seleccione —</option>' + cams.map(function(u){
       return '<option value="'+_escHtml(u)+'"'+(u===sel?' selected':'')+'>'+_escHtml(u)+'</option>';
@@ -43188,12 +43521,17 @@ function vcAbrirEditar(idx){
       '<option value="t2u"'+(tipoAct==='t2u'?' selected':'')+'>⬇️ Tanque Galpón → Unidad</option>'+
       '<option value="est"'+(tipoAct==='est'?' selected':'')+'>⛽ Estación de Servicio → Unidad</option>'+
       '<option value="u2t"'+(tipoAct==='u2t'?' selected':'')+'>⬆️ Unidad → Tanque Galpón (Devolución)</option>'+
+      '<option value="t2t"'+(tipoAct==='t2t'?' selected':'')+'>🔄 Galpón ↔ Galpón (Entre Tanques)</option>'+
       '<option value="u2u"'+(tipoAct==='u2u'?' selected':'')+'>🔁 Unidad → Unidad (Trasvase)</option>'+
       '<option value="t2o"'+(tipoAct==='t2o'?' selected':'')+'>🏭 Tanque Galpón → Planta / Otro</option>'+
     '</select></div>'+
-    '<div class="fg" id="vc-ed-w-tq"><label>Tanque del Galpón</label><select class="fc" id="vc-ed-tq">'+
+    '<div class="fg" id="vc-ed-w-tq"><label id="vc-ed-lbl-tq">Tanque del Galpón</label><select class="fc" id="vc-ed-tq">'+
       '<option value="galpon_1"'+(tqNorm==='galpon_1'?' selected':'')+'>🛢️ Galpón 1</option>'+
       '<option value="galpon_2"'+(tqNorm==='galpon_2'?' selected':'')+'>🛢️ Galpón 2</option>'+
+    '</select></div>'+
+    '<div class="fg" id="vc-ed-w-tq2" style="display:none"><label>Tanque Destino (Galpón)</label><select class="fc" id="vc-ed-tq2">'+
+      '<option value="galpon_1"'+(tqDestNorm==='galpon_1'?' selected':'')+'>🛢️ Galpón 1</option>'+
+      '<option value="galpon_2"'+(tqDestNorm==='galpon_2'?' selected':'')+'>🛢️ Galpón 2</option>'+
     '</select></div>'+
     '<div class="fg" id="vc-ed-w-cam"><label id="vc-ed-lbl-cam">Unidad</label><select class="fc" id="vc-ed-cam">'+optsCam(cam1)+'</select></div>'+
     '<div class="fg" id="vc-ed-w-cam2" style="display:none"><label>Unidad Destino</label><select class="fc" id="vc-ed-cam2">'+optsCam(cam2)+'</select></div>'+
@@ -43214,11 +43552,13 @@ async function vcGuardarEdicion(idx){
   var cam1 = (document.getElementById('vc-ed-cam')||{}).value || '';
   var cam2 = (document.getElementById('vc-ed-cam2')||{}).value || '';
   var tqSel = (document.getElementById('vc-ed-tq')||{}).value || 'galpon_1';
+  var tqSel2 = (document.getElementById('vc-ed-tq2')||{}).value || 'galpon_2';
   var destTxt = ((document.getElementById('vc-ed-dest')||{}).value||'Planta eléctrica').trim();
   var lit = parseFloat((document.getElementById('vc-ed-litros')||{}).value);
   if(!(lit>0)){ alert('Indique un valor de litros mayor a cero. Si desea anular el movimiento use el botón 🚫 Rechazar.'); return; }
-  if(tipoNew!=='t2o' && !cam1){ alert('Seleccione la unidad.'); return; }
+  if(tipoNew!=='t2o' && tipoNew!=='t2t' && !cam1){ alert('Seleccione la unidad.'); return; }
   if(tipoNew==='u2u' && (!cam2 || cam2===cam1)){ alert('Seleccione una unidad destino distinta a la de origen.'); return; }
+  if(tipoNew==='t2t' && tqSel===tqSel2){ alert('Seleccione un tanque destino distinto al de origen.'); return; }
   var nota = ((document.getElementById('vc-ed-nota')||{}).value||'').trim();
   var cambioTipo = (tipoNew !== tipoAnt);
   if((Math.abs(lit - x.litros) > 0.01 || cambioTipo) && !nota){ alert('Indique en la observación el motivo del cambio de litros o de tipo de movimiento.'); return; }
@@ -43228,6 +43568,7 @@ async function vcGuardarEdicion(idx){
   var tablaDest = (tipoNew==='t2u' || tipoNew==='est') ? 'surtidas'
                 : (tipoNew==='u2t') ? 'devoluciones_tanque'
                 : (tipoNew==='u2u') ? 'trasvases_unidad'
+                : (tipoNew==='t2t') ? 'trasvases_tanque'
                 : 'salidas_tanque';
 
   // Caso 1: misma tabla -> actualizar en sitio
@@ -43254,6 +43595,8 @@ async function vcGuardarEdicion(idx){
       if(cl > 0) patch.costo_usd = Math.round(lit * cl * 100)/100;
     } else if(tablaDest==='trasvases_unidad'){
       patch.cam_origen = cam1; patch.cam_destino = cam2;
+    } else if(tablaDest==='trasvases_tanque'){
+      patch.tanque_origen = tqSel; patch.tanque_destino = tqSel2;
     } else if(tablaDest==='salidas_tanque'){
       patch.tanque = tqSel; patch.destino = destTxt;
     }
@@ -43293,6 +43636,13 @@ async function vcGuardarEdicion(idx){
         nota: nota || x.nota || null, registrado_por: quien,
         foto_url: x.foto || null, lat: raw.lat || null, lng: raw.lng || null, chofer: x.chofer || null,
         confirmado_estado: 'confirmado', confirmado_por: quien, confirmado_at: ahoraIso,
+        validado_estado: 'validado', validado_por: quien, validado_at: ahoraIso,
+        validado_nota: 'Reclasificado desde '+x.tabla+' ('+x.id+'): '+nota
+      };
+    } else if(tablaDest==='trasvases_tanque'){
+      insRow = {
+        id: newId, fecha: x.fecha, tanque_origen: tqSel, tanque_destino: tqSel2, litros: lit,
+        nota: nota || x.nota || null, registrado_por: quien,
         validado_estado: 'validado', validado_por: quien, validado_at: ahoraIso,
         validado_nota: 'Reclasificado desde '+x.tabla+' ('+x.id+'): '+nota
       };
