@@ -158,22 +158,24 @@
       var fcPct = _num(c.fiel_betangar_pct) || 7;
       var fcEst = c.fiel_betangar_estado || 'Pendiente por pagar al Sr. Máximo';
       return '<tr>' +
-        '<td class="mono" style="font-size:11px">' + _esc(c.f || '') + '</td>' +
-        '<td class="mono" style="font-weight:700">' + _esc(c.fact || '—') + '</td>' +
-        '<td class="mono" style="text-align:right;font-size:11px"><b>' + _num(c.v) + ' v.</b><div style="color:var(--text3)">$' + _fmt(baseUsd) + '</div></td>' +
-        '<td style="font-size:11px">' + fielHtml + '</td>' +
-        '<td><select class="fc" style="font-size:11px;padding:3px 6px" id="rse-as-' + _esc(c.id) + '">' +
+        '<td class="mono" style="font-size:11px;white-space:nowrap">' + _esc(c.f || '') + '</td>' +
+        '<td class="mono" style="font-weight:700;white-space:nowrap">' + _esc(c.fact || '—') + '</td>' +
+        '<td class="mono" style="text-align:right;font-size:11px;white-space:nowrap"><b>' + _num(c.v) + ' v.</b><div style="color:var(--text3)">$' + _fmt(baseUsd) + '</div></td>' +
+        '<td style="font-size:11px;white-space:nowrap">' + fielHtml + '</td>' +
+        '<td style="min-width:200px"><div style="display:flex;flex-direction:column;gap:4px">' +
+          '<select class="fc" style="width:100%;box-sizing:border-box;font-size:11px;padding:4px 6px" id="rse-as-' + _esc(c.id) + '">' +
           ['Pendiente por pagar', 'Cancelado a la Alcaldía', 'Pendiente devolución'].map(function (o) {
             return '<option' + (o === asEst ? ' selected' : '') + '>' + o + '</option>';
           }).join('') + '</select>' +
-          '<input class="fc" style="font-size:10px;padding:3px 6px;margin-top:3px" id="rse-asn-' + _esc(c.id) + '" value="' + _esc(c.aporte_social_nota || '') + '" placeholder="Nota (ej: cama clínica)"></td>' +
-        '<td><div style="display:flex;gap:4px;align-items:center">' +
-          '<input class="fc" type="number" step="0.5" min="0" max="15" style="width:54px;font-size:11px;padding:3px 5px;font-family:var(--m)" id="rse-fcp-' + _esc(c.id) + '" value="' + fcPct + '" title="% Fiel Betangar">' +
-          '<select class="fc" style="font-size:11px;padding:3px 6px;flex:1" id="rse-fc-' + _esc(c.id) + '">' +
+          '<input class="fc" style="width:100%;box-sizing:border-box;font-size:10px;padding:4px 6px" id="rse-asn-' + _esc(c.id) + '" value="' + _esc(c.aporte_social_nota || '') + '" placeholder="Nota (ej: cama clínica)">' +
+        '</div></td>' +
+        '<td style="min-width:230px"><div style="display:flex;gap:6px;align-items:center">' +
+          '<input class="fc" type="number" step="0.5" min="0" max="15" style="width:58px;flex-shrink:0;box-sizing:border-box;font-size:11px;padding:4px 5px;font-family:var(--m)" id="rse-fcp-' + _esc(c.id) + '" value="' + fcPct + '" title="% Fiel Betangar">' +
+          '<select class="fc" style="font-size:11px;padding:4px 6px;flex:1;min-width:155px;box-sizing:border-box" id="rse-fc-' + _esc(c.id) + '">' +
           ['Pendiente por pagar al Sr. Máximo', 'Cancelado'].map(function (o) {
             return '<option' + (o === fcEst ? ' selected' : '') + '>' + o + '</option>';
           }).join('') + '</select></div></td>' +
-        '<td><button class="btn btn-g btn-xs" onclick="rseGuardarCobro(\'' + _esc(c.id) + '\', \'' + _esc(c.fact || '') + '\')">💾</button></td>' +
+        '<td style="white-space:nowrap"><button class="btn btn-g btn-xs" onclick="rseGuardarCobro(\'' + _esc(c.id) + '\', \'' + _esc(c.fact || '') + '\')">💾</button></td>' +
       '</tr>';
     }).join('');
   };

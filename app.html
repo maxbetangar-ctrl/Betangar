@@ -332,7 +332,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
          Estuvo publicada y funcionando desde el 14/08 SIN UN SOLO ENLACE que llevara a ella:
          solo llegaba quien supiera teclear la URL. Una pantalla a la que nadie puede entrar
          es una pantalla que no existe. Tiene su propio "← Volver" y su propio login. -->
-    <div class="menu-item" onclick="location.href='mapa.html'" id="mi-mapa">📡 Flota en vivo (GPS)</div>
+    <div class="menu-item" onclick="if(typeof misPermisos==='function'&&misPermisos().indexOf('mapa')<0){alert('No tienes permiso para esta seccion');return;}location.href='mapa.html'" id="mi-mapa">📡 Flota en vivo (GPS)</div>
     <div class="menu-item" onclick="sp('entregas')" id="mi-entregas">📦 Trazabilidad</div>
     <div class="menu-item" onclick="sp('combustible')" id="mi-combustible">⛽ Combustible</div>
     <div class="menu-item" onclick="sp('validar-combustible')" id="mi-validar-combustible">✅ Validar Mov. Combustible</div>
@@ -587,6 +587,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     <div style="font-weight:700;font-size:15px;margin-bottom:16px">↺ Reponer Caja Chica</div>
     <div class="fg"><label>Fecha de reposición</label><input type="date" class="fc" id="cc-rep-fecha"></div>
     <div class="fg"><label>Tasa BCV del día (Bs/$)</label><input type="number" class="fc" id="cc-rep-tasa" placeholder="0.00"></div>
+    <div class="fg"><label>Origen de los fondos</label><select class="fc" id="cc-rep-origen"><option value="bnc">Banco BNC (Bs)</option><option value="fondo_usd">Fondo Divisas USD (descuenta del fondo)</option><option value="efectivo">Efectivo / Otro</option></select></div>
     <div style="background:var(--bg3);border-radius:8px;padding:12px;margin:10px 0;font-size:13px">
       Monto fijo: <b>$150</b> = <b id="cc-rep-bs">Bs 0</b> a la tasa del día
     </div>
@@ -1116,7 +1117,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       <div class="fr2">
         <div class="fg"><label>Fecha</label><input type="date" class="fc" id="abono-fecha"></div>
         <div class="fg"><label>Método</label>
-          <select class="fc" id="abono-metodo"><option value="bnc">Transferencia BNC (nuestro banco)</option><option value="transferencia">Transferencia otro banco</option><option value="pagomovil">Pago móvil</option><option value="efectivo">Efectivo Bs (no pasa por banco)</option><option value="divisas">Divisas $ (no pasa por banco)</option></select>
+          <select class="fc" id="abono-metodo"><option value="bnc">Transferencia BNC (nuestro banco)</option><option value="transferencia">Transferencia otro banco</option><option value="pagomovil">Pago móvil</option><option value="efectivo">Efectivo Bs (no pasa por banco)</option><option value="divisas">Divisas $ (no pasa por banco)</option><option value="fondo_usd">Fondo Divisas USD (descuenta del fondo)</option></select>
         </div>
       </div>
       <div class="fr2">
@@ -1254,7 +1255,10 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
         <div class="fg"><label>Monto en USD $</label><input type="number" class="fc" id="prest-monto" placeholder="0.00" oninput="calcPrest()" style="font-family:var(--m)"></div>
         <div class="fg"><label>Semanas para pagar</label><input type="number" class="fc" id="prest-sems" placeholder="4" min="1" max="52" oninput="calcPrest()"></div>
       </div>
-      <div class="fg"><label>Motivo</label><input class="fc" id="prest-motivo" placeholder="Descripcion breve..."></div>
+      <div class="fr2">
+        <div class="fg"><label>Origen del desembolso</label><select class="fc" id="prest-origen"><option value="interno">Ya registrado / Banco BNC</option><option value="fondo_usd">Fondo Divisas USD (descuenta del fondo)</option><option value="cajachica">Caja Chica (registra salida en Bs)</option></select></div>
+        <div class="fg"><label>Motivo</label><input class="fc" id="prest-motivo" placeholder="Descripcion breve..."></div>
+      </div>
       <div id="prest-calc" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px;margin-bottom:10px;display:none;font-size:11px">
         <div style="color:var(--green);font-weight:700;margin-bottom:6px">Plan de pago:</div>
         <div class="fr3">
@@ -1313,6 +1317,101 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     </div>
   </div>
   <div class="tw"><table><thead><tr><th>Fecha</th><th>Camion</th><th>Descripcion</th><th>Monto</th><th>Responsable</th><th>Cuotas</th><th>Pagado (Bs)</th><th>Restante</th><th>Estado</th><th></th></tr></thead><tbody id="tb-multas"></tbody></table></div>
+</div>
+
+<!-- DEDUCCIONES Y DÉBITOS CONFIGURABLES DE NÓMINA -->
+<div id="p-deducciones" class="page">
+  <div id="subnav-deducciones"></div>
+  <div class="g2" style="margin-bottom:10px">
+    <div class="card">
+      <div class="st" style="margin-bottom:10px">📉 Asignar Débito o Deducción en Sueldo</div>
+      <div class="fr2">
+        <div class="fg"><label>Trabajador (cualquier cargo)</label><select class="fc" id="ded-emp"><option value="">-- Seleccionar --</option></select></div>
+        <div class="fg"><label>Concepto de deducción</label><select class="fc" id="ded-concepto" onchange="dedAlCambiarConcepto()"><option value="">-- Seleccionar --</option></select></div>
+      </div>
+      <div class="fr2">
+        <div class="fg"><label>Modalidad de descuento</label>
+          <select class="fc" id="ded-modo" onchange="dedToggleModo()">
+            <option value="cuotas">En cuotas semanales (monto total ÷ semanas)</option>
+            <option value="unico">Débito único (1 sola semana)</option>
+            <option value="fijo_semanal">Monto fijo semanal recurrente ($/sem)</option>
+            <option value="porcentaje">Porcentaje semanal recurrente (% del bruto)</option>
+          </select>
+        </div>
+        <div class="fg"><label>Fecha desde que rige</label><input type="date" class="fc" id="ded-fecha"></div>
+      </div>
+      <div class="fr2" id="ded-row-cuotas">
+        <div class="fg"><label id="ded-lbl-monto">Monto total USD $</label><input type="number" step="0.01" class="fc" id="ded-monto" placeholder="0.00" oninput="dedPreview()" style="font-family:var(--m)"></div>
+        <div class="fg" id="ded-col-sems"><label>Semanas (cuotas)</label><input type="number" min="1" max="104" class="fc" id="ded-sems" value="1" oninput="dedPreview()" style="font-family:var(--m)"></div>
+        <div class="fg" id="ded-col-pct" style="display:none"><label>Porcentaje % semanal</label><input type="number" step="0.1" min="0.1" max="100" class="fc" id="ded-pct" placeholder="5.0" oninput="dedPreview()" style="font-family:var(--m)"></div>
+      </div>
+      <div class="fr2">
+        <div class="fg"><label>Origen contable (si hubo desembolso)</label>
+          <select class="fc" id="ded-origen">
+            <option value="cargo_interno">Cargo interno / Sin salida de caja nueva</option>
+            <option value="fondo_usd">Salió del Fondo Divisas USD (descuenta del fondo)</option>
+            <option value="cajachica">Salió de Caja Chica (registra gasto en Bs)</option>
+            <option value="bnc">Pagado por Banco BNC</option>
+          </select>
+        </div>
+        <div class="fg"><label>Detalle / Observación</label><input class="fc" id="ded-motivo" placeholder="Ej: Dotación botas, vale de comida, daño herramienta..."></div>
+      </div>
+      <div id="ded-preview" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:9px 11px;margin-bottom:10px;font-size:11px;color:var(--text2)">Elegí trabajador, concepto y monto para ver cómo se descontará en la nómina semanal.</div>
+      <button class="btn btn-g" style="width:100%" onclick="guardarDeduccion()">💾 Registrar Deducción / Débito</button>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div class="g3">
+        <div class="stat y"><div class="stat-lbl">Activas</div><div class="stat-val" style="color:var(--yellow);font-size:18px" id="ded-kpi-activas">0</div></div>
+        <div class="stat r"><div class="stat-lbl">Saldo en cuotas</div><div class="stat-val" style="color:var(--red);font-size:15px" id="ded-kpi-pend">$0</div></div>
+        <div class="stat t"><div class="stat-lbl">Descontado acum.</div><div class="stat-val" style="color:var(--teal);font-size:15px" id="ded-kpi-acum">$0</div></div>
+      </div>
+      <div class="card" style="flex:1">
+        <div class="sh" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+          <div class="st" style="font-size:13px">⚙️ Catálogo de Conceptos Configurables</div>
+          <button class="btn btn-s btn-xs" onclick="dedToggleFormConcepto()">+ Nuevo concepto</button>
+        </div>
+        <div id="ded-form-concepto" style="display:none;background:var(--bg3);border:1px solid var(--lime);border-radius:8px;padding:10px;margin-bottom:8px">
+          <div class="fr2">
+            <div class="fg"><label>Nombre del concepto</label><input class="fc" id="dcon-nombre" placeholder="Ej: Póliza HCM, Vale Comedor..."></div>
+            <div class="fg"><label>Modalidad sugerida</label>
+              <select class="fc" id="dcon-modo">
+                <option value="cuotas">En cuotas semanales</option>
+                <option value="unico">Débito único (1 sem)</option>
+                <option value="fijo_semanal">Fijo semanal ($)</option>
+                <option value="porcentaje">Porcentaje (%)</option>
+              </select>
+            </div>
+          </div>
+          <div class="fr2">
+            <div class="fg"><label>Monto / % sugerido (opc.)</label><input type="number" step="0.01" class="fc" id="dcon-valor" placeholder="0" style="font-family:var(--m)"></div>
+            <div class="fg"><label>Cuotas sugeridas</label><input type="number" min="1" class="fc" id="dcon-sems" value="1" style="font-family:var(--m)"></div>
+          </div>
+          <div style="display:flex;gap:6px">
+            <button class="btn btn-g btn-xs" onclick="guardarConceptoDeduccion()">💾 Guardar concepto</button>
+            <button class="btn btn-s btn-xs" onclick="dedToggleFormConcepto(false)">Cancelar</button>
+          </div>
+        </div>
+        <div id="ded-conceptos-lista" style="max-height:210px;overflow-y:auto;font-size:11px"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <div class="st">📋 Deducciones y Débitos Registrados</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <input class="fc" id="ded-buscar" placeholder="🔎 Buscar empleado o motivo..." oninput="renderDeducciones()" style="max-width:210px;padding:5px 9px;font-size:11px">
+        <select class="fc" id="ded-filtro-estado" onchange="renderDeducciones()" style="max-width:140px;padding:5px 8px;font-size:11px">
+          <option value="activo">Solo activas</option>
+          <option value="todas">Todas</option>
+          <option value="pausado">Pausadas</option>
+          <option value="pagado">Saldadas / Pagadas</option>
+        </select>
+      </div>
+    </div>
+    <div class="tw"><table><thead><tr><th>Trabajador</th><th>Cargo</th><th>Concepto</th><th>Modalidad</th><th>Regla / Total</th><th>Cuota Sem.</th><th>Descontado</th><th>Avance</th><th>Estado</th><th></th></tr></thead><tbody id="tb-deducciones"></tbody></table></div>
+  </div>
 </div>
 
 <!-- INVENTARIO -->
@@ -1651,6 +1750,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
         <div class="fg"><label>Camion</label><select class="fc" id="rp-cam" onchange="autoData()"><option value="">-</option></select></div>
         <div class="fg"><label>Chofer <span style="font-size:9px;color:var(--text3)">(escribe para buscar)</span></label><input class="fc" id="rp-chofer" placeholder="Buscar empleado..." list="dl-chofer" oninput="valEmpField('rp-chofer','val-chofer')"><datalist id="dl-chofer"></datalist><div id="val-chofer" style="margin-top:2px"></div></div>
       </div>
+      <div id="rp-ref-campo" style="display:none;background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.35);border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:11px;line-height:1.5"></div>
       <div class="fr2">
         <div class="fg">
           <label>Ayudante 1</label>
@@ -1907,11 +2007,13 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     <div class="fg" style="margin:0"><label style="font-size:10px;color:var(--text3)">Semana</label><select class="fc" id="nm-sem" onchange="recalcNom()" style="padding:6px 8px;font-size:11px"><option value="">Todas</option></select></div>
     <div class="fg" style="margin:0"><label style="font-size:10px;color:var(--text3)">Desde</label><input type="date" class="fc" id="nm-des" onchange="calcNom()" style="padding:6px 8px;font-size:11px"></div>
     <div class="fg" style="margin:0"><label style="font-size:10px;color:var(--text3)">Hasta</label><input type="date" class="fc" id="nm-hta" onchange="calcNom()" style="padding:6px 8px;font-size:11px"></div>
-    <label style="font-size:11px;color:var(--text3);display:flex;align-items:center;gap:5px;cursor:pointer" title="Día sin viaje pero presente en patio ('P' en Asistencia) = +1 viaje. Solo Betangar; IMAU no. Requiere elegir Semana."><input type="checkbox" id="nm-patio" checked onchange="_setPatioPref(this.checked);calcNom()"> 🏭 Contar patio</label>
+    <label style="font-size:11px;color:var(--text3);display:flex;align-items:center;gap:5px;cursor:pointer" title="Día sin viaje pero presente en patio ('P' en Asistencia) = +1 viaje. Solo Betangar; IMAU no."><input type="checkbox" id="nm-patio" checked onchange="_setPatioPref(this.checked);calcNom()"> 🏭 Contar patio</label>
+    <button class="btn btn-s btn-sm" onclick="sp('deducciones')" title="Configurar conceptos de deducción y asignar débitos o descuentos por cuotas, monto fijo o % a cualquier trabajador">📉 Deducciones / Débitos</button>
     <button class="btn btn-s btn-sm" onclick="exportNomExcel()">Excel</button>
     <button class="btn btn-s btn-sm" onclick="imprimirNomina()">Imprimir</button>
     <button class="btn btn-s btn-sm" onclick="emailNomina()">✉ Correo</button>
     <button class="btn btn-b btn-sm" onclick="montarNominaBNC()">🏦 Montar en BNC</button>
+    <button class="btn btn-s btn-sm" onclick="exportarNominaBNCTxt()" title="Descargar lote CSV/TXT con cuentas bancarias y montos netos en Bs de choferes, ayudantes, fijos e IMAU">⬇️ Lote Banco CSV</button>
   </div>
   <div id="nm-descuentos" style="margin-bottom:8px"></div>
   <div class="g5" style="margin-bottom:10px">
@@ -1930,6 +2032,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
          planilla: se ASIGNAN a una unidad y cobran por ESCALON segun los viajes que hizo ESA unidad
          ese dia. Salen TODAS las semanas aunque cobren $0, porque su pago cuenta en la utilidad. -->
     <div style="min-width:0"><div class="sh" style="margin-bottom:6px"><div class="st">Personal IMAU <span style="font-size:10px;color:var(--text3);font-weight:400">(externo — cobra por escalon segun los viajes que hizo ESE DIA, en la unidad en que haya andado)</span></div><div style="font-size:11px;color:var(--purple)" id="nm-imau-total">-</div></div><div class="tw"><table><thead><tr><th>#</th><th>Nombre</th><th title="Donde anda casi siempre. Es solo el valor por defecto: el dia que se monte en otra, se declara en la lupa.">Unidad habitual</th><th title="Dias en que hizo 2 o mas viajes (los de 1 viaje o ninguno no pagan)">Dias pagos</th><th title="Resumen: P=dias pagados, ⏳=dias sin declarar la asistencia, A=dias que no fue, —=dias que no pagan, ↔=dias en OTRA unidad. La lupa abre el dia por dia y permite declarar unidad, viajes y asistencia.">Desglose</th><th>Total $</th></tr></thead><tbody id="tb-nom-imau"></tbody></table></div></div>
+    <div style="min-width:0"><div class="sh" style="margin-bottom:6px"><div class="st">🏢 Nómina Fija — Administración, Supervisión, Taller y Vigilancia <span style="font-size:10px;color:var(--text3);font-weight:400">(conectada a la ficha de Empleados + préstamos y deducciones configurables)</span></div><div style="font-size:11px;color:var(--teal)" id="nm-adm-total">-</div></div><div class="tw"><table><thead><tr><th>#</th><th>Trabajador</th><th>Cargo</th><th>Mensual $</th><th>Base Período $</th><th>Descuentos / Débitos $</th><th>Total Neto $</th></tr></thead><tbody id="tb-nom-adm"></tbody></table></div></div>
   </div>
   <!-- ACTIVIDADES ESPECIALES (planilla especial): pagos fuera de viajes, suman al total de la semana -->
   <div class="card" style="margin-top:10px;border:1px solid var(--teal)">
@@ -2104,6 +2207,41 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       <div class="tw" style="max-height:160px;overflow-y:auto"><table><thead><tr><th>Fecha</th><th>Persona</th><th>L</th><th>$</th><th></th></tr></thead><tbody id="tb-gasol"></tbody></table></div>
     </div>
   </div>
+  <div class="card" id="card-medicion-galpon" style="margin-bottom:10px">
+    <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+      <div class="st">📏 Medición y Balance de Tanques del Galpón (Regla Graduada)</div>
+      <div style="font-size:11px;color:var(--text3)">Galpón 1 y Galpón 2 · Cubicación real cm → L</div>
+    </div>
+    <div class="g2" style="margin-bottom:10px">
+      <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:var(--bg3)">
+        <div style="font-weight:700;font-size:12px;margin-bottom:8px">📏 Registrar Medición</div>
+        <div class="fr2">
+          <div class="fg"><label>Tanque</label><select class="fc" id="cc-med-tanque" onchange="ccCalcLitros()"></select></div>
+          <div class="fg"><label>Momento</label><select class="fc" id="cc-med-momento"><option value="inicio">Inicio del día</option><option value="fin">Fin del día</option></select></div>
+        </div>
+        <div class="fr2">
+          <div class="fg"><label>Altura medida (cm)</label><input class="fc" id="cc-med-cm" type="number" step="0.1" min="0" placeholder="0" oninput="ccCalcLitros()"></div>
+          <div class="fg"><label>Litros (auto)</label><input class="fc" id="cc-med-litros" readonly style="font-family:var(--m);font-weight:700;color:var(--green2)" placeholder="0"></div>
+        </div>
+        <div class="fr2">
+          <div class="fg"><label>Fecha</label><input class="fc" id="cc-med-fecha" type="date"></div>
+          <div class="fg"><label>Registrado por</label><select class="fc" id="cc-med-por"></select></div>
+        </div>
+        <div class="fg"><label>Notas (opcional)</label><input class="fc" id="cc-med-notas" placeholder=""></div>
+        <button class="btn btn-g btn-sm" style="width:100%" onclick="guardarMedicionTanque()">💾 Registrar Medición</button>
+      </div>
+      <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:var(--bg3)">
+        <div style="font-weight:700;font-size:12px;margin-bottom:8px">⚖️ Balance del Día — Galpón</div>
+        <div class="fg" style="margin-bottom:8px"><label>Fecha del balance</label><input class="fc" id="cc-bal-fecha" type="date" onchange="renderCCBalance()"></div>
+        <div id="cc-balance"></div>
+      </div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+      <div style="font-weight:700;font-size:12px">Mediciones registradas</div>
+      <input class="fc" id="cc-med-filtro-fecha" type="date" onchange="renderCCMediciones()" style="width:auto;font-size:11px;padding:5px 8px">
+    </div>
+    <div class="tw" style="max-height:220px;overflow-y:auto"><table><thead><tr><th>Fecha</th><th>Tanque</th><th>Momento</th><th>cm</th><th>Litros</th><th>Por</th><th></th></tr></thead><tbody id="cc-tb-med"></tbody></table></div>
+  </div>
   <div class="card" id="card-comb-movimientos" style="margin-bottom:10px">
     <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
       <div class="st">🔁 Movimientos de Combustible en Patio (Traslados y Salidas)</div>
@@ -2252,123 +2390,8 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
   <div id="ac-cuerpo"><div style="padding:18px;text-align:center;color:var(--text3)">Elegí un período y tocá <b>Analizar</b>.</div></div>
 </div>
 
-<div id="p-control-combustible" class="page">
+<div id="p-control-combustible" class="page" style="display:none">
   <div id="subnav-control-combustible"></div>
-  <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
-    <div style="font-size:15px;font-weight:800;color:var(--green)">⛽ Control de Combustible</div>
-    <div style="font-size:10px;color:var(--text3)">Cubicación por medición · Alertas automáticas · Reporte IA</div>
-  </div>
-  <div class="switch-row" style="margin-bottom:10px;flex-wrap:wrap">
-    <div class="sw on" id="sw-cc-dash" onclick="switchCCTab('dash')">🚨 Alertas</div>
-    <div class="sw" id="sw-cc-med" onclick="switchCCTab('med')">📏 Medición Tanques</div>
-    <div class="sw" id="sw-cc-cam" onclick="switchCCTab('cam')">🚛 Por Camión</div>
-    <div class="sw" id="sw-cc-rep" onclick="switchCCTab('rep')">🤖 Reporte Mensual</div>
-  </div>
-
-  <!-- TAB 1: DASHBOARD DE ALERTAS -->
-  <div id="cc-tab-dash">
-    <div class="g4" style="margin-bottom:10px">
-      <div class="stat"><div class="stat-lbl">Litros en Galpón</div><div class="stat-val" style="font-size:18px;color:var(--green2)" id="cc-kpi-galpon">-</div><div class="stat-sub" id="cc-kpi-galpon-sub">T1 + T2</div></div>
-      <div class="stat y"><div class="stat-lbl">Despachado Hoy</div><div class="stat-val" style="font-size:18px;color:var(--yellow)" id="cc-kpi-desp">-</div><div class="stat-sub">a camiones</div></div>
-      <div class="stat" style="border-top-color:var(--green2)"><div class="stat-lbl">Eficiencia Flota</div><div class="stat-val" style="font-size:18px;color:var(--green2)" id="cc-kpi-efi">-</div><div class="stat-sub">real vs esperado</div></div>
-      <div class="stat r"><div class="stat-lbl">Alertas Activas</div><div class="stat-val" style="font-size:18px;color:var(--red)" id="cc-kpi-alertas">-</div><div class="stat-sub">sin revisar</div></div>
-    </div>
-    <div class="g4" style="margin-bottom:10px">
-      <div class="stat b"><div class="stat-lbl">Checklist Hoy</div><div class="stat-val" style="font-size:18px;color:var(--blue)" id="cc-kpi-checklist">-</div><div class="stat-sub" id="cc-kpi-checklist-sub">de la flota</div></div>
-      <div class="stat"><div class="stat-lbl">Viajes Hoy</div><div class="stat-val" style="font-size:18px" id="cc-kpi-viajes">-</div><div class="stat-sub">todos los camiones</div></div>
-      <div class="stat" style="border-top-color:var(--green2)"><div class="stat-lbl">Camiones Operativos</div><div class="stat-val" style="font-size:18px;color:var(--green2)" id="cc-kpi-operativos">-</div><div class="stat-sub">con checklist hoy</div></div>
-      <div class="stat y"><div class="stat-lbl">KM Flota Hoy</div><div class="stat-val" style="font-size:18px;color:var(--yellow)" id="cc-kpi-km">-</div><div class="stat-sub">recorridos</div></div>
-    </div>
-    <div class="card" style="margin-bottom:10px">
-      <div class="sh"><div class="st">🚛 Flota — vista en tiempo real (choferes)</div></div>
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px">Estimación del día según lo que reportan los choferes. Lo operativo real (combustible, nómina, alcaldía) sale de las planillas.</div>
-      <div id="cc-flota-hoy"><div style="color:var(--text3);text-align:center;padding:10px">Cargando...</div></div>
-    </div>
-    <div class="card" style="margin-bottom:10px">
-      <div class="sh" style="display:flex;justify-content:space-between;align-items:center">
-        <div class="st">🚨 Alertas</div>
-        <button class="btn btn-s btn-sm" onclick="checkAlertasCombustible(true)">🔄 Recalcular alertas</button>
-      </div>
-      <div id="cc-alertas-lista"><div style="color:var(--text3);text-align:center;padding:16px">Cargando...</div></div>
-    </div>
-    <div class="cbox"><div class="ctitle">Consumo vs Viajes (últimos 7 días)</div><div id="cc-chart-sem"></div></div>
-  </div>
-
-  <!-- TAB 2: MEDICIÓN DE TANQUES -->
-  <div id="cc-tab-med" style="display:none">
-    <div class="g2" style="margin-bottom:10px">
-      <div class="card">
-        <div class="sh"><div class="st">📏 Registrar Medición (regla graduada)</div></div>
-        <div class="fr2">
-          <div class="fg"><label>Tanque</label><select class="fc" id="cc-med-tanque" onchange="ccCalcLitros()"></select></div>
-          <div class="fg"><label>Momento</label><select class="fc" id="cc-med-momento"><option value="inicio">Inicio del día</option><option value="fin">Fin del día</option></select></div>
-        </div>
-        <div class="fr2">
-          <div class="fg"><label>Altura medida (cm)</label><input class="fc" id="cc-med-cm" type="number" step="0.1" min="0" placeholder="0" oninput="ccCalcLitros()"></div>
-          <div class="fg"><label>Litros (auto)</label><input class="fc" id="cc-med-litros" readonly style="font-family:var(--m);font-weight:700;color:var(--green2)" placeholder="0"></div>
-        </div>
-        <div class="fr2">
-          <div class="fg"><label>Fecha</label><input class="fc" id="cc-med-fecha" type="date"></div>
-          <div class="fg"><label>Registrado por</label><select class="fc" id="cc-med-por"></select></div>
-        </div>
-        <div class="fg"><label>Notas (opcional)</label><input class="fc" id="cc-med-notas" placeholder=""></div>
-        <button class="btn btn-g btn-sm" style="width:100%" onclick="guardarMedicionTanque()">💾 Registrar Medición</button>
-      </div>
-      <div class="card">
-        <div class="sh"><div class="st">⚖️ Balance del Día — Galpón</div></div>
-        <div class="fg" style="margin-bottom:8px"><label>Fecha del balance</label><input class="fc" id="cc-bal-fecha" type="date" onchange="renderCCBalance()"></div>
-        <div id="cc-balance"></div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="sh" style="display:flex;justify-content:space-between;align-items:center">
-        <div class="st">Mediciones registradas</div>
-        <input class="fc" id="cc-med-filtro-fecha" type="date" onchange="renderCCMediciones()" style="width:auto;font-size:11px;padding:5px 8px">
-      </div>
-      <div class="tw" style="max-height:280px;overflow-y:auto"><table><thead><tr><th>Fecha</th><th>Tanque</th><th>Momento</th><th>cm</th><th>Litros</th><th>Por</th><th></th></tr></thead><tbody id="cc-tb-med"></tbody></table></div>
-    </div>
-  </div>
-
-  <!-- TAB 3: CONTROL POR CAMIÓN -->
-  <div id="cc-tab-cam" style="display:none">
-    <div class="card" style="margin-bottom:10px">
-      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-        <div class="st">🚛 Control de Consumo por Camión</div>
-        <div style="display:flex;gap:6px;align-items:center">
-          <label style="font-size:11px;color:var(--text3)">Fecha</label>
-          <input class="fc" id="cc-cam-fecha" type="date" onchange="renderCCPorCamion()" style="width:auto;font-size:11px;padding:5px 8px">
-        </div>
-      </div>
-      <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Viajes y consumo según <b style="color:var(--green2)">PLANILLAS</b> (fuente real). KM del día es informativo (del checklist).</div>
-      <div class="tw" style="overflow-x:auto"><table><thead><tr><th>Camión</th><th>Litros recibidos</th><th>Viajes (planilla)</th><th>KM (info)</th><th>Esperado (L)</th><th>Real (L)</th><th>Desv.</th><th>Estado</th></tr></thead><tbody id="cc-tb-cam"></tbody></table></div>
-    </div>
-    <div class="card">
-      <div class="sh"><div class="st">📅 Historial semanal — por camión (planillas)</div></div>
-      <div class="fg" style="margin-bottom:8px"><label>Camión</label><select class="fc" id="cc-cam-hist-sel" onchange="renderCCHistCamion()"></select></div>
-      <div id="cc-cam-hist"></div>
-    </div>
-  </div>
-
-  <!-- TAB 4: REPORTE MENSUAL CON GEMINI -->
-  <div id="cc-tab-rep" style="display:none">
-    <div class="card" style="margin-bottom:10px">
-      <div class="sh"><div class="st">🤖 Reporte Mensual de Combustible</div></div>
-      <div class="fr2">
-        <div class="fg"><label>Mes</label><select class="fc" id="cc-rep-mes">
-          <option value="1">Enero</option><option value="2">Febrero</option><option value="3">Marzo</option><option value="4">Abril</option><option value="5">Mayo</option><option value="6">Junio</option><option value="7">Julio</option><option value="8">Agosto</option><option value="9">Septiembre</option><option value="10">Octubre</option><option value="11">Noviembre</option><option value="12">Diciembre</option>
-        </select></div>
-        <div class="fg"><label>Año</label><input class="fc" id="cc-rep-anio" type="number" placeholder="2026"></div>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-g btn-sm" onclick="generarReporteCombustible()">📊 Generar Reporte</button>
-        <button class="btn btn-s btn-sm" onclick="analizarReporteGemini()">🤖 Analizar con Gemini</button>
-        <button class="btn btn-s btn-sm" onclick="imprimirReporteCombustible()">🖨 Imprimir</button>
-      </div>
-    </div>
-    <div id="cc-rep-resultado"></div>
-    <div id="cc-rep-gemini"></div>
-  </div>
-
 </div>
 
 <!-- KM / SERVICIO -->
@@ -2744,14 +2767,15 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
 <!-- FINANCIERO -->
 <div id="p-financiero" class="page">
   <div id="subnav-financiero"></div>
-  <div class="switch-row" style="margin-bottom:10px;flex-wrap:wrap">
-    <div class="sw on" id="sw-fin-dash" onclick="switchFinTab('dash')">Dashboard</div>
-    <div class="sw" id="sw-fin-ingresos" onclick="switchFinTab('ingresos')">Pagos Alcaldia</div>
+  <div class="switch-row" style="margin-bottom:10px;flex-wrap:wrap;align-items:center">
+    <div class="sw on" id="sw-fin-dash" onclick="switchFinTab('dash')">Resumen Operativo</div>
+    <div class="sw" id="sw-fin-ingresos" style="display:none" onclick="switchFinTab('ingresos')">Pagos Alcaldia</div>
     <div class="sw" id="sw-fin-gastos" onclick="switchFinTab('gastos')">Gastos Fijos</div>
     <div class="sw" id="sw-fin-vars" onclick="switchFinTab('vars')">Gastos Variables</div>
-    <div class="sw" id="sw-fin-nompago" onclick="switchFinTab('nompago')">Nomina Pago</div>
-    <div class="sw" id="sw-fin-banco" onclick="switchFinTab('banco')">Cuentas</div>
+    <div class="sw" id="sw-fin-nompago" style="display:none" onclick="switchFinTab('nompago')">Nomina Pago</div>
+    <div class="sw" id="sw-fin-banco" style="display:none" onclick="switchFinTab('banco')">Cuentas</div>
     <div class="sw" id="sw-fin-socios" onclick="switchFinTab('socios')">Resumen a Socios</div>
+    <button type="button" class="btn btn-s btn-sm" style="margin-left:auto" onclick="sp('informe')">📊 Informe Financiero (Caja BNC)</button>
   </div>
   <div id="tab-fin-dash"><div style="display:flex;gap:8px;margin-bottom:10px"><select class="fc" id="fin-periodo" onchange="renderFinDash()" style="max-width:160px;padding:6px 8px;font-size:11px"><option value="todo" selected>Todo</option><option value="mes">Este Mes</option><option value="semana">Una semana</option></select><select class="fc" id="fin-sem-sel" style="max-width:190px;padding:6px 8px;font-size:11px;display:none" onchange="renderFinDash()" title="Semanas reales del mes en curso, lunes a domingo"></select><button class="btn btn-s btn-sm" onclick="imprimirReporteFinanciero()">Imprimir</button><button class="btn btn-s btn-sm" onclick="emailReporteFinanciero()">✉ Correo</button></div><div id="ct-panel" style="margin-bottom:12px"></div><div id="fin-dash-content"></div></div>
   <div id="tab-fin-ingresos" style="display:none">
@@ -3233,25 +3257,9 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     </div>
   </div>
   <div id="tab-cfg-combustible" style="display:none">
-    <div class="card" style="margin-bottom:12px">
-      <div style="font-weight:700;font-size:14px;margin-bottom:6px">🤖 API Key de Gemini (análisis IA)</div>
-      <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Se guarda en Supabase (configuracion · gemini_api_key). Nunca queda en el código.</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <input class="fc" id="cfg-comb-gemini" type="password" placeholder="AIza..." style="flex:1;min-width:220px;font-family:var(--m)">
-        <button class="btn btn-g btn-sm" onclick="guardarGeminiKey()">💾 Guardar</button>
-        <button class="btn btn-s btn-sm" onclick="(function(){var i=g('cfg-comb-gemini');i.type=i.type==='password'?'text':'password';})()">👁 Ver</button>
-      </div>
-      <div id="cfg-comb-gemini-status" style="font-size:11px;margin-top:6px;color:var(--text3)"></div>
-    </div>
-    <div class="card" style="margin-bottom:12px">
-      <div style="font-weight:700;font-size:14px;margin-bottom:6px">🚛 Vehículos (consumo y tolerancia)</div>
-      <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Configurable por empresa. Consumo por viaje, tolerancia % y consumo de fábrica (L/100km, opcional).</div>
-      <div class="tw" style="max-height:340px;overflow-y:auto"><table><thead><tr><th>ID</th><th>Nombre</th><th>L/Viaje</th><th>Tol. %</th><th>L/100km fáb.</th><th>Activo</th><th></th></tr></thead><tbody id="cfg-comb-veh"></tbody></table></div>
-      <div style="margin-top:8px"><button class="btn btn-s btn-sm" onclick="nuevoVehiculoComb()">+ Nuevo vehículo</button></div>
-    </div>
     <div class="card">
-      <div style="font-weight:700;font-size:14px;margin-bottom:6px">🛢️ Tanques (cubicación)</div>
-      <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Capacidad, altura máxima y nº de puntos de cubicación cargados.</div>
+      <div style="font-weight:700;font-size:14px;margin-bottom:6px">🛢️ Tanques del Galpón (cubicación)</div>
+      <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Capacidad, altura máxima y nº de puntos de cubicación cargados. La configuración de unidades vive en <b>Unidades y Equipos</b>.</div>
       <div class="tw"><table><thead><tr><th>ID</th><th>Nombre</th><th>Tipo</th><th>Capacidad</th><th>Altura máx</th><th>Puntos cub.</th><th>Activo</th></tr></thead><tbody id="cfg-comb-tanques"></tbody></table></div>
     </div>
   </div>
@@ -3534,7 +3542,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261208-1113"></script>
+<script src="app.js?v=20261125-ciclo-pago-a-pago-expedientes-20261126-20261206-req-presupuesto-20261209-vc-tipo"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">
@@ -4314,7 +4322,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <div class="fg">
           <label>Fecha</label>
-          <input type="date" class="fc" id="cxp-fecha">
+          <input type="date" class="fc" id="mcxp-fecha">
         </div>
         <div class="fg">
           <label>Vence</label>
@@ -4325,24 +4333,24 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       <!-- Proveedor -->
       <div class="fg">
         <label>Proveedor</label>
-        <select class="fc" id="cxp-prov" onchange="seleccionarProvCxP()">
+        <select class="fc" id="mcxp-prov" onchange="seleccionarProvCxP()">
           <option value="">-- Seleccionar proveedor --</option>
         </select>
       </div>
       <div class="fg">
         <label>Descripción del servicio/compra</label>
-        <input class="fc" id="cxp-desc" placeholder="Ej: Cambio de aceite JAC-B001">
+        <input class="fc" id="mcxp-desc" placeholder="Ej: Cambio de aceite JAC-B001">
       </div>
 
       <!-- Números de documento -->
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px" id="cxp-docs-row">
         <div class="fg">
-          <label id="cxp-doc1-lbl">N° Factura</label>
+          <label id="mcxp-doc1-lbl">N° Factura</label>
           <input class="fc" id="cxp-factura" placeholder="0000-00000000">
         </div>
         <div class="fg">
           <label>N° Control</label>
-          <input class="fc" id="cxp-nota" placeholder="00-00000000">
+          <input class="fc" id="mcxp-nota" placeholder="00-00000000">
         </div>
       </div>
 
@@ -4366,7 +4374,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       </div>
 
       <!-- Tipo proveedor para retenciones -->
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px" id="cxp-ret-row">
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px" id="mcxp-ret-row">
         <div class="fg">
           <label>Tipo contribuyente</label>
           <select class="fc" id="cxp-contrib" onchange="calcularCxP()">
@@ -4419,6 +4427,6 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
   </div>
 </div>
 <script src="guias-modulos.js?v=20261129-1952"></script>
-<script src="reportes-socios-excel.js?v=20261207-2326"></script>
+<script src="reportes-socios-excel.js?v=20261209-fix-solapamiento"></script>
 </body>
 </html>

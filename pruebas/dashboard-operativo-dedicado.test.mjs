@@ -105,7 +105,7 @@ ok('18. Contenedor de anomalías del checklist presente',
 
 console.log('\n── 6. Lógica en app.js y aislamiento financiero ─────────────────')
 ok('19. Función operParroquiasHoy calcula las parroquias por día del IMAU',
-   js.includes('function operParroquiasHoy(') && js.includes('OLEGARIO VILLALOBOS') && js.includes('VENANCIO PULGAR'),
+   js.includes('function operParroquiasHoy(') && js.includes('OLEGARIO VILLALOBOS') && js.includes('CRISTO DE ARANZA') && js.includes('CACIQUE MARA'),
    'Falta operParroquiasHoy con cronograma IMAU')
 
 ok('20. Funciones operRenderKPIs, operRenderFlotaGrid, operRenderSurtidasHoy existen en app.js',
