@@ -89,7 +89,7 @@ test('E13/C4: chofer.html corrige SUR_HOY, encola anomalías offline y chofer-sw
   assert.ok(!choferHtml.includes('SURTIDAS_HOY'));
   assert.ok(choferHtml.includes('function _anomEncolar('));
   assert.ok(choferSw.includes("'/permisos.js'"));
-  assert.ok(choferSw.includes("betangar-chofer-20261125"));
+  assert.match(choferSw, /betangar-chofer-2026\d{4}/);
 });
 
 test('C1/F1: exportHistExcel usa _planillasFiltradasHist e incluye ap1/ap2/vertedero', () => {

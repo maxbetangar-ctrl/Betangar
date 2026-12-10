@@ -132,8 +132,18 @@ function tablaCubicacion(forma, m, reglaCm){
   var regla = Number(reglaCm)||0; if(!(regla>0)) regla = alto;
   var k = (regla>0) ? (alto/regla) : 1;        // 1 cm de REGLA = k cm de PROFUNDIDAD
   var t={};
-  for(var cm=1; cm<=Math.floor(regla); cm++) t[cm]=Math.round(volumenHasta(forma,m,cm*k)*100)/100;
-  if(regla>Math.floor(regla)) t[Math.round(regla*10)/10]=Math.round(volumenHasta(forma,m,regla*k)*100)/100;
+  var lo = Math.floor(regla);
+  for(var cm=1; cm<=lo; cm++) t[cm]=Math.round(volumenHasta(forma,m,cm*k)*100)/100;
+  if(regla>lo){
+    var vTope = Math.round(volumenHasta(forma,m,regla*k)*100)/100;
+    // Ancla entera en Math.ceil(regla) (sin clave decimal como "52.5", para que floor/ceil de SQL
+    // tanque_veredicto y el orden numérico de _acCubicar / combLitros / chofer.html den el MISMO litro
+    // al centésimo en todo el tramo): en cm = regla interpola exacto a vTope (ej. 52.5 cm -> 582.00 L).
+    var hi = Math.ceil(regla), frac = regla - lo, vLo = t[lo] || 0;
+    if(hi > lo && frac > 0){
+      t[hi] = Math.round((vLo + (vTope - vLo) / frac) * 100) / 100;
+    }
+  }
   return t;
 }
 
@@ -157,7 +167,7 @@ function radioQueDaLaCapacidad(m, capacidadNominal){
     var v=volumenHasta('redondeado',Object.assign({},m,{radio_cm:mid}),alto);
     if(v>cap) lo=mid; else hi=mid;      // más radio = menos volumen
   }
-  return Math.round(((lo+hi)/2)*100)/100;
+  return Math.round(((lo+hi)/2)*10000)/10000;
 }
 
 // Litros por cm A ESA ALTURA (pendiente local). Es lo que decide la tolerancia de la auditoría:

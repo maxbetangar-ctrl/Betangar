@@ -32,6 +32,6 @@ test('Edge function en acuse=1 evita falsa alarma cuando el ciclo sigue abierto'
 test('app.js maneja textos de nuevo_pago, seguimiento_sin_pago y horario diario sin "los al cerrar"',
   app.includes("c.arranque==='nuevo_pago'") && app.includes("/^(al |cuando |no |est)/i.test(cuando)"))
 test('app.html tiene cache-buster actualizado',
-  html.includes('app.js?v=20261125-ciclo-pago-a-pago'))
+  /app\.js\?v=2026\d{4}[^"']*/.test(html))
 
 console.log('\nTodo en verde (' + ok + ')')

@@ -367,6 +367,226 @@
       ],
       responsables: 'Operaciones, Taller y Dirección.',
     },
+    'p-aud-combustible': {
+      titulo: 'Auditoría de Combustible',
+      subtitulo: 'Cotejo estadístico por jornada, cuadre semanal lunes a domingo y balance de galpón',
+      proposito: 'Cruza mediciones físicas de regla (cm a litros), surtidas, trasvases, devoluciones y viajes para detectar faltantes o sobrantes con tolerancia por instrumento.',
+      pasos: [
+        'Seleccione el rango de fechas a evaluar y pulse Analizar.',
+        'Revise las anomalías agrupadas por severidad y verifique fotos, horas GPS y mediciones de regla.',
+        'Clasifique los casos en revisión para alimentar el control de calidad de alertas.',
+      ],
+      responsables: 'Dirección General, Auditoría y Operaciones.',
+    },
+    'p-validar-combustible': {
+      titulo: 'Validar Movimientos Internos de Combustible',
+      subtitulo: 'Revisión y conformidad de surtidas desde galpón, trasvases entre unidades, devoluciones y salidas',
+      proposito: 'Valida que todo movimiento interno de patio tenga respaldo fotográfico, litros reales, costos exactos y conformidad de ambas puntas.',
+      pasos: [
+        'Revise los movimientos en estado Pendiente junto con la fotografía y la confirmación del chofer receptor.',
+        'Si los litros o datos requieren ajuste, edite el registro para recalcular litros y costo con trazabilidad; si no procede, rechácelo con nota obligatoria.',
+        'Valide el movimiento conforme para dejar sellado el control de patio.',
+      ],
+      responsables: 'Mecánica, Supervisión Operativa y Administración.',
+    },
+    'p-banco-bnc': {
+      titulo: 'Configuración e Integración BNC',
+      subtitulo: 'Credenciales API del Banco Nacional de Crédito y estado de sincronización',
+      proposito: 'Administra de forma segura la conexión con el API del banco y monitorea las últimas corridas de sincronización.',
+      pasos: [
+        'Verifique el estado de conexión y la última fecha de sincronización exitosa.',
+        'Actualice credenciales únicamente cuando el banco emita nuevas llaves operativas.',
+        'Pruebe la consulta de saldo tras cualquier cambio de configuración.',
+      ],
+      responsables: 'Superadmin / Dirección General.',
+    },
+    'p-conciliacion': {
+      titulo: 'Conciliación Bancaria',
+      subtitulo: 'Cruce automático y manual de extracto BNC contra facturas Alcaldía, CxP y nómina',
+      proposito: 'Empareja cada crédito y débito bancario contra su factura de cobranza (neto 90,9% y fiel 10%), pago a proveedor o lote de nómina.',
+      pasos: [
+        'Sincronice o seleccione el período bancario a conciliar.',
+        'Verifique los calces automáticos de cobros Alcaldía y pagos de Cuentas por Pagar.',
+        'Registre cobros entrantes por otros bancos para mantener al día las facturas saldadas.',
+      ],
+      responsables: 'Administración, Tesorería y Auditoría.',
+    },
+    'p-proveedores': {
+      titulo: 'Proveedores, Cuentas por Pagar y Retenciones SENIAT',
+      subtitulo: 'Gestión de deudas en USD, facturación fiscal en Bs, comprobantes de retención y pagos',
+      proposito: 'Centraliza el directorio de proveedores, las obligaciones nacidas de órdenes y compras, los comprobantes legales SENIAT y su programación/abono.',
+      pasos: [
+        'Registre o verifique la deuda en USD enlazada a su orden de compra o servicio.',
+        'Al recibir la factura fiscal en Bs, cárguela para calcular IVA/ISLR y emitir el comprobante SENIAT sellado.',
+        'Registre cada abono o pago indicando método y referencia para conciliarlo con Banco o Fondo USD.',
+      ],
+      responsables: 'Administración, Compras y Tesorería.',
+    },
+    'p-financiero': {
+      titulo: 'Operación Financiera y Presupuesto',
+      subtitulo: 'Control administrativo diario de gastos fijos, variables y resumen operativo',
+      proposito: 'Agrupa las herramientas administrativas de seguimiento presupuestario y enlaza con Proveedores, Caja Chica e Informe Financiero.',
+      pasos: [
+        'Mantenga actualizados los compromisos fijos mensuales y gastos operativos.',
+        'Use las pestañas superiores para gestionar Proveedores/CxP y Caja Chica.',
+        'Consulte el Informe Financiero para la lectura oficial consolidada de caja bancaria y socios.',
+      ],
+      responsables: 'Administración y Dirección General.',
+    },
+    'p-cajachica': {
+      titulo: 'Caja Chica',
+      subtitulo: 'Control de fondo fijo para gastos menores, comprobantes y reposiciones',
+      proposito: 'Registra cada desembolso menor del día a día y controla las reposiciones para cuadrar el saldo disponible.',
+      pasos: [
+        'Registre cada gasto menor en la fecha real indicando categoría, concepto y soporte.',
+        'Cargue las reposiciones recibidas indicando su origen (banco o fondo en divisas).',
+        'Verifique el arqueo del saldo disponible antes de solicitar una nueva reposición.',
+      ],
+      responsables: 'Administración.',
+    },
+    'p-prestamos': {
+      titulo: 'Préstamos y Adelantos al Personal',
+      subtitulo: 'Otorgamiento, cronograma en cuotas semanales y descuento automático en nómina',
+      proposito: 'Controla los préstamos otorgados a cualquier trabajador (operativo o administrativo), su origen de desembolso y las cuotas descontadas semana a semana.',
+      pasos: [
+        'Seleccione al trabajador, indique monto en USD, número de cuotas semanales, motivo y origen del dinero.',
+        'Verifique en Nómina el descuento automático de la cuota correspondiente.',
+        'Consulte el saldo restante y las semanas pagadas tras cada cierre de nómina.',
+      ],
+      responsables: 'RRHH, Administración y Dirección.',
+    },
+    'p-multas': {
+      titulo: 'Multas y Cargos Operativos',
+      subtitulo: 'Registro de infracciones o cargos asignables al trabajador o a la empresa',
+      proposito: 'Documenta multas vinculadas a unidades o trabajadores y programa su descuento por cuotas en nómina cuando son responsabilidad del empleado.',
+      pasos: [
+        'Indique unidad, fecha, monto, moneda, responsable y cantidad de cuotas.',
+        'Verifique el avance automático de cuotas pagadas al cerrar cada semana de nómina.',
+        'Revise el historial de multas activas y saldadas por trabajador o camión.',
+      ],
+      responsables: 'RRHH, Operaciones y Administración.',
+    },
+    'p-deducciones': {
+      titulo: 'Deducciones y Otros Débitos Configurables',
+      subtitulo: 'Catálogo personalizable de conceptos de descuento y asignación de débitos al personal',
+      proposito: 'Permite crear tipos de deducción a medida (uniformes, seguro, comedor, ahorro, daños, faltas u otros) y aplicarlos por cuotas, monto fijo recurrente, porcentaje o débito único a cualquier trabajador.',
+      pasos: [
+        'Configure o elija el concepto de deducción indicando su modalidad (por cuotas semanales, recurrente fija/% o una sola semana).',
+        'Asigne el débito al trabajador (chofer, ayudante, administrativo, mecánico o vigilante) con su monto y observación.',
+        'Al calcular y cerrar la Nómina, el sistema aplica el descuento automáticamente y avanza las cuotas.',
+      ],
+      responsables: 'Dirección General, RRHH y Administración.',
+    },
+    'p-llantas': {
+      titulo: 'Control de Llantas y Neumáticos',
+      subtitulo: 'Mapa por posición, marca/serial, milímetros de banda y rotaciones por unidad',
+      proposito: 'Monitorea el estado y desgaste de cada neumático instalado en la flota para planificar rotaciones y reemplazos oportunos.',
+      pasos: [
+        'Seleccione la unidad para inspeccionar el mapa actual de posiciones.',
+        'Registre mediciones de profundidad (mm), montajes, rotaciones o bajas con su odómetro.',
+        'Atienda las alertas de desgaste crítico antes de despachar la unidad.',
+      ],
+      responsables: 'Mecánica, Jefe de Flota y Operaciones.',
+    },
+    'p-rentabilidad': {
+      titulo: 'Rentabilidad por Camión',
+      subtitulo: 'Margen operativo por unidad cruzando viajes facturables, combustible neto y nómina directa',
+      proposito: 'Evalúa cuánto aporta cada camión en un rango de fechas restando su consumo real de combustible (incluyendo devoluciones y trasvases) y mano de obra.',
+      pasos: [
+        'Seleccione el rango de fechas (desde / hasta) que desea analizar.',
+        'Compare ingresos por viajes contra litros consumidos, costo de combustible y nómina por camión.',
+        'Revise la reconciliación con gastos generales prorrateados al período elegido.',
+      ],
+      responsables: 'Dirección General, Operaciones y Administración.',
+    },
+    'p-stats': {
+      titulo: 'Estadísticas Operativas',
+      subtitulo: 'Tendencias gráficas de viajes semanales, distribución diurna/nocturna y ejecución',
+      proposito: 'Visualiza la evolución histórica de viajes por semana y camión para detectar caídas de ritmo o cuellos de botella.',
+      pasos: [
+        'Seleccione el período o revise la curva acumulada por semana.',
+        'Compare la proporción de viajes diurnos vs nocturnos y el aporte por unidad.',
+        'Contraste lo ejecutado frente a lo facturado en el ciclo.',
+      ],
+      responsables: 'Dirección y Operaciones.',
+    },
+    'p-ranking': {
+      titulo: 'Ranking de Desempeño',
+      subtitulo: 'Clasificación de conductores y unidades por volumen de viajes y constancia',
+      proposito: 'Reconoce a las cuadrillas y camiones con mayor productividad real según las planillas cerradas.',
+      pasos: [
+        'Filtre el período de evaluación.',
+        'Revise el podio y la tabla comparativa de viajes y montos generados por chofer.',
+        'Use los indicadores objetivos para incentivos o seguimiento operativo.',
+      ],
+      responsables: 'Dirección, RRHH y Operaciones.',
+    },
+    'p-metas': {
+      titulo: 'Metas Semanales de Flota',
+      subtitulo: 'Semáforo de cumplimiento de viajes objetivo por camión y total empresa',
+      proposito: 'Fija la meta semanal de viajes por unidad y mide en tiempo real el porcentaje alcanzado según planillas.',
+      pasos: [
+        'Elija mes y semana operativa y defina la meta de viajes por camión y total flota.',
+        'Guarde la meta y monitoree el semáforo individual por unidad (verde ≥80%, amarillo ≥50%, rojo <50%).',
+        'Refuerce las rutas o unidades rezagadas antes del cierre dominical.',
+      ],
+      responsables: 'Dirección y Gerencia de Operaciones.',
+    },
+    'sec-porteria': {
+      titulo: 'Portería y Control de Portón',
+      subtitulo: 'Registro en vivo de entradas/salidas de unidades, movimientos de galpón y novedades',
+      proposito: 'Deja constancia horaria y fotográfica en portón de cada salida/retorno de camión y de cualquier incidencia física.',
+      pasos: [
+        'Registre cada salida y entrada de unidad verificando conductor y hora exacta.',
+        'Reporte de inmediato novedades o incidencias con fotografía cuando corresponda.',
+        'Confirme al cierre del turno que todas las unidades despachadas hayan retornado.',
+      ],
+      responsables: 'Vigilancia / Portería y Operaciones.',
+    },
+    'sec-operativo': {
+      titulo: 'Dashboard Operativo',
+      subtitulo: 'Monitoreo diario de unidades en ruta, parroquias, checklists y combustible en litros',
+      proposito: 'Ofrece a Operaciones una vista enfocada 100% en ejecución diaria sin exponer montos financieros.',
+      pasos: [
+        'Asigne y supervise el cumplimiento de rutas por parroquia y turno.',
+        'Verifique qué unidades completaron checklist de salida/llegada y el cotejo diario de surtidas.',
+        'Coordine con Taller la atención inmediata de fallas abiertas.',
+      ],
+      responsables: 'Jefe de Operaciones y Supervisores.',
+    },
+    'sec-mecanico': {
+      titulo: 'Panel de Taller y Mecánica',
+      subtitulo: 'Estado operativo de flota, atención de fallas reportadas e inspección técnica',
+      proposito: 'Permite a Taller cambiar el estado operativo de cada unidad, levantar requisitorios desde una falla y certificar reparaciones.',
+      pasos: [
+        'Revise las fallas abiertas reportadas por choferes priorizando las críticas (unidad detenida).',
+        'Solicite repuestos directamente desde la falla con Pedir repuesto o registre el arreglo realizado.',
+        'Actualice el estado del camión (Operativo / En Taller) al concluir la intervención.',
+      ],
+      responsables: 'Mecánica y Jefe de Taller.',
+    },
+    'sec-checklist': {
+      titulo: 'Inspección y Checklist de Unidad',
+      subtitulo: 'Revisión técnica punto por punto, odómetro, horómetro y nivel de tanque',
+      proposito: 'Documenta las condiciones mecánicas y de seguridad de la unidad a la salida y llegada de cada turno.',
+      pasos: [
+        'Seleccione unidad, fecha y turno (diurno o nocturno) y verifique odómetro real.',
+        'Marque el estado de cada sistema; toda falla en MAL abre seguimiento automático para Taller.',
+        'Guarde y firme la revisión verificando confirmación en base de datos.',
+      ],
+      responsables: 'Taller, Supervisión y Conductores.',
+    },
+    'sec-histfallas': {
+      titulo: 'Historial de Fallas Reparadas',
+      subtitulo: 'Bitácora auditable de averías resueltas por unidad, mecánico y tiempo de respuesta',
+      proposito: 'Permite consultar qué se reparó en cada camión, quién cerró la falla y detectar averías recurrentes.',
+      pasos: [
+        'Filtre por unidad o rango de fechas para revisar reparaciones anteriores.',
+        'Verifique la nota técnica de resolución y los días que estuvo abierta cada falla.',
+        'Detecte reincidencias para programar mantenimiento preventivo o reclamar garantías.',
+      ],
+      responsables: 'Taller, Operaciones y Auditoría.',
+    },
   };
 
   function clave(id) { return 'btg_guia_abierta_' + id; }
@@ -417,17 +637,44 @@
     }
   }
 
+  var _inyectando = false;
+
   function refrescar() {
-    var activa = document.querySelector('.page.active');
-    if (activa) renderGuia(activa);
+    if (_inyectando) return;
+    _inyectando = true;
+    try {
+      var activa = document.querySelector('.page.active');
+      if (activa) renderGuia(activa);
+      var secs = document.querySelectorAll('.section[id^="sec-"]');
+      for (var i = 0; i < secs.length; i++) {
+        var s = secs[i];
+        if (s.style && s.style.display && s.style.display !== 'none') {
+          renderGuia(s);
+        }
+      }
+    } finally {
+      _inyectando = false;
+    }
   }
+
+  window.BTG_refrescarGuia = refrescar;
 
   function iniciar() {
     refrescar();
-    var body = document.querySelector('.app-body');
-    if (!body || typeof MutationObserver === 'undefined') return;
-    var obs = new MutationObserver(function () { refrescar(); });
-    obs.observe(body, { attributes: true, subtree: true, attributeFilter: ['class'] });
+    if (typeof MutationObserver === 'undefined') return;
+    var root = document.body || document.querySelector('.app-body');
+    if (!root) return;
+    var obs = new MutationObserver(function (muts) {
+      if (_inyectando) return;
+      for (var i = 0; i < muts.length; i++) {
+        var m = muts[i];
+        if (m.type === 'attributes') { refrescar(); return; }
+        if (m.type === 'childList' && m.target && m.target.id && GUIAS[m.target.id]) {
+          if (!m.target.querySelector('.btg-guia-modulo')) { refrescar(); return; }
+        }
+      }
+    });
+    obs.observe(root, { attributes: true, childList: true, subtree: true, attributeFilter: ['class', 'style'] });
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);

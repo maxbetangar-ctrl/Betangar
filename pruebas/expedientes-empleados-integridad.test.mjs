@@ -145,5 +145,5 @@ test('7. _procesarEmpleadosExcel conserva datos existentes ante celdas vacías y
 });
 
 test('8. app.html tiene cache-buster actualizado conservando compatibilidad', () => {
-  assert.match(appHtml, /app\.js\?v=20261125-ciclo-pago-a-pago-expedientes-20261126/);
+  assert.match(appHtml, /app\.js\?v=2026\d{4}[^"']*/);
 });

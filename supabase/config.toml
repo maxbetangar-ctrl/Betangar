@@ -40,9 +40,6 @@ verify_jwt = false
 [functions.bnc-webhook-dev]
 verify_jwt = false
 
-[functions.bright-responder]
-verify_jwt = true
-
 [functions.calendario-fiscal]
 verify_jwt = false
 
@@ -72,9 +69,6 @@ verify_jwt = false
 
 [functions.procesar_cola_wassenger]
 verify_jwt = false
-
-[functions.Recordatorios]
-verify_jwt = true
 
 [functions.recordatorios-cron]
 verify_jwt = false
@@ -106,4 +100,42 @@ verify_jwt = false
 verify_jwt = false
 
 [functions.divisas-banco]
+verify_jwt = false
+
+# ── Funciones agregadas post-agosto 2026 (obligatorio fijar verify_jwt = false
+#    para crons pg_cron sin Authorization Bearer y webhooks externos) ──
+[functions.choferes-dia]
+verify_jwt = false
+
+[functions.gps-diagnostico]
+verify_jwt = false
+
+[functions.gps-reenvio]
+verify_jwt = false
+
+[functions.gps-sondeo]
+verify_jwt = false
+
+[functions.gps-vigilante]
+verify_jwt = false
+
+[functions.imau-sync]
+verify_jwt = false
+
+[functions.procesar_cola_correos]
+verify_jwt = false
+
+[functions.resend-webhook]
+verify_jwt = false
+
+[functions.resumen-socios]
+verify_jwt = false
+
+[functions.ruta-chofer]
+verify_jwt = false
+
+[functions.unidad_provisionar]
+verify_jwt = true
+
+[functions.vigilar-auditoria-combustible]
 verify_jwt = false

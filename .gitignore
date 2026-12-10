@@ -34,3 +34,14 @@ pruebas/_sello/
 
 # Capturas de las pruebas en navegador: llevan datos reales de la pantalla.
 pruebas/_salida/
+pruebas/_*.png
+pruebas/_*.pdf
+
+# Reportes financieros privados de socios y archivos temporales locales
+reportes_socios/
+INFORME_*_SOCIOS_*.pdf
+INFORME_*_SOCIOS_*.md
+584147379886-*.jpg
+_mensaje_*.txt
+debug.log
+=

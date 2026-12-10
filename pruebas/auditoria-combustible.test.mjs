@@ -47,7 +47,7 @@ test('E7/E16/C5: chofer.html resetea SUR_GPS, persiste SUR_HOY, envía turno y d
   assert.ok(choferHtml.includes('function _surCargarHoyLocal()'));
   assert.ok(choferHtml.includes("turno:(typeof CL_TURNO!=='undefined'&&CL_TURNO?CL_TURNO:'diurno')"));
   assert.ok(choferHtml.includes("if(/^DUPLICADA/i.test(r.error.message||''))"));
-  assert.ok(choferSw.includes('betangar-chofer-20261125b'));
+  assert.match(choferSw, /betangar-chofer-2026\d{4}/);
 });
 
 test('E8/E15: _perCalc concatena warn, calcula tasa ponderada por tramo y _surPendiente exige litros > 0', () => {

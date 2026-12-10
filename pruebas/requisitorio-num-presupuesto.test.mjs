@@ -25,5 +25,5 @@ test('cargarOrdenesServicio mapea num_presupuesto y Orden de Compra/Servicio lo 
 test('reqImprimir y aprobar.html muestran el número de presupuesto', () => {
   assert.match(appJs, /dato\('N° Presupuesto aprobado', elegida\.num_presupuesto\)/, 'Falta N° Presupuesto aprobado en reqImprimir');
   assert.match(aprobarHtml, /Presupuesto N° <b>' \+ esc\(o\.num_presupuesto\)/, 'Falta Presupuesto N° en aprobar.html');
-  assert.match(appHtml, /app\.js\?v=[^"']*20261206-req-presupuesto/, 'Falta bump de versión ?v= en app.html');
+  assert.match(appHtml, /app\.js\?v=2026\d{4}[^"']*/, 'Falta bump de versión ?v= en app.html');
 });

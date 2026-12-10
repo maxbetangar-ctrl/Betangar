@@ -54,7 +54,10 @@ const { bncEsBs, bncMontoBs, bncMontoTxt } =
 console.log('✅ las 3 funciones se extrajeron del app.js real\n')
 
 // ── Los datos REALES ────────────────────────────────────────────────────────────────────────
-const PAT = await getPAT(); const REF = 'hrkjddehqnzcqwlkklqm'
+let PAT
+try { PAT = await getPAT() }
+catch { console.log('⏭ SALTADA: sin PAT de Supabase disponible en este entorno'); process.exit(0) }
+const REF = 'hrkjddehqnzcqwlkklqm'
 const q = async (sql) => {
   const r = await fetch(`https://api.supabase.com/v1/projects/${REF}/database/query`, {
     method: 'POST', headers: { Authorization: 'Bearer ' + PAT, 'Content-Type': 'application/json' },

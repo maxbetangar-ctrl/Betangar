@@ -103,22 +103,44 @@
     return;
   }
 
-  var sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+  var sb = (window.supabase && typeof window.supabase.createClient === 'function')
+    ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON)
+    : null;
 
-  sb.rpc('rec_confirmar_por_token', { p_token: t }).then(function(r){
-    if (r.error || !r.data || !r.data.ok) {
-      pintar('⚠️','No se pudo confirmar','',
-             (r.data && r.data.motivo) || 'Enlace inválido o vencido', true);
-      return;
-    }
-    var d = r.data;
-    pintar('✅',
-      d.ya_estaba ? 'Ya estaba confirmado' : '¡Listo, gracias!',
-      d.titulo ? escapar(d.titulo) : '',
-      d.ya_estaba ? 'Sin cambios' : 'Marcado como hecho');
-  }).catch(function(){
-    pintar('📡','No hay conexión','','Vuelve a tocar el enlace', true);
-  });
+  // ⛔ CONFIRMACIÓN EN 2 PASOS (anti-crawler de WhatsApp / previsualizador de enlaces):
+  //    NO ejecutar rec_confirmar_por_token en el GET inicial, porque WhatsApp abre el link
+  //    en segundo plano para generar la tarjeta de vista previa y marcaría el pendiente
+  //    como "Hecho" sin que la persona lo haya tocado.
+  function mostrarBotonConfirmar(){
+    caja.innerHTML =
+      '<div class="ic">⏰</div>'+
+      '<h1>Confirmar pendiente</h1>'+
+      '<p>Toca el botón de abajo únicamente si ya realizaste esta tarea.</p>'+
+      '<button id="btn-ok" style="margin-top:18px;width:100%;padding:14px 18px;border:0;border-radius:12px;background:var(--ok);color:#fff;font-weight:700;font-size:15.5px;cursor:pointer">✅ Ya lo hice — Confirmar</button>'+
+      '<div class="pie">Betangar · Control de recordatorios</div>';
+    var btn = document.getElementById('btn-ok');
+    if (btn) btn.onclick = confirmarAhora;
+  }
+
+  function confirmarAhora(){
+    caja.innerHTML = '<div class="spin"></div><p>Confirmando…</p>';
+    sb.rpc('rec_confirmar_por_token', { p_token: t }).then(function(r){
+      if (r.error || !r.data || !r.data.ok) {
+        pintar('⚠️','No se pudo confirmar','',
+               (r.data && r.data.motivo) || 'Enlace inválido o vencido', true);
+        return;
+      }
+      var d = r.data;
+      pintar('✅',
+        d.ya_estaba ? 'Ya estaba confirmado' : '¡Listo, gracias!',
+        d.titulo ? escapar(d.titulo) : '',
+        d.ya_estaba ? 'Sin cambios' : 'Marcado como hecho');
+    }).catch(function(){
+      pintar('📡','No hay conexión','','Vuelve a tocar el enlace', true);
+    });
+  }
+
+  mostrarBotonConfirmar();
 
   function escapar(s){
     return String(s).replace(/[&<>"']/g,function(c){

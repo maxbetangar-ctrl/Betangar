@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
   const NOCHE_DIAS_MAX = 4;
   const desdeVent = new Date(new Date(fecha + 'T12:00:00Z').getTime() - NOCHE_DIAS_MAX * 86400000).toISOString().slice(0, 10);
 
-  const [cfgT, med, gas, ck, emps, waCfg, logs, sur, cfgCorte, cfgAvisar, cfgDuda, somb, uCfg, cfgManana, cfgRolCargos, cfgRendRef] = await Promise.all([
+  const [cfgT, med, gas, ck, emps, waCfg, logs, sur, cfgCorte, cfgAvisar, cfgDuda, somb, uCfg, cfgManana, cfgRolCargos, cfgRendRef, devTanq, trasUni] = await Promise.all([
     sb.from('combustible_tanques_config').select('*'),
     sb.from('combustible_mediciones').select('*').gte('fecha', desdeVent).lte('fecha', fecha),
     sb.from('gasoil').select('*').gte('f', desdeVent).lte('f', fecha),
@@ -119,6 +119,8 @@ Deno.serve(async (req) => {
     sb.from('configuracion').select('valor').eq('clave', 'aud_comb_aviso_manana').maybeSingle(),
     sb.from('configuracion').select('valor').eq('clave', 'rol_cargos').maybeSingle(),
     sb.from('configuracion').select('valor').eq('clave', 'aud_comb_rend_ref').maybeSingle(),
+    sb.from('devoluciones_tanque').select('*').gte('fecha', desdeVent).lte('fecha', fecha),
+    sb.from('trasvases_unidad').select('*').gte('fecha', desdeVent).lte('fecha', fecha),
   ]);
   if (cfgT.error) return json({ ok: false, error: cfgT.error.message }, 500);
   const corteSur = String(cfgCorte?.data?.valor || '').replace(/"/g, '').slice(0, 10);
@@ -623,6 +625,7 @@ Deno.serve(async (req) => {
     const dentro = (f: string) => (incluirFA ? f >= fA : f > fA) && f <= fB;
     let suma = 0;
     (sur.data || []).forEach((s: any) => {
+      if (s.anulada || s.validado_estado === 'rechazado') return;
       if (String(s.cam) !== u) return;
       const f = String(s.fecha || '').slice(0, 10);
       if (corteSur && f < corteSur) return;              // antes del corte manda gasoil
@@ -636,6 +639,18 @@ Deno.serve(async (req) => {
       }
       suma += (num(s.litros) || 0);
     });
+    // Trasvases RECIBIDOS por esta unidad (cam_destino = u): explican subidas de nivel igual que una surtida
+    (trasUni?.data || []).forEach((tr: any) => {
+      if (tr.validado_estado === 'rechazado') return;
+      if (String(tr.cam_destino) !== u) return;
+      const f = String(tr.fecha || '').slice(0, 10);
+      if (!dentro(f)) return;
+      if (despuesDe != null) {
+        const t = ts(tr.created_at);
+        if (t == null || t <= despuesDe) return;
+      }
+      suma += (num(tr.litros) || 0);
+    });
     (gas.data || []).forEach((gg: any) => {
       if (despuesDe != null) return;                     // sin hora no se puede ubicar
       if (String(gg.cam) !== u) return;
@@ -646,6 +661,24 @@ Deno.serve(async (req) => {
       suma += (num(gg.lit) || 0);
     });
     return Math.round(suma * 100) / 100;
+  };
+
+  // Combustible entregado por esta unidad en patio (devolución a tanque aéreo o trasvase a otro camión): no es consumo ni robo.
+  const salidasPatioCamion = (u: string, fA: string, fB: string) => {
+    let sal = 0;
+    (devTanq?.data || []).forEach((dv: any) => {
+      if (dv.validado_estado === 'rechazado') return;
+      if (String(dv.cam) !== u) return;
+      const f = String(dv.fecha || '').slice(0, 10);
+      if (f >= fA && f <= fB) sal += (num(dv.litros) || 0);
+    });
+    (trasUni?.data || []).forEach((tr: any) => {
+      if (tr.validado_estado === 'rechazado') return;
+      if (String(tr.cam_origen) !== u) return;
+      const f = String(tr.fecha || '').slice(0, 10);
+      if (f >= fA && f <= fB) sal += (num(tr.litros) || 0);
+    });
+    return Math.round(sal * 100) / 100;
   };
 
   // ⛔ ¿EL DÍA DE ESA UNIDAD CONSUMIÓ ALGO FÍSICAMENTE IMPOSIBLE?
@@ -671,7 +704,8 @@ Deno.serve(async (req) => {
     if (kmS2 == null || kmE2 == null || (kmE2 - kmS2) < 30) return false;
     const kmD = kmE2 - kmS2;
     const desp = entradas(u, f, f, true);
-    const consumo = Math.round((s2 + desp - l2) * 100) / 100;
+    const salPat = salidasPatioCamion(u, f, f);
+    const consumo = Math.round((s2 + desp - salPat - l2) * 100) / 100;
     if (consumo <= 0) return false;
     const espera = kmD / ref;
     return (kmD / consumo) > ref * 2 && (espera - consumo) > tol(tqDe(sa), sa.altura_cm, ll.altura_cm, desp);
@@ -892,7 +926,8 @@ Deno.serve(async (req) => {
         const _kmTramo = (kmS != null && kmEayer != null) ? (kmS - kmEayer) : 0;
         const volKm = (_kmTramo > 0 && _ref != null && _ref > 0)
           ? Math.round((_kmTramo / _ref) * 100) / 100 : 0;
-        const umbralFalta = Math.round((2 * t1 + volKm) * 100) / 100;
+        const salPatNoche = salidasPatioCamion(u, previoN, fecha);
+        const umbralFalta = Math.round((2 * t1 + volKm + salPatNoche) * 100) / 100;
         const umbralSobra = Math.round((2 * t1 + cargaCerca) * 100) / 100;
         // ⛔ EL TEXTO SE ARMA CON LOS HECHOS. Antes afirmaba siempre «con el odometro igual y sin
         //    ninguna carga registrada»: con esta regla las dos frases pueden ser FALSAS, y un aviso
@@ -932,7 +967,7 @@ Deno.serve(async (req) => {
       // Un día cuya carga no cabe no se cuadra: su consumo es falso y no puede alimentar ningún
       // número. Lo dice R15, no se esconde. GEMELA de `j.cargaImposible` en `app.js`.
       if (s2 != null && l2 != null && !cargaImposibleDia) {
-        const consumo = s2 + desp2 - l2;
+        const consumo = s2 + desp2 - salidasPatioCamion(u, fecha, fecha) - l2;
         if (consumo < -2 * tol(tqDe(sal), sal.altura_cm, lle.altura_cm, desp2)) entraron.push({ u, litros: Math.abs(consumo), dia: fecha });
       }
     }
