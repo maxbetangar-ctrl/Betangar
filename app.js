@@ -8052,23 +8052,53 @@ async function dbUp(t,d,c,v){
 // (2026-07-25) Se quitó `dbDel(t,c,v)`: borraba cualquier tabla sin pasar por el token y no lo
 // llamaba nadie. Un ayudante así vuelve a colarse solo. Para borrar: solicitarToken(...,{op:'del'}).
 
+// ── NORMALIZADOR DE BÚSQUEDA (sin tildes, minúsculas, sin espacios extra) ───
+function _normBusq(s){
+  return String(s||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+}
+var _portHistTimer=null;
+function _portHistBuscarDeb(){
+  clearTimeout(_portHistTimer);
+  _portHistTimer=setTimeout(function(){ if(typeof portHistorial==='function') portHistorial(); },250);
+}
+var _hfBuscarTimer=null;
+function _hfBuscarDeb(){
+  clearTimeout(_hfBuscarTimer);
+  _hfBuscarTimer=setTimeout(function(){ if(typeof renderFallasReparadas==='function') renderFallasReparadas(); },250);
+}
+
 // ── BUSCADOR EN SELECTS LARGOS ──────────────────────────────────────────────
-// Agrega un campo de búsqueda encima de un <select> y filtra sus <option> al
-// escribir (option.hidden). NO cambia el value ni el onchange del select →
-// seguro de aplicar a cualquier select. Idempotente y resistente a re-render.
+var _SEL_NO_BUSCADOR = {
+  'emp-filtro':1,'asis-cargo-filtro':1,'fich-cargo-filtro':1,
+  'cxp-filtro-prov':1,'cxp-filtro-estado':1,'ent-f-cam':1,'ent-f-tipo':1,'ent-f-estado':1,
+  'hf-mes':1,'hf-sem':1,'hf-cam':1,'hfr-cam':1,'ch-cam':1,'ch-chofer':1,
+  'gc-filtro-cam':1,'gp-filtro-per':1,'inv-filtro-cat':1,'mc-op-filtro-contrato':1,
+  'oper-hist-cam':1,'oper-hist-turno':1,'pr-cam':1,'port-hist-tipo':1,'asis-sede':1
+};
 function selBuscador(sel){
   try{
     if(!sel||sel.dataset.btgBuscador||!sel.parentNode)return;
-    if(sel.dataset.noBuscador==='1'||sel.getAttribute('data-no-buscador')==='1'||sel.id==='emp-filtro'||sel.id==='asis-cargo-filtro'||sel.id==='fich-cargo-filtro')return;
+    var sid=sel.id||'';
+    if(sel.dataset.noBuscador==='1'||sel.getAttribute('data-no-buscador')==='1'||_SEL_NO_BUSCADOR[sid]||/filtro/i.test(sid))return;
     if((sel.options?sel.options.length:0)<15)return; // solo los LARGOS
     sel.dataset.btgBuscador='1';
     var inp=document.createElement('input');
-    inp.type='text'; inp.placeholder='🔎 Buscar...'; inp.className='fc';
+    inp.type='text'; inp.placeholder='🔎 Filtrar lista...'; inp.className='fc';
     inp.style.cssText='margin-bottom:4px;font-size:11px;padding:5px 8px';
     inp.addEventListener('input',function(){
-      var q=inp.value.trim().toLowerCase();
-      for(var i=0;i<sel.options.length;i++){var o=sel.options[i];
-        o.hidden = q!=='' && (o.value!=='') && (o.text||'').toLowerCase().indexOf(q)<0;}
+      var q=_normBusq(inp.value);
+      var visibles=[];
+      for(var i=0;i<sel.options.length;i++){
+        var o=sel.options[i];
+        var match = !q || o.value==='' || _normBusq(o.text||'').indexOf(q)>=0;
+        o.hidden = !match;
+        o.disabled = !match;
+        if(match && o.value!=='') visibles.push(o);
+      }
+      if(q && visibles.length===1 && sel.value!==visibles[0].value){
+        sel.value=visibles[0].value;
+        sel.dispatchEvent(new Event('change',{bubbles:true}));
+      }
     });
     sel.parentNode.insertBefore(inp,sel);
   }catch(e){}
@@ -24405,6 +24435,17 @@ function renderAsistencia(){
     var orden={'Chofer':1,'Ayudante':2,'Mecanico':3,'Gte. Operaciones':4,'Supervisor de Ruta':5,'Administradora':6,'Asistente Operativa':7,'Vigilante':8};
     return (orden[a.cargo]||9)-(orden[b.cargo]||9);
   });
+  var _aQ=_normBusq(gv('asis-buscar'));
+  var _aC=_normBusq(gv('asis-cargo-filtro'));
+  if(_aQ||_aC){
+    emps=emps.filter(function(emp){
+      var nom=_normBusq(emp.nombre);
+      var car=_normBusq(emp.cargo);
+      if(_aQ && nom.indexOf(_aQ)<0 && car.indexOf(_aQ)<0) return false;
+      if(_aC && car!==_aC) return false;
+      return true;
+    });
+  }
   // Conteo del DÍA de hoy (hora Venezuela UTC-4) en la columna correspondiente de la semana.
   // Antes comparaba claves contra la fecha ISO de hoy, pero las claves no llevan fecha
   // (emp_dia_N_mes-sem) → nunca coincidía y el conteo siempre daba 0.
@@ -24493,6 +24534,17 @@ async function exportarAsistencia(){
     var orden={'Chofer':1,'Ayudante':2,'Mecanico':3,'Gte. Operaciones':4,'Supervisor de Ruta':5,'Administradora':6,'Asistente Operativa':7,'Vigilante':8};
     return (orden[a.cargo]||9)-(orden[b.cargo]||9);
   });
+  var _aQ=_normBusq(gv('asis-buscar'));
+  var _aC=_normBusq(gv('asis-cargo-filtro'));
+  if(_aQ||_aC){
+    emps=emps.filter(function(emp){
+      var nom=_normBusq(emp.nombre);
+      var car=_normBusq(emp.cargo);
+      if(_aQ && nom.indexOf(_aQ)<0 && car.indexOf(_aQ)<0) return false;
+      if(_aC && car!==_aC) return false;
+      return true;
+    });
+  }
   var data=emps.map(function(emp){
     var row={Nombre:emp.nombre,Cargo:emp.cargo,Unidad:emp.unidad};
     // Efectivo = marca manual o, si no hay, el fichaje real (igual que la pantalla, lunes a domingo).

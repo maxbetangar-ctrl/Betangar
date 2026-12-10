@@ -576,6 +576,17 @@
       ],
       responsables: 'Taller, Supervisión y Conductores.',
     },
+    'p-control-combustible': {
+      titulo: 'Control de Depósitos y Estaciones',
+      subtitulo: 'Saldos de tanques internos, compras de gasoil y estaciones autorizadas',
+      proposito: 'Controla entradas por compra y salidas por surtida o despacho en los depósitos propios de combustible.',
+      pasos: [
+        'Cargue cada compra de cisterna con fecha, litros y costo real.',
+        'Coteje el saldo teórico contra la medición física de cada tanque.',
+        'Verifique que las estaciones externas estén clasificadas correctamente.',
+      ],
+      responsables: 'Administración y Operaciones.',
+    },
     'sec-histfallas': {
       titulo: 'Historial de Fallas Reparadas',
       subtitulo: 'Bitácora auditable de averías resueltas por unidad, mecánico y tiempo de respuesta',
@@ -591,9 +602,25 @@
 
   function clave(id) { return 'btg_guia_abierta_' + id; }
 
+  function obtenerGuia(id) {
+    if (GUIAS[id]) return GUIAS[id];
+    var slug = String(id || '').replace(/^(p|sec)-/, '');
+    var label = (typeof NAV_LABELS !== 'undefined' && NAV_LABELS[slug]) || slug;
+    return {
+      titulo: label,
+      subtitulo: 'Guía operativa del módulo ' + label,
+      proposito: 'Centraliza el registro, consulta y seguimiento operativo del módulo ' + label + ' con respaldo automático en base de datos.',
+      pasos: [
+        'Use los filtros o buscadores superiores para ubicar los registros del período o unidad.',
+        'Complete los campos requeridos y confirme que el sistema muestre el aviso de guardado.',
+      ],
+      responsables: 'Personal autorizado según rol.',
+    };
+  }
+
   function renderGuia(pageEl) {
     if (!pageEl || !pageEl.id) return;
-    var g = GUIAS[pageEl.id];
+    var g = obtenerGuia(pageEl.id);
     if (!g) return;
     var box = pageEl.querySelector('.btg-guia-modulo');
     if (!box) {
