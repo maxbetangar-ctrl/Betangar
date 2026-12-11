@@ -5145,7 +5145,7 @@ async function _guardarChecklist(){
     //    B007/B002 cerraba con hora y cm de llegada pero sin km_entrada → quedaba ABIERTO
     //    en el Histórico de Jornada). Si el campo está visible, no se permite guardar sin km.
     var _kmLleEl = document.getElementById('cl-km-llegada');
-    if (_kmLleEl && _kmLleEl.offsetParent !== null && !(_kmVal('cl-km-llegada') > 0)) {
+    if (!CL_SIN_ODOMETRO && _kmLleEl && _kmLleEl.offsetParent !== null && !(_kmVal('cl-km-llegada') > 0)) {
       mostrarToast('Escriba el kilometraje de llegada antes de cerrar la jornada','warn');
       try{
         _kmLleEl.style.outline = '2px solid rgba(248,113,113,.85)';
