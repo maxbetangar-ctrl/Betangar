@@ -956,6 +956,7 @@ var CL_COMB_SAL = '';
 var CL_COMB_LLE = '';
 var CL_ESTADO = '';
 var CL_MODO = 'salida'; // 'salida' o 'llegada'
+var CL_SIN_ODOMETRO = false; // true → unidad sin odómetro (no exige km de llegada)
 var CL_ID_EXISTENTE = null; // id del registro si ya existe hoy
 var CL_KM_PREV = 0; // último odómetro conocido de la unidad (para detectar km irreales/typos)
 // ⛔ ¿LO SABEMOS? Sin esto, «la unidad viene de 0» y «no pudimos preguntar» son el mismo
@@ -5028,6 +5029,14 @@ async function guardarChecklist(){
   //    guardado falló, o si algo tiró una excepción que nadie previó.
   _CL_QUEDO_GUARDADO=false; _CL_ULT_AVISO='';
   try{ await _guardarChecklist(); }
+  catch(err){
+    var _em = String((err && err.message) || err || 'Error inesperado').slice(0,220);
+    _CL_ULT_AVISO = 'Error interno: ' + _em;
+    console.error('guardarChecklist exception:', err);
+    try{ mostrarToast('No se pudo guardar: ' + _em.slice(0,120), 'error'); }catch(_e){}
+    var _bErr = document.getElementById('cl-btn-guardar');
+    if(_bErr && CL_MODO!=='cerrado'){ _bErr.disabled=false; _bErr.textContent = CL_MODO==='llegada'?'🌙 Guardar Llegada':'☀️ Guardar Salida'; }
+  }
   finally {
     _CL_GUARDANDO=false;
     if(!_CL_QUEDO_GUARDADO){ try{ _clAvisarBloqueo(); }catch(e){} }
@@ -5553,6 +5562,7 @@ async function _bloqMandar(b){
       b.rech=(b.rech||0)+1;
       return b.rech>=5;
     }
+    b._avisoReal = !!(r && r.data && r.data.aviso === true);
     salio=true;
   }catch(e){}
   return salio;
@@ -5615,7 +5625,7 @@ function _clAvisarBloqueo(){
   //    Máximo, 16/11: «cuando no cerraron un día van a decir que el sistema no los
   //    dejó» — eso solo se puede contestar si cada intento quedó anotado.
   cargarColaBloq();
-  COLA_BLOQ.push({
+  var _entrada = {
     v:2,                                            // marca de forma: las viejas se sueltan
     fecha:hoy, cam:cam,
     chofer:(typeof chofer!=='undefined'&&chofer?chofer:''),
@@ -5624,17 +5634,18 @@ function _clAvisarBloqueo(){
     dijo:_clLoQueDiceLaPantalla(),                   // lo que tiene delante de los ojos
     turno:(typeof CL_TURNO!=='undefined'&&CL_TURNO?CL_TURNO:''),
     at:new Date().toISOString()                      // CUÁNDO se trabó, no cuándo subió
-  });
+  };
+  COLA_BLOQ.push(_entrada);
   persistColaBloq();
-  try{ drenarColaBloq(); }catch(e){}
-  // Y que ÉL sepa que no está solo ahí parado. Si no, la única salida que le queda
-  // es escribir por WhatsApp y esperar — que es lo que pasó estos dos días.
-  // ⚠️ El cartel sí sigue la regla del 2º y uno de cada 5: el 1er intento casi
-  //    siempre es él corrigiéndose solo, y decirle «ya avisamos» en ese primero
-  //    sería mentirle —el servidor todavía no avisó a nadie— además de ruido.
-  if(n===2 || n%5===0){
-    try{ mostrarToast('Ya avisamos a la oficina de que no le deja guardar.','warn'); }catch(e){}
-  }
+  // ⛔ NO SE PROMETE ANTES DE ENVIAR. Solo se dice «ya avisamos a oficina/administración»
+  //    cuando el servidor CONFIRMA (`aviso === true`) que la alerta quedó encolada.
+  try{
+    Promise.resolve(drenarColaBloq()).then(function(){
+      if((n===2 || n%5===0) && _entrada._avisoReal){
+        try{ mostrarToast('Ya avisamos a la oficina y a administración de que no le deja guardar.','warn'); }catch(e){}
+      }
+    }).catch(function(){});
+  }catch(e){}
 }
 // ── UN AVISO QUE NO SALIÓ DEJA RASTRO ──────────────────────────────────────
 // El dato SIEMPRE queda registrado; lo que puede fallar es el AVISO. Y un aviso
