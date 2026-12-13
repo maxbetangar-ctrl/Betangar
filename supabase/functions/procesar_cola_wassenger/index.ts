@@ -16,6 +16,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 // arranca el `serve()` y el runner de pruebas se cae. Mismo motivo que
 // `puerta-datos.ts` en wa-autoreply.
 import { corteDeCaducidad, horaVE, enHorarioVE, leerVentana, leerUrgentes, esUrgente, proximaApertura } from './ventana-hora.ts';
+import { aplicarEtiquetaEmpresa } from './etiqueta-empresa.ts';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type' };
 
@@ -89,7 +90,7 @@ Deno.serve(async (req) => {
     const { data: empRow } = await sb.from('configuracion').select('valor').eq('clave', 'empresa').maybeSingle();
     try { const emp = empRow?.valor ? (typeof empRow.valor === 'string' ? JSON.parse(empRow.valor) : empRow.valor) : {}; etiqueta = (emp?.nombre || '').trim(); } catch { /* sin etiqueta */ }
   }
-  const conEtiqueta = (msg: string) => (etiqueta && !msg.startsWith(etiqueta)) ? `${etiqueta}: ${msg}` : msg;
+  const conEtiqueta = (msg: string, tipo?: unknown) => aplicarEtiquetaEmpresa(etiqueta, msg, tipo);
 
   // La ventana de hora se lee ANTES del barrido de caducidad y no después: el
   // barrido necesita saber cuáles horas eran entregables para no cobrarle al
@@ -419,7 +420,7 @@ Deno.serve(async (req) => {
       const aQueHoraSale = (enHorario || sinLimite.includes(phone) || esUrgente(m.tipo, URGENTES))
         ? null : proximaApertura(ahoraVE, VENTANA).toISOString();
 
-      const body: any = { phone, message: conEtiqueta(m.mensaje) };
+      const body: any = { phone, message: conEtiqueta(m.mensaje, m.tipo) };
       if (cfg.device) body.device = cfg.device;
       // ✅ Comprobado contra la API el 02/11: con `deliverAt` devuelve 201 y
       //    `status: queued`, y trae el `wid` igual que un envio normal -- asi que
