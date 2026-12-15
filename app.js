@@ -7114,7 +7114,7 @@ function sp(id){
   });
   document.querySelectorAll('.menu-item').forEach(function(t){t.classList.remove('active');});
   var page=document.getElementById('p-'+id);if(page){page.classList.add('active');page.style.display='block';}
-  else{var sec=document.getElementById('sec-'+id);if(sec)sec.style.display='flex';}
+  else{var sec=document.getElementById('sec-'+id);if(sec)sec.style.display='block';}
   var mi=document.getElementById('mi-'+id);if(mi)mi.classList.add('active');
   var lbl=document.getElementById('nav-active-label');if(lbl)lbl.textContent=NAV_LABELS[id]||id;
   closeMenu();
