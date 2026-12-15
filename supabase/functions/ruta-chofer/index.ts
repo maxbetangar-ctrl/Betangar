@@ -390,7 +390,7 @@ Deno.serve(async (req) => {
       //    chofer queda con el aviso de un documento que no puede abrir.
       const fd = new FormData();
       fd.append("file", new Blob([cuerpo(pdf)], { type: "application/pdf" }), nombre);
-      const sub = await fetch("https://api.wassenger.com/v1/files", {
+      const sub = await fetch("https://wa.maxware.app/v1/files", {
         method: "POST", headers: { Token: w.token }, body: fd,
       });
       const subTxt = await sub.text();

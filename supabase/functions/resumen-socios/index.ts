@@ -831,7 +831,7 @@ Deno.serve(async (req) => {
     // Wassenger no recibe los bytes junto con el mensaje: primero el archivo, después su id.
     const fd = new FormData();
     fd.append("file", new Blob([pdf], { type: "application/pdf" }), nombre);
-    const sub = await fetch("https://api.wassenger.com/v1/files", { method: "POST", headers: { Token: w.token }, body: fd });
+    const sub = await fetch("https://wa.maxware.app/v1/files", { method: "POST", headers: { Token: w.token }, body: fd });
     const subTxt = await sub.text();
     if (!sub.ok && sub.status !== 201) {
       return json({ ok: false, error: `no se pudo subir el PDF (HTTP ${sub.status})`, detalle: subTxt.slice(0, 400) }, 502);

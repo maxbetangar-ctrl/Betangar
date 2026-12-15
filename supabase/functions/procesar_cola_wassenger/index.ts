@@ -11,7 +11,7 @@
 //
 // Usa SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY (env estándar de Supabase).
 // ════════════════════════════════════════════════════════════════════════════
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 // La ventana de hora vive aparte para poder probarla: importar este index
 // arranca el `serve()` y el runner de pruebas se cae. Mismo motivo que
 // `puerta-datos.ts` en wa-autoreply.
@@ -215,7 +215,7 @@ Deno.serve(async (req) => {
   //    `maxware-tools/puede-hablar.mjs` desde hacía semanas; acá faltaban.
   if (cfg.device) {
     try {
-      const rd = await fetch('https://api.wassenger.com/v1/devices/' + cfg.device, { headers: { 'Token': cfg.token } });
+      const rd = await fetch('https://wa.maxware.app/v1/devices/' + cfg.device, { headers: { 'Token': cfg.token } });
       if (rd.ok) {
         const motivo = canalCaido(await rd.json());
         if (motivo) {
@@ -434,7 +434,7 @@ Deno.serve(async (req) => {
       //    persona, así que una frase que insinúe que la escribió una máquina frena el envío
       //    aunque lo que viaje sea un PDF. [[norma-nada-que-insinue-ia-al-cliente]]
       if (m.media_file) body.media = { file: m.media_file };
-      const r = await fetch('https://api.wassenger.com/v1/messages', {
+      const r = await fetch('https://wa.maxware.app/v1/messages', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'Token': cfg.token }, body: JSON.stringify(body),
       });
       if (r.ok || r.status === 201) {
@@ -487,7 +487,7 @@ Deno.serve(async (req) => {
         if (cfg.device && cambioElDestino(wid, phone)) {
           let existe = false, estadoChat = 0;
           try {
-            const ch = await fetch('https://api.wassenger.com/v1/chat/' + cfg.device + '/chats/' + wid, { headers: { 'Token': cfg.token } });
+            const ch = await fetch('https://wa.maxware.app/v1/chat/' + cfg.device + '/chats/' + wid, { headers: { 'Token': cfg.token } });
             estadoChat = ch.status;
             existe = ch.ok;
           } catch (_) {
@@ -499,7 +499,7 @@ Deno.serve(async (req) => {
           if (!existe) {
             if (idProv) {
               try {
-                await fetch('https://api.wassenger.com/v1/messages/' + idProv, { method: 'DELETE', headers: { 'Token': cfg.token } });
+                await fetch('https://wa.maxware.app/v1/messages/' + idProv, { method: 'DELETE', headers: { 'Token': cfg.token } });
               } catch (_) { /* si no se pudo cancelar, igual se reporta: peor es callarlo */ }
             }
             await sb.from('cola_mensajes').update({
@@ -623,7 +623,7 @@ Deno.serve(async (req) => {
                 + `fallo el control de destinos permitidos. Mientras eso falle, de esta base NO SALE NINGUN mensaje.\n\n${detTrab}`
               : '');
         try {
-          const ra = await fetch('https://api.wassenger.com/v1/messages', {
+          const ra = await fetch('https://wa.maxware.app/v1/messages', {
             method: 'POST', headers: { 'Content-Type': 'application/json', 'Token': cfg.token },
             body: JSON.stringify({ phone: norm.tel, message: texto, ...(cfg.device ? { device: cfg.device } : {}) }),
           });

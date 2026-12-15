@@ -6,7 +6,7 @@
 // ⛔ 14/09/2026: ya NO se le avisa al resto del personal. Eran 115 mensajes a 41 personas en 30
 //    días, y el cron estaba en UTC («10») así que llegaban a las 6:03 de la mañana. Decisión de
 //    Máximo. El detalle de por qué está abajo, en el bloque (b).
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.49.1';
 
 const CORS = { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'authorization, apikey, content-type' };
 function normPhone(t: string) { let s = String(t || '').replace(/[^\d+]/g, ''); if (s.startsWith('+')) return s; if (s.startsWith('58')) return '+' + s; if (s.startsWith('0')) return '+58' + s.slice(1); if (s.length === 10) return '+58' + s; return '+' + s; }
@@ -63,7 +63,7 @@ Deno.serve(async (req) => {
   for (const c of nuevos) {
     if (!waToken) { textFallback.push(c); continue; }
     try {
-      const r = await fetch('https://api.wassenger.com/v1/messages', {
+      const r = await fetch('https://wa.maxware.app/v1/messages', {
         method: 'POST', headers: { 'Content-Type': 'application/json', 'Token': waToken },
         body: JSON.stringify({ phone: normPhone(c.telefono), message: `🎂 ¡Feliz cumpleaños, ${primerNombre(c.nombre)}! De parte de toda la familia Betangar 💛`, media: { url: cardUrl(c), filename: 'cumpleanos.png' } }),
       });
