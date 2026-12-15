@@ -11487,7 +11487,10 @@ async function guardarImportacionEnDB(resultado){
   if(resultado.mismoTrabajo && resultado.mismoTrabajo.length){
     var _mtTxt='⚠️ '+resultado.mismoTrabajo.length+' planilla(s) del Excel son EL MISMO TRABAJO que una ya cargada, con OTRO número:\n\n';
     resultado.mismoTrabajo.slice(0,12).forEach(function(x){
-      _mtTxt+='  • N° '+x.p+' = N° '+x.pYaCargada+'  ·  '+x.f+'  '+x.cam+'  '+x.t+' viaje(s)\n';
+      var _etiqP = /^X\d+$/i.test(String(x.p||''))
+        ? ('Fila '+parseInt(String(x.p).slice(1),10)+' del Excel (sin N° planilla, ref '+x.p+')')
+        : ('N° '+x.p);
+      _mtTxt+='  • '+_etiqP+' = N° '+x.pYaCargada+'  ·  '+x.f+'  '+x.cam+'  '+x.t+' viaje(s)\n';
       _mtTxt+='      '+x.ch+'  ·  '+x.r+'\n';
     });
     if(resultado.mismoTrabajo.length>12)_mtTxt+='  … y '+(resultado.mismoTrabajo.length-12)+' mas\n';
@@ -11925,6 +11928,7 @@ function procesarExcelBetangar(wb){
     // caía en La Concepción sin una sola queja y el 1.5× jamás se pagó. Si la columna no está, se avisa.
     var colVert=_colPorEncabezado(sheetRV,/vertedero/i);
     resultado.colVertedero=colVert;
+    var colAy3=_colPorEncabezado(sheetRV,/ayudante\s*3|ayud\.?\s*3|\bay3\b/i);
 
     // Fila de datos empieza en fila 21 (índice 20 base-0 = número fila 21)
     // Columnas fijas del Excel de Betangar (letras):
@@ -11943,6 +11947,7 @@ function procesarExcelBetangar(wb){
       var cNoct   =leerCelda(sheetRV,'K',fila);
       var cAy1    =leerCelda(sheetRV,'N',fila);
       var cAy2    =leerCelda(sheetRV,'O',fila);
+      var cAy3    =colAy3?leerCelda(sheetRV,colAy3,fila):null;
       var cPlan   =leerCelda(sheetRV,'P',fila);
       var cGasoil =leerCelda(sheetRV,'Q',fila);
       var cMant   =leerCelda(sheetRV,'R',fila);
@@ -12047,10 +12052,10 @@ function procesarExcelBetangar(wb){
       var mesStr=fmtMes(fechaStr);
       // Semana operativa SIEMPRE lunes–domingo calculada desde fechaStr (regla 04/11/2026)
       var semStr=calcSem(fechaStr);
-      var ay1=String(cAy1||'').trim();var ay2=String(cAy2||'').trim();
-      if(ay1==='-')ay1='';if(ay2==='-')ay2='';
+      var ay1=String(cAy1||'').trim();var ay2=String(cAy2||'').trim();var ay3=String(cAy3||'').trim();
+      if(ay1==='-')ay1='';if(ay2==='-')ay2='';if(ay3==='-')ay3='';
       // Normalizar a nombre canónico de empleado (calidad de datos) — igual que el alta manual
-      ay1=_nombreCanonico(ay1);ay2=_nombreCanonico(ay2);
+      ay1=_nombreCanonico(ay1);ay2=_nombreCanonico(ay2);ay3=_nombreCanonico(ay3);
       var gasoilV=parseFloat(cGasoil)||0;
 
       var nr={
@@ -12061,7 +12066,7 @@ function procesarExcelBetangar(wb){
         d:d,n:n,t:t,sem:semStr,m:t*tarifaDe(fechaStr),
         obs:String(cObs||'').trim(),
         inc:'',incDesc:'',
-        ay1:ay1,ay2:ay2,
+        ay1:ay1,ay2:ay2,ay3:ay3,
         gasoil:gasoilV,
         km:parseFloat(cKm)||0,
         mant:String(cMant||'').trim(),
@@ -12072,7 +12077,7 @@ function procesarExcelBetangar(wb){
       // DETECTAR nombres NO reconocidos (no casan con ningún empleado del roster) para AVISAR a
       // RRHH al importar — antes se guardaban callados con el nombre corto, sin alerta. Excluye
       // "IMAU" (es una marca, no persona) y guiones/vacíos. Deduplica por nombre normalizado.
-      [['chofer',nr.ch],['ayudante',nr.ay1],['ayudante',nr.ay2]].forEach(function(_x){
+      [['chofer',nr.ch],['ayudante',nr.ay1],['ayudante',nr.ay2],['ayudante',nr.ay3]].forEach(function(_x){
         var _nm=String(_x[1]||'').trim(); if(!_nm||_nm==='-'||_nm.toUpperCase()==='IMAU')return;
         var _kAl=(typeof _normNom==='function')?_normNom(_nm):_nm.toUpperCase();
         if(typeof _empPorNombre==='function' && !_empPorNombre(_nm) && !(typeof _ALIAS_NOMBRES!=='undefined'&&_ALIAS_NOMBRES[_kAl])){
@@ -12087,13 +12092,13 @@ function procesarExcelBetangar(wb){
         var _ex=REGS[_idxExist];
         var _cambio=(_ex.ch!==nr.ch)||(_ex.d!==nr.d)||(_ex.n!==nr.n)||(_ex.t!==nr.t)||
                     (_ex.r!==nr.r)||(_ex.par!==nr.par)||(_ex.cam!==nr.cam)||(_ex.f!==nr.f)||(_ex.sem!==nr.sem)||
-                    ((_ex.ay1||'')!==(nr.ay1||''))||((_ex.ay2||'')!==(nr.ay2||''))||((_ex.obs||'')!==(nr.obs||''))||
+                    ((_ex.ay1||'')!==(nr.ay1||''))||((_ex.ay2||'')!==(nr.ay2||''))||(colAy3&&((_ex.ay3||'')!==(nr.ay3||'')))||((_ex.obs||'')!==(nr.obs||''))||
                     ((_ex.vertedero||'')!==(nr.vertedero||''));
         if(!_cambio){resultado.planillasIgnoradas++;continue;} // idéntica → no tocar
         // Conservar campos que maneja la app (gasoil/km/ay3/ap1/ap2/inc) si el Excel no los trae
         if(!(nr.gasoil>0)&&_ex.gasoil>0)nr.gasoil=_ex.gasoil;
         if(!(nr.km>0)&&_ex.km>0)nr.km=_ex.km;
-        if(_ex.ay3)nr.ay3=_ex.ay3;
+        if(!nr.ay3&&_ex.ay3)nr.ay3=_ex.ay3;
         if(_ex.ap1)nr.ap1=_ex.ap1;
         if(_ex.ap2)nr.ap2=_ex.ap2;
         if(_ex.inc)nr.inc=_ex.inc;
