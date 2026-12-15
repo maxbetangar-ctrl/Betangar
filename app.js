@@ -7260,7 +7260,7 @@ async function cargarDatosMinimos(rol){
                // con un ayudante por nombre son de tipo `interno`; ningún IMAU se escribe por nombre
                // (van como la palabra "IMAU" y los cuenta `imauViajesPlanilla` aparte). Pero la marca
                // tenía que funcionar para poder dejar a los IMAU fuera de la lista del padrón.
-               activo:x.activo!==false,tipoAy:x.tipo_ay||x.tipoAy||'',
+               activo:x.activo!==false,tipoAy:x.tipo_ay||x.tipoAy||(x.imau?'imau':''),
                cedula:x.cedula||'',rif:x.rif||'',fnac:x.fnac||'',fingreso:x.fingreso||'',
                // `fegreso` existe en la base desde el 2026-08-07 y hasta ahora la app no la leía.
                // Sin ella el sistema no puede responder «¿esta persona estaba trabajando el 29/06?»,
@@ -7579,7 +7579,7 @@ async function cargarDatosDB(){
     // Cargar los abonos PROTEGIDOS (no los pisa el Excel) por núcleo de dígitos.
     if(!a.error&&Array.isArray(a.data))ABONOS_PROTEGIDOS=new Set(a.data.filter(function(x){return x.protegido;}).map(function(x){return _factCore(x.fact);}));
     // EMPLEADOS
-    if(e.data&&e.data.length)EMPLEADOS=e.data.map(function(x){return{id:x.id,nombre:x.nombre,cargo:x.cargo,unidad:x.unidad||'',cedula:x.cedula||'',fnac:x.fnac||'',banco:x.banco||'',tcuenta:x.tcuenta||'',ncuenta:x.ncuenta||'',foto:x.foto_url||'',activo:x.activo!==false,tipoAy:x.tipo_ay||'',email:x.email||'',tel:x.tel||'',whatsapp:x.whatsapp||'',wa_apikey:x.wa_apikey||'',rif:x.rif||'',fingreso:x.fingreso||'',fegreso:x.fegreso||'',imau:x.imau||false,multicargo:x.multicargo===true,formaPago:x.forma_pago||'',sueldo:parseFloat(x.sueldo)||0,asisteSiempre:x.asiste_siempre===true};});
+    if(e.data&&e.data.length)EMPLEADOS=e.data.map(function(x){return{id:x.id,nombre:x.nombre,cargo:x.cargo,unidad:x.unidad||'',cedula:x.cedula||'',fnac:x.fnac||'',banco:x.banco||'',tcuenta:x.tcuenta||'',ncuenta:x.ncuenta||'',foto:x.foto_url||'',activo:x.activo!==false,tipoAy:x.tipo_ay||(x.imau?'imau':''),email:x.email||'',tel:x.tel||'',whatsapp:x.whatsapp||'',wa_apikey:x.wa_apikey||'',rif:x.rif||'',fingreso:x.fingreso||'',fegreso:x.fegreso||'',imau:x.imau||false,multicargo:x.multicargo===true,formaPago:x.forma_pago||'',sueldo:parseFloat(x.sueldo)||0,asisteSiempre:x.asiste_siempre===true};});
     // Las fotos de los buckets privados (`asistencia` y `entregas`) se firman en lote acá. Ver `_firmarFotos`.
     try{ _firmarFotos(EMPLEADOS,'foto','asistencia').then(function(){ try{ var _pe=document.getElementById('p-empleados'); if(_pe&&_pe.classList.contains('active'))renderEmpleados(); }catch(_e2){} }); }catch(_e){}
     // GASOIL
@@ -27279,7 +27279,9 @@ async function guardarEmpleado(){
   var _fotoRaw=gv('ne-foto-b64')||'';
   var _fb64g=g('ne-foto-b64');
   var _fotoVer=(_fb64g&&_fb64g.dataset&&_fb64g.dataset.ver)||_fotoRaw;
-  var emp={id:id,nombre:nombre.toUpperCase(),cargo:gv('ne-cargo'),imau:gv('ne-imau')==='true',unidad:gv('ne-unidad'),cedula:cedula,rif:_rifFmt(gv('ne-rif'))||'',fnac:gv('ne-fnac'),fingreso:gv('ne-fingreso')||'',fegreso:fegresoVal,email:gv('ne-email'),tel:gv('ne-tel')||'',banco:gv('ne-banco'),whatsapp:gv('ne-whatsapp')||'',wa_apikey:gv('ne-wa-apikey')||'',tcuenta:gv('ne-tcuenta'),ncuenta:_cuentaFmt(gv('ne-ncuenta')),tipoAy:gv('ne-tipoAy'),foto:_fotoVer,activo:activoPrev,multicargo:(g('ne-multicargo')?g('ne-multicargo').checked:false),
+  var _esImauForm = (gv('ne-imau')==='true' || gv('ne-tipoAy')==='imau');
+  var _tipoAyForm = _esImauForm ? 'imau' : (gv('ne-tipoAy')||'');
+  var emp={id:id,nombre:nombre.toUpperCase(),cargo:gv('ne-cargo'),imau:_esImauForm,unidad:gv('ne-unidad'),cedula:cedula,rif:_rifFmt(gv('ne-rif'))||'',fnac:gv('ne-fnac'),fingreso:gv('ne-fingreso')||'',fegreso:fegresoVal,email:gv('ne-email'),tel:gv('ne-tel')||'',banco:gv('ne-banco'),whatsapp:gv('ne-whatsapp')||'',wa_apikey:gv('ne-wa-apikey')||'',tcuenta:gv('ne-tcuenta'),ncuenta:_cuentaFmt(gv('ne-ncuenta')),tipoAy:_tipoAyForm,foto:_fotoVer,activo:activoPrev,multicargo:(g('ne-multicargo')?g('ne-multicargo').checked:false),
     formaPago:gv('ne-forma-pago')||'',
     sueldo:(gv('ne-forma-pago')==='fijo' ? (parseFloat(gv('ne-sueldo'))||0) : 0)};
   var dbRow={
