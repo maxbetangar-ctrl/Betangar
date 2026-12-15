@@ -1086,6 +1086,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
         <div class="fr2"><div class="fg"><label id="os-prov-lbl">Proveedor / taller</label><select class="fc" id="os-prov" onchange="_osProvOtro()"><option value="">— elegir —</option></select></div><div class="fg"><label>Fecha</label><input class="fc" id="os-fecha" type="date"></div></div>
         <div class="fg" id="os-prov-otro-wrap" style="display:none"><label>Nombre del proveedor (nuevo)</label><input class="fc" id="os-prov-otro" placeholder="Escribe el taller/proveedor"></div>
         <div class="fg"><label id="os-item-lbl">Ítem / qué se hará</label><input class="fc" id="os-item" placeholder="Ej: lavado completo, cambio de aceite, revisión de frenos..."></div>
+        <div class="fr2"><div class="fg"><label>N° de Presupuesto <small style="color:var(--text3)">(orden directa, opcional)</small></label><input class="fc" id="os-num-presup" placeholder="Ej: PRES-2026-045"></div><div class="fg"><label>Monto Presupuestado US$ <small style="color:var(--text3)">(opcional)</small></label><input class="fc" id="os-monto-presup" type="number" step="0.01" min="0" placeholder="0.00" style="font-family:var(--m)"></div></div>
         <div class="fg"><label>Notas</label><input class="fc" id="os-notas" placeholder="Opcional"></div>
         <button class="btn btn-g btn-sm" id="os-btn-emitir" style="width:100%" onclick="guardarOrdenServicio()"><span id="os-btn-lbl">📋 Emitir orden</span></button>
       </div>
@@ -3579,7 +3580,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261215-1014"></script>
+<script src="app.js?v=20261215-1025"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">

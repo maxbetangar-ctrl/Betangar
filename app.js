@@ -15692,25 +15692,83 @@ function _osFirmaFalta(o){
 // ⛔ EL NOMBRE LO PONE LA BASE, no esta pantalla: `os_aprobar` lo resuelve por la
 //    sesión. Acá el nombre ES la firma, y uno que viajara en el pedido se cambiaría
 //    desde la consola del navegador.
+// ⛔ APROBACIÓN DE PRESUPUESTO POR EL CEO — EXCLUSIVA PARA ÓRDENES DIRECTAS (sin requisitorio).
 async function osAprobar(id){
   var o=(ORDENES_SERV||[]).find(function(x){return x.id===id;});
   if(!o){ alert('Orden no encontrada'); return; }
+  if(o.reqId){ alert('Esta orden proviene de un Requisitorio ya aprobado ('+o.reqId+'). La aprobación de presupuesto en esta pantalla aplica solo a órdenes directas.'); return; }
   if(!(DB_READY&&supabase)){ alert('Sin conexión: la aprobación se registra en el servidor, no acá.'); return; }
-  if(o.aprobadaPor){ alert('Esta orden ya la aprobó '+o.aprobadaPor+'.'); return; }
-  if(!confirm('¿Dejar registrada TU aprobación de la orden '+id+'?\n\nVa a quedar tu nombre y la fecha, y sale impreso en el papel.')) return;
-  var nota=prompt('Nota de la aprobación (opcional):','');
-  if(nota===null) nota='';
+  if(!_osPuedeFirmar()){ alert('Solo el CEO / Directivo o SuperAdmin puede aprobar presupuestos de órdenes directas.'); return; }
+  var destino=(o.cams||[]).map(function(c){return c==='PATIO'?'Patio':(c==='INVENTARIO'?'Inventario':_unidadCorta(c));}).join(', ');
+  openModal('✅ Aprobación de Presupuesto — Orden Directa '+_mEsc(o.id),
+    '<div style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:12px;font-size:12px;line-height:1.55">'+
+      '<div><b>Orden directa:</b> <span class="mono">'+_mEsc(o.id)+'</span> · <b>Fecha:</b> '+_mEsc(formatFecha(o.fecha))+'</div>'+
+      '<div><b>Unidad / Destino:</b> '+_mEsc(destino||'—')+' · <b>Proveedor:</b> '+_mEsc(o.proveedor||'—')+'</div>'+
+      '<div><b>Detalle:</b> '+_mEsc(o.item||o.tipo||'—')+'</div>'+
+      (o.notas?'<div><b>Notas:</b> '+_mEsc(o.notas)+'</div>':'')+
+    '</div>'+
+    '<div class="fr2">'+
+      '<div class="fg"><label>N° de Presupuesto</label><input class="fc" id="os-ap-num" value="'+_mEsc(o.numPresupuesto||'')+'" placeholder="Ej: PRES-2026-045"></div>'+
+      '<div class="fg"><label>Monto Presupuestado US$</label><input class="fc" id="os-ap-monto" type="number" step="0.01" min="0" value="'+(o.montoAprobado!=null?o.montoAprobado:'')+'" placeholder="0.00" style="font-family:var(--m)"></div>'+
+    '</div>'+
+    '<div class="fg"><label>Observación / Nota de decisión (opcional)</label><input class="fc" id="os-ap-nota" value="'+_mEsc(o.presupuestoNota||o.aprobadaNota||'')+'" placeholder="Ej: Aprobado según presupuesto del proveedor"></div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap">'+
+      '<button class="btn btn-s" onclick="closeModal()">Cancelar</button>'+
+      '<button class="btn" style="background:#fee2e2;color:#991b1b" onclick="osConfirmarPresup(\''+_mEsc(o.id)+'\',\'rechazado\')">❌ Rechazar Presupuesto</button>'+
+      '<button class="btn btn-g" onclick="osConfirmarPresup(\''+_mEsc(o.id)+'\',\'aprobado\')">✅ Aprobar Presupuesto</button>'+
+    '</div>');
+}
+async function osConfirmarPresup(id, accion){
+  var o=(ORDENES_SERV||[]).find(function(x){return x.id===id;});
+  if(!o){ alert('Orden no encontrada'); return; }
+  var numP=(gv('os-ap-num')||'').trim();
+  var montoRaw=gv('os-ap-monto');
+  var montoP=(montoRaw!==''&&montoRaw!=null)?parseFloat(montoRaw):null;
+  if(montoP!=null && (isNaN(montoP)||montoP<0)){ alert('El monto presupuestado debe ser un número válido.'); return; }
+  var nota=(gv('os-ap-nota')||'').trim();
   try{
-    var r=await _rpc('os_aprobar',{p_id:id,p_nota:nota||null});
-    if(r.error){ alert('No se pudo registrar la aprobación: '+r.error.message); return; }
-    var d=r.data||{};
-    if(!d.ok){ alert(d.motivo||'No se pudo registrar la aprobación.'); return; }
-    if(d.repetido){ alert(d.motivo); }
-    else { try{ audit('Orden aprobada', id+' · '+(d.por||'')); }catch(e){}
-           if(typeof mostrarToast==='function') mostrarToast('✍ Orden '+id+' aprobada por '+(d.por||''),'exito'); }
-    o.aprobadaPor=d.por||''; o.aprobadaAt=d.cuando||null; o.aprobadaNota=nota||'';
+    var quien=(SESION&&SESION.nombre)||'CEO';
+    var ahora=new Date().toISOString();
+    if(accion==='aprobado'){
+      if(!o.aprobadaPor){
+        var r=await _rpc('os_aprobar',{p_id:id,p_nota:nota||null});
+        if(r&&r.error){ alert('No se pudo registrar la aprobación: '+r.error.message); return; }
+        var d=(r&&r.data)||{};
+        if(d.ok===false){ alert(d.motivo||'No se pudo registrar la aprobación.'); return; }
+        if(d.por) quien=d.por;
+        o.aprobadaPor=quien; o.aprobadaAt=d.cuando||ahora; o.aprobadaNota=nota||'';
+      }
+      var patch={};
+      if(numP) patch.num_presupuesto=numP;
+      if(montoP!=null) patch.monto_aprobado_usd=montoP;
+      if(Object.keys(patch).length){
+        try{ await supabase.from('ordenes_servicio').update(patch).eq('id', id); }catch(e){}
+      }
+      try{
+        await supabase.from('ordenes_servicio').update({
+          presupuesto_estado:'aprobado', presupuesto_aprobado_por:quien,
+          presupuesto_aprobado_at:ahora, presupuesto_nota:nota||null
+        }).eq('id', id);
+      }catch(e){}
+      o.presupuestoEstado='aprobado'; o.presupuestoAprobadoPor=quien; o.presupuestoAprobadoAt=ahora; o.presupuestoNota=nota||'';
+      if(numP) o.numPresupuesto=numP;
+      if(montoP!=null) o.montoAprobado=montoP;
+      try{ audit('Presupuesto orden directa aprobado', id+' · '+(numP||'S/N')+(montoP!=null?(' · US$ '+montoP.toFixed(2)):'')+' · '+quien); }catch(e){}
+      if(typeof mostrarToast==='function') mostrarToast('✅ Presupuesto de orden directa '+id+' aprobado por '+quien,'exito');
+    } else {
+      try{
+        await supabase.from('ordenes_servicio').update({
+          presupuesto_estado:'rechazado', presupuesto_aprobado_por:quien,
+          presupuesto_aprobado_at:ahora, presupuesto_nota:nota||'Presupuesto rechazado por CEO'
+        }).eq('id', id);
+      }catch(e){}
+      o.presupuestoEstado='rechazado'; o.presupuestoAprobadoPor=quien; o.presupuestoAprobadoAt=ahora; o.presupuestoNota=nota||'Presupuesto rechazado por CEO';
+      try{ audit('Presupuesto orden directa rechazado', id+' · '+quien+(nota?(' · '+nota):'')); }catch(e){}
+      if(typeof mostrarToast==='function') mostrarToast('❌ Presupuesto de orden '+id+' rechazado','warn');
+    }
+    closeModal();
     try{ renderOrdenesServicio(); }catch(e){}
-  }catch(e){ alert('No se pudo registrar la aprobación.'); }
+  }catch(e){ alert('No se pudo registrar la decisión.'); }
 }
 
 // El bloque de aprobación en el papel. Lo comparten la orden de servicio y la de
@@ -15861,8 +15919,9 @@ async function _osEmitirOrden(){
   //    [[norma-catalogo-no-puede-trancar-el-registro]]
   if(esCompra&&!item){alert('Falta decir QUÉ se compra.\n\nEscribilo en «Item / qué se hará»: es lo que va a aparecer en el listado, en la impresión y en Cuentas por Pagar.\n\nLas Notas no reemplazan ese campo: la orden queda sin nombre.');var _fi=g('os-item');if(_fi&&_fi.focus)_fi.focus();return;}
   var fecha=gv('os-fecha')||((typeof fechaVE==='function')?fechaVE():new Date().toISOString().slice(0,10));
-  var orden={id:await _osNuevoId(fecha),fecha:fecha,cams:cams,proveedor:provNom,proveedorId:provId,tipo:tipo,tipoOrden:tipoOrden,item:item,notas:notas,estado:'emitida',fechaCierre:null,costo:0};
-  var row={id:orden.id,fecha:orden.fecha,cams:orden.cams,proveedor:orden.proveedor,proveedor_id:orden.proveedorId,tipo_servicio:orden.tipo,tipo_orden:tipoOrden,item:orden.item,notas:orden.notas,estado:'emitida'};
+  var numPresup=(gv('os-num-presup')||'').trim(); var montoPresupRaw=gv('os-monto-presup'); var montoPresup=(montoPresupRaw!==''&&montoPresupRaw!=null&&!isNaN(parseFloat(montoPresupRaw)))?parseFloat(montoPresupRaw):null;
+  var orden={id:await _osNuevoId(fecha),fecha:fecha,cams:cams,proveedor:provNom,proveedorId:provId,tipo:tipo,tipoOrden:tipoOrden,item:item,notas:notas,estado:'emitida',fechaCierre:null,costo:0,reqId:'',numPresupuesto:numPresup,montoAprobado:montoPresup};
+  var row={id:orden.id,fecha:orden.fecha,cams:orden.cams,proveedor:orden.proveedor,proveedor_id:orden.proveedorId,tipo_servicio:orden.tipo,tipo_orden:tipoOrden,item:orden.item,notas:orden.notas,estado:'emitida'}; if(numPresup)row.num_presupuesto=numPresup; if(montoPresup!=null)row.monto_aprobado_usd=montoPresup;
   var ok=false;
   if(DB_READY&&supabase){
     // Hasta 3 reintentos: el único error que se reintenta es el número repetido (dos emisiones
@@ -15884,7 +15943,7 @@ async function _osEmitirOrden(){
   ORDENES_SERV.unshift(orden);
   audit(esCompra?'Orden de Compra emitida':'Orden de Servicio emitida',orden.id+' · '+cams.join(', ')+' · '+(esCompra?(item||'compra'):tipo)+(ok?'':' · ⚠️ NO se guardó todavía: quedó en la cola'));
   _osImprimirOrden(orden);
-  ['os-cams','os-item','os-notas'].forEach(function(id){sv(id,'');});
+  ['os-cams','os-item','os-notas','os-num-presup','os-monto-presup'].forEach(function(id){sv(id,'');});
   if(typeof _osCamsHint==='function')_osCamsHint();
   if(g('os-destino'))g('os-destino').value='unidad'; _osTipoOrden();
   renderOrdenesServicio();
@@ -42296,24 +42355,28 @@ function reqCotizarUI(id){
   var r = REQS.filter(function(x){return x.id===id;})[0]; if(!r) return;
   var provs = (typeof PROVEEDORES!=='undefined'?PROVEEDORES:[]);
   var fila = function(n){
-    return '<div class="fr4" style="margin-top:6px">'+
-      '<div class="fg"><input class="fc" id="rc-prov'+n+'" list="rc-provs" placeholder="Proveedor '+n+(n>1?' (opcional)':'')+'"></div>'+
-      '<div class="fg"><input class="fc" id="rc-monto'+n+'" type="number" step="0.01" placeholder="Monto US$"></div>'+
-      '<div class="fg"><input class="fc" id="rc-dias'+n+'" type="number" placeholder="Días"></div>'+
-      '<div class="fg"><input class="fc" id="rc-nota'+n+'" placeholder="Nota"></div>'+
-    '</div>'+
-    // El presupuesto del proveedor, lo pidió Alejandra el 08/09. Imagen o PDF: es lo
-    // que el proveedor manda por WhatsApp o por correo, y es lo que quien firma
-    // quiere mirar antes de aprobar. Además (06/12/2026) se registra el N° manual de
-    // presupuesto para que aparezca impreso en la Orden de Compra aprobada.
-    '<div class="fr2" style="margin:-2px 0 8px;align-items:end">'+
-      '<div class="fg" style="margin:0">'+
-        '<label style="font-size:11px;color:var(--text3)">N° de presupuesto '+n+' <small>(manual, aparece en la Orden de Compra)</small></label>'+
-        '<input class="fc" id="rc-num'+n+'" placeholder="Ej: PRES-2026-045" style="font-size:12px">'+
+    var colores = ['#22c55e','#38bdf8','#f59e0b'];
+    var col = colores[n-1] || 'var(--teal)';
+    return '<div style="border:1px solid var(--border);border-left:3px solid '+col+';border-radius:10px;padding:10px 12px;margin-top:10px;background:var(--bg2)">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">'+
+        '<span style="font-size:12px;font-weight:800;color:var(--text)">🏢 Oferta '+n+' — Proveedor '+n+'</span>'+
+        '<span style="font-size:10px;color:var(--text3)">'+(n===1?'Principal':'Opcional')+'</span>'+
       '</div>'+
-      '<div class="fg" style="margin:0">'+
-        '<label style="font-size:11px;color:var(--text3)">Adjunto del proveedor '+n+' <small>(foto o PDF, opcional)</small></label>'+
-        '<input class="fc" id="rc-arch'+n+'" type="file" accept="image/*,application/pdf" style="font-size:11px">'+
+      '<div class="fr4" style="gap:8px">'+
+        '<div class="fg" style="margin:0"><label style="font-size:11px;color:var(--text3)">Proveedor</label><input class="fc" id="rc-prov'+n+'" list="rc-provs" placeholder="Nombre del proveedor '+n+'"></div>'+
+        '<div class="fg" style="margin:0"><label style="font-size:11px;color:var(--text3)">Monto US$</label><input class="fc" id="rc-monto'+n+'" type="number" step="0.01" placeholder="0.00" style="font-family:var(--m)"></div>'+
+        '<div class="fg" style="margin:0"><label style="font-size:11px;color:var(--text3)">Días entrega</label><input class="fc" id="rc-dias'+n+'" type="number" placeholder="Ej: 2"></div>'+
+        '<div class="fg" style="margin:0"><label style="font-size:11px;color:var(--text3)">Nota</label><input class="fc" id="rc-nota'+n+'" placeholder="Condición / garantía"></div>'+
+      '</div>'+
+      '<div class="fr2" style="margin-top:8px;gap:8px;align-items:end">'+
+        '<div class="fg" style="margin:0">'+
+          '<label style="font-size:11px;color:var(--text3)">N° de presupuesto '+n+' <small>(manual, aparece en la Orden de Compra)</small></label>'+
+          '<input class="fc" id="rc-num'+n+'" placeholder="Ej: PRES-2026-045" style="font-size:12px">'+
+        '</div>'+
+        '<div class="fg" style="margin:0">'+
+          '<label style="font-size:11px;color:var(--text3)">Adjunto del proveedor '+n+' <small>(foto o PDF, opcional)</small></label>'+
+          '<input class="fc" id="rc-arch'+n+'" type="file" accept="image/*,application/pdf" style="font-size:11px">'+
+        '</div>'+
       '</div>'+
     '</div>';
   };
