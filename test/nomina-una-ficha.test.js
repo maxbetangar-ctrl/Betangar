@@ -100,7 +100,10 @@ const v706 = (app._ultimaNomina.ayudantes || []).find(x => x.n === 'CARLOS ALFRE
 eq('el 24/07 sale marcado como feriado', v706.dia['2026-07-24'].tipo, 'feriado');
 eq('3 viajes de feriado', v706.fer, 3);
 eq('ese día paga $22,50 y no $15', v706.dia['2026-07-24'].usd, 22.5);
-eq('base = 13 viajes normales ($65) + el feriado a 1,5× ($22,50)', v706.usd, 87.5);
+eq('el 21/07 nocturno paga $17,50 al ayudante (2×$5 + 1×$7,50)', v706.dia['2026-07-21'].usd, 17.5);
+const ch008 = (app._ultimaNomina.choferes || []).find(x => x.n === 'YURVENIS FRANCISCO BERMUDEZ SUAREZ');
+eq('el 21/07 nocturno paga $35 al chofer (2×$10 + 1×$15)', ch008.dia['2026-07-21'].usd, 35);
+eq('base = 12 diurnos ($60) + 1 nocturno ($7,50) + 3 feriado ($22,50)', v706.usd, 90);
 
 // ── Patio por DÍA (formato nuevo) y compatibilidad con el número viejo ───────────────────────
 console.log('\nPatio: se guardan los días, y lo viejo (un número) se sigue leyendo:');
@@ -108,12 +111,12 @@ app.PATIO_DIAS = { 'E706': ['2026-07-26'] };            // formato nuevo: una fe
 app.calcNom();
 const m706 = (app._ultimaNomina.ayudantes || []).find(x => x.n === 'CARLOS ALFREDO MONTIEL VILLALOBOS');
 eq('1 día de patio marcado se paga (+1 viaje = $5)', m706.pat, 1);
-eq('sueldo = base ($87,50) + 1 patio ($5)', m706.usd, 92.5);
+eq('sueldo = base ($90) + 1 patio ($5)', m706.usd, 95);
 app.PATIO_DIAS = { 'E706': 2 };                          // formato viejo: una cantidad
 app.calcNom();
 const m706b = (app._ultimaNomina.ayudantes || []).find(x => x.n === 'CARLOS ALFREDO MONTIEL VILLALOBOS');
 eq('el número suelto sigue valiendo como cantidad', m706b.pat, 2);
-eq('sueldo = base ($87,50) + 2 patio ($10)', m706b.usd, 97.5);
+eq('sueldo = base ($90) + 2 patio ($10)', m706b.usd, 100);
 app.PATIO_DIAS = {};
 
 // ── Una persona no puede estar en dos camiones el mismo día ──────────────────────────────────

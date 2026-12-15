@@ -3830,20 +3830,31 @@ function _registrarViajeYa(num){
     viaje_num: num, hora: hora, sincronizado: true
   };
 
+  // Encolar preventivamente ANTES del RPC: si el chofer cierra la app o pierde señal
+  // mientras el fetch está en vuelo, el viaje jamás queda huérfano con ⏳ fuera de COLA_LOCAL.
+  agregarACola(reg);
+
   if(isOnline && supabase){
     supabase.rpc('chofer_viaje_guardar', {p: reg})
     .then(function(res){
       if(!res.error){
-        VIAJES_HOY[num].sincronizado = true;
+        if(VIAJES_HOY[num]) VIAJES_HOY[num].sincronizado = true;
+        var tReg = reg.turno || 'diurno';
+        COLA_LOCAL = COLA_LOCAL.filter(function(r){
+          return !(r.cam===reg.cam && r.viaje_num===reg.viaje_num && r.fecha===reg.fecha && (r.turno||'diurno')===tReg);
+        });
+        try{ if(COLA_LOCAL.length) localStorage.setItem('btg_cola_chofer', JSON.stringify(COLA_LOCAL)); else localStorage.removeItem('btg_cola_chofer'); }catch(e){}
+        idbDel('vj', reg.cam+'|'+reg.fecha+'|'+tReg+'|'+reg.viaje_num);
+        idbDel('vj', reg.cam+'|'+reg.fecha+'|'+reg.viaje_num);
         guardarViajesLocal();
+        renderBotones();
         renderHistorial();
+        actualizarBannerCola();
         cargarSemanaSupabase();
       } else {
-        agregarACola(reg);
+        __ultErrSync = 'viaje '+reg.cam+'#'+reg.viaje_num+': '+(res.error.message||res.error.code||'error');
       }
-    }).catch(function(){ agregarACola(reg); });
-  } else {
-    agregarACola(reg);
+    }).catch(function(e){ __ultErrSync = 'viaje (red): '+((e&&e.message)||e); });
   }
 }
 
@@ -3939,11 +3950,30 @@ function agregarChecklistCola(reg){
   actualizarBannerCola();
 }
 
+// Reconcilia viajes marcados en VIAJES_HOY con sincronizado=false que no estén en COLA_LOCAL
+// (evita que quede un reloj ⏳ huérfano que el botón "Reintentar" ignora).
+function _reconciliarViajesPendientes(){
+  try{
+    Object.keys(VIAJES_HOY||{}).forEach(function(k){
+      var v = VIAJES_HOY[k];
+      if(!v || v.sincronizado) return;
+      var num = parseInt(k, 10);
+      if(!num || !cam || !hoy) return;
+      agregarACola({
+        fecha: hoy, cam: cam, turno: CL_TURNO || 'diurno',
+        chofer: chofer || 'SIN IDENTIFICAR', viaje_num: num,
+        hora: v.hora || '', sincronizado: true
+      });
+    });
+  }catch(e){}
+}
+
 // Sincroniza AMBAS colas (viajes + checklist), UNO POR UNO, e INTENTA SIEMPRE (no exige
 // isOnline). Al primer éxito marca "En línea". Los que fallen se quedan en su cola.
 var _SYNC_EN_VUELO=false;
 function sincronizarCola(){
   if(!supabase) return;
+  _reconciliarViajesPendientes();
   // CANDADO DE REENTRADA: se la llama desde cinco sitios (intervalo de 30 s, evento `online`,
   // mensaje del service worker, guardarChecklist y verificarConexion). Sin este candado dos
   // llamadas casi simultáneas recorrían las mismas colas y subían la misma fila dos veces. Se
@@ -3980,7 +4010,7 @@ function sincronizarCola(){
         if(--rest <= 0){
           COLA_LOCAL = fall;
           try{ if(fall.length) localStorage.setItem('btg_cola_chofer', JSON.stringify(fall)); else localStorage.removeItem('btg_cola_chofer'); }catch(e){}
-          guardarViajesLocal(); renderHistorial(); cargarSemanaSupabase(); actualizarBannerCola();
+          guardarViajesLocal(); renderBotones(); renderHistorial(); cargarSemanaSupabase(); actualizarBannerCola();
         }
       });
     });
@@ -4056,6 +4086,7 @@ function sincronizarCola(){
 // Botón de DIAGNÓSTICO + reintento manual: dice por qué no sube (librería no cargó,
 // base rechaza, etc.) y fuerza la subida sin esperar los 30s.
 async function reintentarYDiagnosticar(){
+  _reconciliarViajesPendientes();
   var L=[];
   L.push('Libreria base: '+(supabase?'cargada OK':'NO CARGO'));
   L.push('Estado: '+(isOnline?'En linea':'Sin conexion'));
@@ -4078,8 +4109,11 @@ async function reintentarYDiagnosticar(){
   sincronizarCola();
   mostrarToast('Reintentando subir...');
   setTimeout(function(){
-    var R='--- TRAS REINTENTAR ---\nViajes en cola: '+COLA_LOCAL.length+'\nChecklist en cola: '+COLA_CL.length;
-    if(COLA_LOCAL.length===0 && COLA_CL.length===0){ R+='\n\nTODO SINCRONIZADO ✓'; }
+    try{ if(typeof cargarViajesSupabase==='function') cargarViajesSupabase(); }catch(e){}
+    try{ renderBotones(); renderHistorial(); actualizarBannerCola(); }catch(e){}
+    var pendHoy = Object.keys(VIAJES_HOY||{}).filter(function(k){ return VIAJES_HOY[k] && !VIAJES_HOY[k].sincronizado; }).length;
+    var R='--- TRAS REINTENTAR ---\nViajes en cola: '+COLA_LOCAL.length+' (sin sync hoy: '+pendHoy+')\nChecklist en cola: '+COLA_CL.length;
+    if(COLA_LOCAL.length===0 && pendHoy===0 && COLA_CL.length===0){ R+='\n\nTODO SINCRONIZADO ✓'; }
     else if(__ultErrSync){ R+='\n\nERROR REAL AL SUBIR:\n'+__ultErrSync; }
     else { R+='\n\nAun subiendo o sin respuesta...'; }
     alert(L.join('\n')+'\n\n'+R);

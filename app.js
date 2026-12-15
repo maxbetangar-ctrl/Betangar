@@ -2573,8 +2573,8 @@ async function acCargar(desde,hasta){
   //    para auditar un período. [[norma-falta-de-dato-no-es-un-dato]]
   var _iHist=q.length;
   q.push(supabase.from('gasoil').select('f,lit,src,tipo_operacion,cam').order('id'));
-  q.push(supabase.from('surtidas').select('fecha,tanque,litros').order('id'));
-  q.push(supabase.from('salidas_tanque').select('fecha,litros'));
+  q.push(supabase.from('surtidas').select('fecha,tanque,litros,validado_estado,anulada').order('id'));
+  q.push(supabase.from('salidas_tanque').select('fecha,litros,validado_estado'));
   // ── EL GASOIL QUE VUELVE DE LA UNIDAD AL TANQUE (13/11/2026) ─────────────────────────────
   // ⛔ Un movimiento que rompe el cuadre POR LOS DOS LADOS si no está: la unidad figura
   //    gastando lo que no quemó, y el tanque recibiendo litros sin origen (lo que dispara
@@ -2584,9 +2584,9 @@ async function acCargar(desde,hasta){
   //    [[norma-dos-listas-a-mano-se-desincronizan]]
   // ⚠️ Y entera, no la ventana: el saldo del tanque es acumulado, igual que las tres de arriba.
   var _iDev=q.length;
-  q.push(supabase.from('devoluciones_tanque').select('fecha,cam,tanque,litros'));
+  q.push(supabase.from('devoluciones_tanque').select('fecha,cam,tanque,litros,turno,validado_estado'));
   var _iTrs=q.length;
-  q.push(supabase.from('trasvases_unidad').select('fecha,cam_origen,cam_destino,litros').gte('fecha',desdeExt).lte('fecha',hasta));
+  q.push(supabase.from('trasvases_unidad').select('fecha,cam_origen,cam_destino,litros,turno,validado_estado').gte('fecha',desdeExt).lte('fecha',hasta));
   var r=await Promise.all(q);
   if(r[0].error)throw new Error('tanques: '+r[0].error.message);
   if(r[1].error)throw new Error('mediciones: '+r[1].error.message);
@@ -2627,8 +2627,8 @@ async function acCargar(desde,hasta){
   AC_HIST={gasoil:[],surtidas:[],salidas:[]};
   try{
     AC_HIST.gasoil=(r[_iHist]&&!r[_iHist].error&&r[_iHist].data)||[];
-    AC_HIST.surtidas=(r[_iHist+1]&&!r[_iHist+1].error&&r[_iHist+1].data)||[];
-    AC_HIST.salidas=(r[_iHist+2]&&!r[_iHist+2].error&&r[_iHist+2].data)||[];
+    AC_HIST.surtidas=((r[_iHist+1]&&!r[_iHist+1].error&&r[_iHist+1].data)||[]).filter(function(x){return !x.anulada && x.validado_estado!=='rechazado';});
+    AC_HIST.salidas=((r[_iHist+2]&&!r[_iHist+2].error&&r[_iHist+2].data)||[]).filter(function(x){return x.validado_estado!=='rechazado';});
   }catch(e){ console.log('historia del tanque:',e&&e.message); }
   AC_META.tanquesPropios=[]; AC_META.tanquesPropiosLeido=false;
   try{
@@ -2651,10 +2651,11 @@ async function acCargar(desde,hasta){
   //    (queda en []) y el cuadre funciona como antes. Un módulo nuevo no puede tumbar la auditoría.
   AC_SALIDAS_TANQUE=(r[11]&&!r[11].error&&r[11].data)||[];
   if(r[11]&&r[11].error)console.log('salidas_tanque auditoria:',r[11].error.message);
-  window.AC_TRASVASES=(r[_iTrs]&&!r[_iTrs].error&&r[_iTrs].data)||[];
+  window.AC_TRASVASES=((r[_iTrs]&&!r[_iTrs].error&&r[_iTrs].data)||[]).filter(function(x){return x.validado_estado!=='rechazado';});
   if(r[_iTrs]&&r[_iTrs].error)console.log('trasvases_unidad auditoria:',r[_iTrs].error.message);
   // Mismo fail-OPEN: una instancia donde la tabla todavía no exista sigue auditando como antes.
-  AC_DEVOLUCIONES=(r[_iDev]&&!r[_iDev].error&&r[_iDev].data)||[];
+  // Excluir rechazados para que una devolución anulada/rechazada jamás reste al consumo y lo deje en negativo.
+  AC_DEVOLUCIONES=((r[_iDev]&&!r[_iDev].error&&r[_iDev].data)||[]).filter(function(x){return x.validado_estado!=='rechazado';});
   if(r[_iDev]&&r[_iDev].error)console.log('devoluciones_tanque auditoria:',r[_iDev].error.message);
   AC_META.modo=AC_TANQUES.length?'cubicacion':'surtidas';
 }
@@ -5264,7 +5265,10 @@ function _acRender(){
       '<td style="font-size:10px;color:var(--text2)">'+_mEsc(j.chofer||'—')+'</td>'+
       '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(j.salidaCm!=null?(_acFmt(j.salidaCm,1)+' cm'):'—')+'</td>'+
       '<td style="text-align:right;font-family:var(--m);font-size:11px">'+_acFmt(j.salida,1)+'</td>'+
-      '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(j.desp>0?_acFmt(j.desp,1):'—')+'</td>'+
+      '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(j.desp>0?_acFmt(j.desp,1):'—')+
+        (j.devuelto>0?'<div style="font-size:9px;color:var(--teal);font-weight:700" title="Combustible extraído de la unidad hacia el tanque del galpón (no quemado)">↘ −'+_acFmt(j.devuelto,1)+' L a tanque</div>':'')+
+        (j.trasvaseNeto?'<div style="font-size:9px;color:var(--amber);font-weight:700" title="Trasvase entre unidades">⇄ '+(j.trasvaseNeto>0?'+':'')+_acFmt(j.trasvaseNeto,1)+' L trasv.</div>':'')+
+      '</td>'+
       '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(j.llegadaCm!=null?(_acFmt(j.llegadaCm,1)+' cm'):'—')+'</td>'+
       '<td style="text-align:right;font-family:var(--m);font-size:11px">'+_acFmt(j.llegada,1)+'</td>'+
       // El consumo de una jornada declarada falsa NO se muestra como un guion cualquiera: se dice
@@ -11091,16 +11095,22 @@ function eliminarPlanilla(p){
 // ═══════════════════════════════════════════════════
 function _planillasFiltradasHist(){
   var mes=gv('hf-mes'),sem=gv('hf-sem'),cam=gv('hf-cam'),des=gv('hf-des'),hta=gv('hf-hta');
+  var pla=(gv('hf-pla')||'').replace(/^#+/,'').trim().toUpperCase();
   var per=(gv('hf-per')||'').trim().toUpperCase();
+  var perNum=per.replace(/^#+/,'');
   return REGS.filter(function(r){
     if(mes&&r.mes!==mes)return false;
     if(sem&&r.sem!==sem)return false;
     if(cam&&r.cam!==cam)return false;
     if(des&&r.f<des)return false;
     if(hta&&r.f>hta)return false;
-    // Filtro por persona: busca en chofer (ch), ayudantes (ay1..ay3) y apoyos (ap1, ap2).
+    if(pla){
+      if(String(r.p||'').toUpperCase().indexOf(pla)<0)return false;
+    }
+    // Filtro por persona (o número de planilla si lo escriben ahí): busca en chofer, ayudantes, apoyos y r.p.
     if(per){
-      var hay=[r.ch,r.ay1,r.ay2,r.ay3,r.ap1,r.ap2].some(function(nm){return nm&&String(nm).toUpperCase().indexOf(per)>=0;});
+      var hay=[r.ch,r.ay1,r.ay2,r.ay3,r.ap1,r.ap2].some(function(nm){return nm&&String(nm).toUpperCase().indexOf(per)>=0;})
+        || (perNum && String(r.p||'').toUpperCase().indexOf(perNum)>=0);
       if(!hay)return false;
     }
     return true;
@@ -11122,7 +11132,7 @@ function filtH(){
     return'<tr><td style="font-family:var(--m)">#'+r.p+'</td><td>'+formatFecha(r.f)+'</td><td><span class="badge bt">'+r.mes+'</span></td><td style="font-weight:700">'+r.cam+'</td><td style="font-size:11px" title="'+String(r.ch||'').replace(/"/g,'&quot;')+'">'+_nombreCanonico(r.ch)+'</td><td style="font-size:10px;color:var(--text2)">'+_ayTxt+'</td><td style="font-size:11px">'+r.r+'</td><td style="font-size:10px;color:var(--text3)">'+r.par+'</td><td style="color:var(--blue)">'+r.d+'</td><td style="color:var(--purple)">'+r.n+'</td><td style="font-weight:700;color:var(--green)">'+r.t+'</td><td><span class="badge by">'+r.sem+'</span></td><td style="font-family:var(--m);color:var(--yellow)">$'+r.m.toLocaleString()+'</td><td><button onclick="editarPlanilla(\''+r.p+'\')" class="btn btn-xs" style="background:var(--teal);color:#fff;padding:2px 5px">✏</button><button onclick="eliminarPlanilla(\''+r.p+'\')" class="btn btn-r btn-xs">×</button></td></tr>';
   }).join('')||'<tr><td colspan="14" style="text-align:center;color:var(--text3);padding:20px">Sin resultados</td></tr>';
 }
-function limpH(){['hf-mes','hf-sem','hf-cam','hf-des','hf-hta','hf-per'].forEach(function(id){sv(id,'');});filtH();}
+function limpH(){['hf-mes','hf-sem','hf-cam','hf-des','hf-hta','hf-pla','hf-per'].forEach(function(id){sv(id,'');});filtH();}
 // ── #8 DETECTOR DE PLANILLAS FALTANTES (huecos en el correlativo) ──────────────────────
 // Detecta los números de planilla AUSENTES entre el menor y el mayor cargado y permite
 // JUSTIFICAR cada faltante (anulada / unidad en taller / no hubo ruta…). Las justificaciones
@@ -13219,12 +13229,12 @@ function calcNom(){
       // días festivos se le están pagando, cuántos son por patio y cuántos domingos».
       vDom:0,vFer:0,mDom:0,mFer:0,dia:{}};
     chMap[chKey].viajes+=r.t;chMap[chKey].dias.add(r.f);chMap[chKey].cams.add(r.cam);
-    // Monto de los viajes. Recargo 1.5×: (a) domingo/feriado → TODOS; (b) nocturno en Resimara → solo los
-    // nocturnos. NO se apila: un nocturno que sea domingo Y Resimara paga 1.5× una sola vez.
+    // Monto de los viajes. Recargo 1.5×: (a) domingo/feriado → TODOS ($15 chofer); (b) turno nocturno → TODOS los
+    // viajes nocturnos ($15 chofer en lugar de $10). NO se apila: un nocturno que sea domingo paga 1.5× una sola vez.
     var _dCh=parseInt(r.d)||0,_nCh=parseInt(r.n)||0,_tCh=parseInt(r.t)||0;
     if(_dCh+_nCh===0&&_tCh>0)_dCh=_tCh; // legacy sin desglose diurno/nocturno → todo diurno
-    var _domCh=_esDomingoOferiado(r.f),_resNCh=_esResimaraNoche(r);
-    var _fdCh=_domCh?1.5:1, _fnCh=(_domCh||_resNCh)?1.5:1;
+    var _domCh=_esDomingoOferiado(r.f),_resNCh=(_nCh>0)||_esResimaraNoche(r);
+    var _fdCh=_domCh?1.5:1, _fnCh=1.5;
     var _montoDia=(_dCh*_fdCh+_nCh*_fnCh)*cfg.chofer;
     chMap[chKey].montoViajes+=_montoDia;
     chMap[chKey].viajesDom+=(_domCh?(parseInt(r.t)||0):0); // conteo viajes domingo (para badge +xD/▲)
@@ -13257,7 +13267,7 @@ function calcNom(){
   function _ayAcumular(e,r,campo){
     var _t=parseInt(r.t)||0, _n=parseInt(r.n)||0, _d=parseInt(r.d)||0;
     if(_d+_n===0&&_t>0)_d=_t;                                  // legacy sin desglose diurno/nocturno
-    var _dom=_esDomingoOferiado(r.f), _resN=_esResimaraNoche(r);
+    var _dom=_esDomingoOferiado(r.f), _resN=(_n>0)||_esResimaraNoche(r);
     var _esD=(new Date(r.f+'T12:00:00').getDay()===0);
     var _esF=(!_esD && FERIADOS_NACIONALES.indexOf(r.f)>=0);
     var tasaAy=(e.tipoAy==='imau')?cfg.imau:cfg.ayud;
@@ -13266,11 +13276,11 @@ function calcNom(){
       // Mismo desglose que el chofer, para que el ayudante también tenga columnas D/F/P y lupa.
       vDom:0,vFer:0,mDom:0,mFer:0,dia:{},cams:new Set()});
     // Mismo criterio de pago que el chofer: 1,5× el domingo/feriado (todos los viajes del día) y
-    // 1,5× el nocturno en Resimara (solo los nocturnos). No se apila.
-    var _fd=_dom?1.5:1, _fn=(_dom||_resN)?1.5:1;
+    // 1,5× todo viaje nocturno ($7,50 en lugar de $5). No se apila.
+    var _fd=_dom?1.5:1, _fn=1.5;
     var _m=(_d*_fd+_n*_fn)*tasaAy;
     a.viajes+=_t; a[campo]+=_t; a.montoViajes+=_m; a.cams.add(r.cam);
-    if(_dom){ a.viajesDom+=_t; a.recargoDom+=_t*tasaAy*0.5; } else if(_resN){ a.recargoDom+=_n*tasaAy*0.5; }
+    if(_dom){ a.viajesDom+=_t; a.recargoDom+=_t*tasaAy*0.5; } else if(_n>0){ a.recargoDom+=_n*tasaAy*0.5; }
     if(_esD){ a.vDom+=_t; a.mDom+=_m/3; }                      // el 0,5 extra del 1,5×
     if(_esF){ a.vFer+=_t; a.mFer+=_m/3; }
     var _dd=a.dia[r.f]||(a.dia[r.f]={viajes:0,usd:0,tipo:'normal',cams:[]});
@@ -13352,9 +13362,8 @@ function calcNom(){
     // La FECHA de la planilla decide la regla: desde el 01/09 es por viaje y desde el 02/11
     // el domingo va a 7,50. Sin pasarla, agosto se pagaria con la tarifa de noviembre.
     var pago=tarifaApoyoDia(vj, r.f); if(pago<=0)return;   // sin viajes no se paga
-    // Nocturno en Resimara: el día de apoyo se paga 1.5× (el apoyo va en ese viaje). El escalón es
-    // por día, así que se multiplica el pago del día. No aplica recargo de domingo al apoyo (nunca lo tuvo).
-    if(_esResimaraNoche(r)) pago=Math.round(pago*1.5*100)/100;
+    // Turno nocturno: el día de apoyo se paga 1.5×. No aplica recargo de domingo al apoyo (nunca lo tuvo).
+    if((parseInt(r.n)||0)>0 || _esResimaraNoche(r)) pago=Math.round(pago*1.5*100)/100;
     [r.ap1,r.ap2].forEach(function(nom){
       if(!nom||!String(nom).trim())return;
       var e=_empPorNombre(String(nom).trim()); if(!e)return;
@@ -13986,7 +13995,20 @@ function calcNom(){
   }
   // Se guarda aparte del DOM para poder probar los avisos sin navegador (test/nomina-una-ficha.test.js).
   _bannersNomina=descBanners.join('');
-  var desc=g('nm-descuentos');if(desc)desc.innerHTML=_bannersNomina;
+  var desc=g('nm-descuentos');
+  if(desc){
+    if(descBanners.length){
+      desc.innerHTML='<details style="margin-bottom:8px;border:1px solid rgba(245,158,11,.45);border-radius:9px;background:var(--bg2);overflow:hidden">'+
+        '<summary style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;font-size:11.5px;font-weight:700;color:var(--amber);user-select:none">'+
+          '<span>🔔 '+descBanners.length+' aviso'+(descBanners.length===1?'':'s')+' de revisión en nómina <span style="font-weight:400;color:var(--text3)">(asistencia, fichas o planillas)</span></span>'+
+          '<span style="font-size:10px;padding:2px 8px;border-radius:99px;background:rgba(245,158,11,.15);border:1px solid rgba(245,158,11,.4)">Ver detalle ▼</span>'+
+        '</summary>'+
+        '<div style="padding:8px 10px 4px;border-top:1px solid var(--border)">'+_bannersNomina+'</div>'+
+      '</details>';
+    } else {
+      desc.innerHTML='';
+    }
+  }
   var tbCh=g('tb-nom-ch');
   // ORDEN ALFABÉTICO (pedido de Alejandra, 2026-08-07): antes salían en el orden en que caían las
   // planillas, que no es ningún orden. Se busca por nombre, así que se ordena por nombre.
@@ -16734,11 +16756,59 @@ async function cargarSaldosTanquesGalpon(avisar){
 async function addCombustible(){
   var f=gv('tank-f');
   if(!f){ if(typeof mostrarToast==='function')mostrarToast('Seleccioná la fecha del ajuste','error'); else alert('Seleccioná la fecha del ajuste'); return; }
-  var add=parseFloat(gv('tank-add'))||0;if(!add){alert('Ingresa los litros a agregar');return;}
-  tankNivel=Math.max(0,Math.min(cfg.tanque||4600,(parseFloat(tankNivel)||0)+add));sv('tank-niv',tankNivel.toString());sv('tank-add','');updTank();
-  guardarNivelTanque();
-  audit('Tanque cargado',formatFecha(f)+' · '+(add>0?'+':'')+add+'L');
-  if(typeof mostrarToast==='function')mostrarToast('Tanque ('+formatFecha(f)+'): '+(add>0?'+':'')+add+' L → '+tankNivel+' L','exito');
+  var add=parseFloat(gv('tank-add'))||0;if(!add){alert('Ingresa los litros a ajustar (+ para sumar o - para restar)');return;}
+  var tqSel=(typeof gv==='function'?gv('tank-add-tq'):'')||'galpon_1';
+  var tqLbl=(tqSel==='galpon_2')?'Galpón 2':'Galpón 1';
+  var regPor=(typeof SESION!=='undefined'&&SESION&&SESION.nombre)||'';
+  // ⛔ PERSISTIR EL AJUSTE COMO MOVIMIENTO REAL EN BD (no solo en configuracion.tanque_nivel):
+  //    Al volver a entrar a Combustible, cargarSaldosTanquesGalpon() recalcula en vivo desde las
+  //    tablas de movimientos; si solo tocaba configuracion.tanque_nivel, el ajuste se perdía.
+  if(DB_READY&&supabase){
+    try{
+      var res;
+      if(add>0){
+        var tqDev=(tqSel==='galpon_2')?'tanque-galpon-2':'tanque-galpon-1';
+        res=await supabase.from('devoluciones_tanque').insert([{
+          id:'AJ-'+Date.now(),
+          fecha:f,
+          cam:'AJUSTE',
+          tanque:tqDev,
+          litros:add,
+          motivo:'ajuste_manual',
+          nota:'Ajuste manual de inventario '+tqLbl+' (+'+add+' L)',
+          registrado_por:regPor,
+          validado_estado:'validado'
+        }]).select();
+      } else {
+        res=await supabase.from('salidas_tanque').insert([{
+          id:'AJ-'+Date.now(),
+          fecha:f,
+          tanque:tqSel,
+          litros:Math.abs(add),
+          destino:'Ajuste inventario ('+tqLbl+')',
+          nota:'Ajuste manual de inventario '+tqLbl+' ('+add+' L)',
+          registrado_por:regPor,
+          validado_estado:'validado'
+        }]).select();
+      }
+      if(res&&res.error){
+        mostrarToast('No se pudo guardar el ajuste: '+res.error.message,'error');
+        return;
+      }
+    }catch(e){
+      mostrarToast('Error guardando ajuste: '+(e&&e.message||e),'error');
+      return;
+    }
+  }
+  sv('tank-add','');
+  audit('Ajuste manual tanque',tqLbl+' · '+formatFecha(f)+' · '+(add>0?'+':'')+add+' L');
+  if(typeof cargarSaldosTanquesGalpon==='function'){
+    await cargarSaldosTanquesGalpon(true);
+  } else {
+    tankNivel=Math.max(0,Math.min(cfg.tanque||4600,(parseFloat(tankNivel)||0)+add));
+    sv('tank-niv',tankNivel.toString());updTank();guardarNivelTanque();
+    if(typeof mostrarToast==='function')mostrarToast('Tanque ('+formatFecha(f)+'): '+(add>0?'+':'')+add+' L → '+tankNivel+' L','exito');
+  }
 }
 // Mostrar el campo de precio manual solo cuando la fuente es Estación de servicio.
 function gcToggleFuente(){

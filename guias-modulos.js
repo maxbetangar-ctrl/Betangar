@@ -622,12 +622,21 @@
     if (!pageEl || !pageEl.id) return;
     var g = obtenerGuia(pageEl.id);
     if (!g) return;
+    var target = pageEl;
+    if (pageEl.classList && pageEl.classList.contains('section')) {
+      var firstDiv = pageEl.firstElementChild;
+      if (firstDiv && firstDiv.tagName === 'DIV' && !firstDiv.classList.contains('btg-guia-modulo')) {
+        target = firstDiv;
+      }
+    }
     var box = pageEl.querySelector('.btg-guia-modulo');
     if (!box) {
       box = document.createElement('section');
       box.className = 'btg-guia-modulo';
-      box.style.cssText = 'margin-bottom:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg2);overflow:hidden';
-      pageEl.insertBefore(box, pageEl.firstChild);
+      box.style.cssText = 'width:100%;flex-shrink:0;margin-bottom:12px;border-radius:10px;border:1px solid var(--border);background:var(--bg2);overflow:hidden';
+      target.insertBefore(box, target.firstChild);
+    } else if (box.parentNode !== target) {
+      target.insertBefore(box, target.firstChild);
     }
     var abierta = false;
     try { abierta = localStorage.getItem(clave(pageEl.id)) === '1'; } catch (e) {}
