@@ -154,4 +154,62 @@ check('6. GuiaModulo cubre p-deducciones y las secciones operativas', () => {
   assert.ok(guiasJs.includes("'sec-mecanico'"));
 });
 
+check('7. Nómina Fija unificada (sin duplicado tb-nom-adm-cfg), editable en vivo y deducción registrada hoy aplica a semana recién cerrada', async () => {
+  assert.equal(appHtml.includes('id="tb-nom-adm-cfg"'), false, 'No debe existir segunda tabla tb-nom-adm-cfg duplicada');
+  assert.ok(appHtml.includes('id="tb-nom-adm"'), 'Debe existir la tabla única tb-nom-adm');
+
+  const vals = { 'nm-mes': '', 'nm-sem': '', 'nm-des': '2026-12-07', 'nm-hta': '2026-12-13' };
+  const origGv = app.gv;
+  const origG = app.g;
+  const origFechaVE = app.fechaVE;
+  let tbAdmHtml = '';
+  app.gv = (id) => (id in vals ? vals[id] : '');
+  app.g = (id) => {
+    if (id === 'nm-patio') return { checked: false };
+    if (id === 'tb-nom-adm') return { set innerHTML(v) { tbAdmHtml = v; }, get innerHTML() { return tbAdmHtml; } };
+    return null;
+  };
+  app.fechaVE = () => '2026-12-15';
+  try {
+    app.REGS = [
+      { p: '09100', f: '2026-12-13', cam: 'JAC-B001', ch: 'CARLOS CHOFER', ay1: '', ay2: '', ay3: '', d: 2, n: 0, t: 2, mes: 'dic-26', sem: 'Semana 2' }
+    ];
+    app.EMPLEADOS = [
+      { id: 'E1', nombre: 'CARLOS CHOFER', cargo: 'Chofer', unidad: 'JAC-B001', activo: true, tipoAy: '', sueldo: 0 },
+      { id: 'E_RRHH', nombre: 'LAURA RECURSOS', cargo: 'RRHH', unidad: '', activo: true, tipoAy: '', formaPago: 'fijo', sueldo: 400 }
+    ];
+    app.EMPLEADO_SUELDOS = [
+      { empleado_id: 'E_RRHH', monto_usd: 400, desde: '2026-09-03' }
+    ];
+    app.PRESTAMOS = [];
+    app.MULTAS = [];
+    app.DEDUCCIONES = [
+      // Registrada el martes 15/12 mientras se cierra la semana del 07/12 al 13/12: DEBE reflejarse
+      { id: 'DD_HOY', empId: 'E_RRHH', empNombre: 'LAURA RECURSOS', conceptoNombre: 'Seguro / Póliza / HCM', modo: 'fijo_semanal', montoTotalUsd: 0, semanas: 1, cuotaUsd: 8.25, porcentaje: 0, pagadoUsd: 0, semanasPagadas: 0, fecha: '2026-12-15', estado: 'activo' },
+      // Programada a futuro (2027): NO debe aplicarse todavía
+      { id: 'DD_FUT', empId: 'E_RRHH', empNombre: 'LAURA RECURSOS', conceptoNombre: 'Futuro', modo: 'fijo_semanal', montoTotalUsd: 0, semanas: 1, cuotaUsd: 50, porcentaje: 0, pagadoUsd: 0, semanasPagadas: 0, fecha: '2027-02-01', estado: 'activo' }
+    ];
+
+    app.calcNom();
+    let rrhh = app._ultimaNomina.adm.find((x) => x.empId === 'E_RRHH');
+    assert.ok(rrhh, 'RRHH debe estar en Nómina Fija');
+    assert.equal(rrhh.bruto, 100);
+    assert.equal(rrhh.desc, 8.25, 'Deducción registrada hoy debe descontarse al cerrar la semana previa');
+    assert.equal(rrhh.usd, 91.75);
+    assert.ok(tbAdmHtml.includes('actualizarSueldoFijoNomina'), 'La tabla única debe tener input editable de sueldo mensual');
+
+    // Editar el sueldo fijo en vivo de $400 a $500 → base pasa a $125 y neto a $116.75 al instante
+    await app.actualizarSueldoFijoNomina('E_RRHH', '500');
+    rrhh = app._ultimaNomina.adm.find((x) => x.empId === 'E_RRHH');
+    assert.equal(rrhh.mensual, 500);
+    assert.equal(rrhh.bruto, 125);
+    assert.equal(rrhh.desc, 8.25);
+    assert.equal(rrhh.usd, 116.75);
+  } finally {
+    app.gv = origGv;
+    app.g = origG;
+    app.fechaVE = origFechaVE;
+  }
+});
+
 console.log('\nTodo en verde (' + ok + ' comprobaciones)\n');

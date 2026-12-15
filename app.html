@@ -2034,7 +2034,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
          planilla: se ASIGNAN a una unidad y cobran por ESCALON segun los viajes que hizo ESA unidad
          ese dia. Salen TODAS las semanas aunque cobren $0, porque su pago cuenta en la utilidad. -->
     <div style="min-width:0"><div class="sh" style="margin-bottom:6px"><div class="st">Personal IMAU <span style="font-size:10px;color:var(--text3);font-weight:400">(externo — cobra por escalon segun los viajes que hizo ESE DIA, en la unidad en que haya andado)</span></div><div style="font-size:11px;color:var(--purple)" id="nm-imau-total">-</div></div><div class="tw"><table><thead><tr><th>#</th><th>Nombre</th><th title="Donde anda casi siempre. Es solo el valor por defecto: el dia que se monte en otra, se declara en la lupa.">Unidad habitual</th><th title="Dias en que hizo 2 o mas viajes (los de 1 viaje o ninguno no pagan)">Dias pagos</th><th title="Resumen: P=dias pagados, ⏳=dias sin declarar la asistencia, A=dias que no fue, —=dias que no pagan, ↔=dias en OTRA unidad. La lupa abre el dia por dia y permite declarar unidad, viajes y asistencia.">Desglose</th><th>Total $</th></tr></thead><tbody id="tb-nom-imau"></tbody></table></div></div>
-    <div style="min-width:0"><div class="sh" style="margin-bottom:6px"><div class="st">🏢 Nómina Fija — Administración, Supervisión, Taller y Vigilancia <span style="font-size:10px;color:var(--text3);font-weight:400">(conectada a la ficha de Empleados + préstamos y deducciones configurables)</span></div><div style="font-size:11px;color:var(--teal)" id="nm-adm-total">-</div></div><div class="tw"><table><thead><tr><th>#</th><th>Trabajador</th><th>Cargo</th><th>Mensual $</th><th>Base Período $</th><th>Descuentos / Débitos $</th><th>Total Neto $</th></tr></thead><tbody id="tb-nom-adm"></tbody></table></div></div>
+    <div style="min-width:0"><div class="sh" style="margin-bottom:6px"><div class="st">🏢 Nómina Fija — Administración, Supervisión, Taller y Vigilancia <span style="font-size:10px;color:var(--text3);font-weight:400">(editable en vivo — conectada a Empleados + préstamos y deducciones configurables)</span></div><div style="font-size:11px;color:var(--teal)" id="nm-adm-total">-</div></div><div class="tw"><table><thead><tr><th>#</th><th>Trabajador</th><th>Cargo</th><th>Mensual $</th><th>Base Período $</th><th>Descuentos / Débitos $</th><th>Total Neto $</th><th class="solo-ui"></th></tr></thead><tbody id="tb-nom-adm"></tbody></table></div></div>
   </div>
   <!-- ACTIVIDADES ESPECIALES (planilla especial): pagos fuera de viajes, suman al total de la semana -->
   <div class="card" style="margin-top:10px;border:1px solid var(--teal)">
@@ -2134,15 +2134,10 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     <div id="nm-hist-lista" class="tw"></div>
   </div>
 
-  <!-- ════ FIJOS (al final: poco que auditar, son montos estables) ════ -->
+  <!-- ════ FIJOS APOYO IMAU (al final: poco que auditar, son montos estables; Nómina Fija Admin ya está unificada y editable arriba) ════ -->
   <!-- APOYO IMAU (fijos semanales) -->
   <div style="margin-top:14px"><div class="st" style="margin-bottom:4px;font-size:12px;color:var(--text2)">🟡 Apoyo IMAU — fijos semanales (los 4 de apoyo/supervisor). Los ~16 ayudantes IMAU salen solos de la planilla: escribe <b>IMAU</b> en el ayudante.</div>
     <div class="tw" style="max-width:340px"><table><thead><tr><th>Nombre</th><th>Semanal $</th></tr></thead><tbody id="tb-imau-apoyo"></tbody></table></div>
-  </div>
-
-  <!-- FIJOS ADMINISTRATIVOS (unificado: una sola tabla editable; antes había una duplicada de solo lectura) -->
-  <div style="margin-top:12px"><div class="st" style="margin-bottom:4px">🗂️ Fijos Administrativos <span style="font-size:11px;color:var(--text3);font-weight:400">— sueldos fijos que suman al total de la nómina (editables)</span></div>
-    <div class="tw"><table><thead><tr><th>Cargo / Etiqueta</th><th>Mensual $</th><th>Semanal $</th><th></th></tr></thead><tbody id="tb-nom-adm-cfg"></tbody></table></div>
   </div>
 </div>
 
@@ -3580,7 +3575,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261215-ay3-excel"></script>
+<script src="app.js?v=20261215-nomina-fija-ded"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">

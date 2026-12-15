@@ -13047,7 +13047,7 @@ function _extrasNominaPeriodo(desde,hasta){
 // viaje pero PRESENTE (fichaje real) paga 1 viaje de patio. Máximo puede apagarlo y queda pegado.
 function _setPatioPref(on){ try{localStorage.setItem('btg_patio_auto', on?'1':'0');}catch(e){} }
 function _restaurarPatioPref(){ var el=g('nm-patio'); if(!el)return; var v=null; try{v=localStorage.getItem('btg_patio_auto');}catch(e){} el.checked=(v===null? true : v==='1'); }
-function recalcNom(){ try{_restaurarPatioPref();}catch(e){} try{poblarSemsNom();}catch(e){} try{poblarSemanasNom();}catch(e){} Promise.all([cargarPatioDias(),cargarPatioNota(),cargarImauAsis(),cargarImauApoyo(),cargarAliasNombres(),cargarNominaExtras()]).then(function(){try{calcNom();}catch(e){}try{renderAliasManager();}catch(e){}}).catch(function(){try{calcNom();}catch(e){}}); }
+function recalcNom(){ try{_restaurarPatioPref();}catch(e){} try{poblarSemsNom();}catch(e){} try{poblarSemanasNom();}catch(e){} Promise.all([cargarPatioDias(),cargarPatioNota(),cargarImauAsis(),cargarImauApoyo(),cargarAliasNombres(),cargarNominaExtras(),(typeof cargarDeduccionesNomina==='function'?cargarDeduccionesNomina():Promise.resolve())]).then(function(){try{calcNom();}catch(e){}try{renderAliasManager();}catch(e){}}).catch(function(){try{calcNom();}catch(e){}}); }
 // Render de la sección "Actividades especiales" de la nómina (extras del período).
 function renderNominaExtras(extrasP){
   var tb=g('nm-extras-tabla'); if(!tb)return;
@@ -13139,7 +13139,7 @@ function _nmSetSemana(lunISO){
   if(g('nm-des'))g('nm-des').value=_isoLocal(s.lunes);
   if(g('nm-hta'))g('nm-hta').value=_isoLocal(s.domingo);
   if(g('nm-mes'))g('nm-mes').value=''; if(g('nm-sem'))g('nm-sem').value='';
-  if(typeof cargarPatioDias==='function'&&typeof cargarPatioNota==='function'){ Promise.all([cargarPatioDias(),cargarPatioNota(),cargarImauAsis()]).then(function(){ try{calcNom();}catch(e){} }); }
+  if(typeof cargarPatioDias==='function'&&typeof cargarPatioNota==='function'){ Promise.all([cargarPatioDias(),cargarPatioNota(),cargarImauAsis(),(typeof cargarDeduccionesNomina==='function'?cargarDeduccionesNomina():Promise.resolve())]).then(function(){ try{calcNom();}catch(e){} }); }
   else { try{calcNom();}catch(e){} }
 }
 function poblarSemanasNom(){
@@ -13598,7 +13598,7 @@ function calcNom(){
     var basePer=Math.round(((mens/4)*_factorSemAdm)*100)/100;
     admMap[e.id]={emp:e,mensual:mens,sueldoBase:basePer,descuentos:0,descDetalle:[]};
   });
-  var _usaAdmEmpleados=Object.keys(admMap).length>0;
+  var _usaAdmEmpleados=Object.keys(admMap).length>0||(Array.isArray(EMPLEADOS)&&EMPLEADOS.length>0);
 
   // Inicializar descDetalle en todos los mapas para mostrar el desglose exacto de descuentos.
   Object.values(chMap).forEach(function(c){ if(!c.descDetalle)c.descDetalle=[]; });
@@ -13694,8 +13694,15 @@ function calcNom(){
     }
   });
   // Descuentos y débitos configurables — CÁLCULO PURO (aplica a TODOS los cargos, incluidos fijos e IMAU).
+  // En nómina abierta en vivo (p.ej. martes cerrando la semana que terminó el domingo, o semana en curso con
+  // planillas cargadas hasta ayer), una deducción registrada hoy (fecha <= hoy) SÍ debe aplicarse; solo se
+  // retiene si el usuario programó una fecha futura (> max(_fRefCorte, hoy)), o al re-guardar semanas viejas.
+  var _hoyDed=(typeof fechaVE==='function'?fechaVE():new Date().toISOString().slice(0,10));
+  var _fTopeDed=(typeof _enReguardarHist!=='undefined'&&_enReguardarHist&&_fRefCorte)
+    ? _fRefCorte
+    : ((_fRefCorte&&_fRefCorte>_hoyDed)?_fRefCorte:_hoyDed);
   (typeof DEDUCCIONES!=='undefined'?DEDUCCIONES:[]).filter(function(d){return d&&d.estado==='activo';}).forEach(function(d){
-    if(d.fecha&&_fRefCorte&&String(d.fecha).slice(0,10)>_fRefCorte)return;
+    if(d.fecha&&_fTopeDed&&String(d.fecha).slice(0,10)>_fTopeDed)return;
     var empObj=EMPLEADOS.find(function(e){return String(e.id)===String(d.empId);});
     if(!empObj)return;
     if(d.modo==='cuotas'&&(d.semanasPagadas||0)>=(d.semanas||1))return;
@@ -13755,16 +13762,56 @@ function calcNom(){
   if(g('nm-imau-total'))g('nm-imau-total').textContent=Object.keys(imauMap).length+' personas · $'+fmtMon(totImauPers);
   if(g('nm-adm-total'))g('nm-adm-total').textContent=admRowsList.length+' personas · $'+fmtMon(totAdm)+' neto ('+(_factorSemAdm===1?'1 sem':(_factorSemAdm+' sem'))+')';
   var tbAdm=g('tb-nom-adm');
-  if(tbAdm)tbAdm.innerHTML=admRowsList.map(function(x,i){
-    var titDesc=(x.descDetalle&&x.descDetalle.length)?x.descDetalle.join(' | '):'';
-    return '<tr><td style="font-family:var(--m)">'+(i+1)+'</td>'+
-      '<td style="font-weight:700">'+_mEsc(x.n)+'</td>'+
-      '<td style="font-size:10px;color:var(--text3)">'+_mEsc(x.cargo)+'</td>'+
-      '<td style="font-family:var(--m);color:var(--text3)">$'+fmtMon(x.mensual)+'</td>'+
-      '<td style="font-family:var(--m)">$'+fmtMon(x.bruto)+'</td>'+
-      '<td style="font-family:var(--m);color:var(--red)" title="'+_mEsc(titDesc)+'">'+(x.desc>0?('-$'+fmtMon(x.desc)+(titDesc?(' <span style="font-size:9px;color:var(--text3)">('+_mEsc(x.descDetalle.length)+' ít.)</span>'):'')):'—')+'</td>'+
-      '<td style="font-family:var(--m);font-weight:700;color:var(--teal)">$'+fmtMon(x.usd)+(x.esp>0?' <span style="font-size:8px;color:var(--green)">+$'+fmtMon(x.esp)+' esp</span>':'')+'</td></tr>';
-  }).join('')||'<tr><td colspan="7" style="text-align:center;color:var(--text3);padding:14px">Sin personal fijo con sueldo configurado en Empleados</td></tr>';
+  if(tbAdm){
+    var _totMensAdm=0, _totBaseAdm=0, _totDescAdm=0;
+    var _admIdsEnTabla={};
+    var _filasAdmHtml=admRowsList.map(function(x,i){
+      _totMensAdm+=(parseFloat(x.mensual)||0);
+      _totBaseAdm+=(parseFloat(x.bruto)||0);
+      _totDescAdm+=(parseFloat(x.desc)||0);
+      if(x.empId)_admIdsEnTabla[x.empId]=1;
+      var titDesc=(x.descDetalle&&x.descDetalle.length)?x.descDetalle.join(' | '):'';
+      var celdaMens=x.empId
+        ? ('$<input type="number" min="0" step="0.01" value="'+Number(x.mensual||0)+'" onchange="actualizarSueldoFijoNomina(\''+_mEsc(x.empId)+'\',this.value)" style="font-family:var(--m);background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:3px 7px;border-radius:5px;width:86px;font-size:11px;margin-left:2px" title="Editar sueldo mensual fijo en USD (actualiza la nómina y la ficha del empleado al instante)">')
+        : ('$'+fmtMon(x.mensual));
+      var celdaAcc=x.empId
+        ? ('<td class="solo-ui" style="white-space:nowrap;text-align:right">'+
+            '<button class="btn btn-s btn-xs solo-ui" title="Registrar o gestionar deducciones de este trabajador" onclick="irADeduccionEmpleado(\''+_mEsc(x.empId)+'\')">📉</button> '+
+            '<button class="btn btn-r btn-xs solo-ui" title="Quitar de Nómina Fija (pasar sueldo fijo a $0)" onclick="quitarDeNominaFija(\''+_mEsc(x.empId)+'\')">×</button>'+
+           '</td>')
+        : '<td class="solo-ui"></td>';
+      return '<tr><td style="font-family:var(--m)">'+(i+1)+'</td>'+
+        '<td style="font-weight:700">'+_mEsc(x.n)+'</td>'+
+        '<td style="font-size:10px;color:var(--text3)">'+_mEsc(x.cargo)+'</td>'+
+        '<td style="font-family:var(--m);white-space:nowrap">'+celdaMens+'</td>'+
+        '<td style="font-family:var(--m)">$'+fmtMon(x.bruto)+'</td>'+
+        '<td style="font-family:var(--m);color:var(--red)" title="'+_mEsc(titDesc)+'">'+(x.desc>0?('-$'+fmtMon(x.desc)+(titDesc?(' <span style="font-size:9px;color:var(--text3)">('+_mEsc(x.descDetalle.length)+' ít.)</span>'):'')):'—')+'</td>'+
+        '<td style="font-family:var(--m);font-weight:700;color:var(--teal)">$'+fmtMon(x.usd)+(x.esp>0?' <span style="font-size:8px;color:var(--green)">+$'+fmtMon(x.esp)+' esp</span>':'')+'</td>'+
+        celdaAcc+'</tr>';
+    }).join('')||'<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:14px">Sin personal fijo con sueldo configurado. Agregá un trabajador abajo o asignale sueldo en Empleados.</td></tr>';
+    var _filaTotAdm=admRowsList.length
+      ? ('<tr class="tr-tot"><td></td><td colspan="2" style="font-weight:700">TOTAL NÓMINA FIJA ('+admRowsList.length+')</td>'+
+         '<td style="font-family:var(--m)">$'+fmtMon(_totMensAdm)+'/mes</td>'+
+         '<td style="font-family:var(--m)">$'+fmtMon(_totBaseAdm)+'</td>'+
+         '<td style="font-family:var(--m);color:var(--red)">'+(_totDescAdm>0?('-$'+fmtMon(_totDescAdm)):'—')+'</td>'+
+         '<td style="font-family:var(--m);font-weight:700;color:var(--teal)">$'+fmtMon(totAdm)+'</td>'+
+         '<td class="solo-ui"></td></tr>')
+      : '';
+    var _candFijos=(EMPLEADOS||[]).filter(function(e){
+      return e&&e.activo!==false&&e.nombre&&!_admIdsEnTabla[e.id]&&e.cargo!=='Chofer'&&e.cargo!=='Ayudante';
+    }).sort(function(a,b){return String(a.nombre||'').localeCompare(String(b.nombre||''),'es');});
+    var _optsCand=_candFijos.map(function(e){
+      return '<option value="'+_mEsc(e.id)+'">'+_mEsc(e.nombre)+' ('+_mEsc(e.cargo||'Fijo')+')</option>';
+    }).join('');
+    var _filaAddAdm='<tr class="solo-ui"><td colspan="8" style="padding:8px 6px 4px;border-top:1px dashed var(--border)">'+
+      '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+
+        '<select class="fc" id="nm-adm-add-emp" style="max-width:290px;padding:4px 8px;font-size:11px"><option value="">+ Agregar empleado administrativo/fijo…</option>'+_optsCand+'</select>'+
+        '<input class="fc" id="nm-adm-add-monto" type="number" min="0" step="0.01" placeholder="Mensual USD $" style="max-width:130px;padding:4px 8px;font-size:11px;font-family:var(--m)">'+
+        '<button class="btn btn-g btn-xs" onclick="agregarEmpleadoANominaFija()">+ Asignar sueldo fijo</button>'+
+        '<button class="btn btn-s btn-xs" onclick="sp(\'empleados\')" title="Crear o editar ficha completa en Empleados">👤 Ir a Empleados</button>'+
+      '</div></td></tr>';
+    tbAdm.innerHTML=_filasAdmHtml+_filaTotAdm+_filaAddAdm;
+  }
   try{renderImauApoyo();}catch(e){}
   // ── Tabla del PERSONAL IMAU. Orden alfabético, igual que las otras dos.
   var tbIm=g('tb-nom-imau');
@@ -14970,6 +15017,8 @@ async function reguardarTodasNominas(){
   // Guardar la selección actual de los filtros de nómina para restaurarla al final.
   var sMes=gv('nm-mes'),sSem=gv('nm-sem'),sDes=gv('nm-des'),sHta=gv('nm-hta');
   var rows=[], saltadas=0;
+  window._enReguardarHist=true;
+  try{
   for(var i=0;i<recalculables.length;i++){
     var h=recalculables[i];
     // Forzar el cálculo por RANGO DE FECHAS exacto (limpia mes/sem para no doble-filtrar).
@@ -14983,7 +15032,9 @@ async function reguardarTodasNominas(){
     var tasaHist=parseFloat(h.tasa)||0;
     var totUsd=Math.round((n.totCh+n.totAy+(n.totAdm||0)+(n.totImau||0)+(n.totExtras||0))*100)/100;
     function _conBs(arr){return (arr||[]).map(function(p){return {n:p.n,u:p.u,viajes:p.viajes,pat:p.pat,tipo:p.tipo,usd:p.usd,bs:tasaHist>0?Math.round((parseFloat(p.usd)||0)*tasaHist*100)/100:0};});}
-    var admArr=(typeof NOM_ADM!=='undefined'?NOM_ADM:[]).map(function(a){var u=Math.round(((parseFloat(a.monto)||0)/4)*100)/100;return {n:a.cargo,u:'fijo semanal',usd:u,bs:tasaHist>0?Math.round(u*tasaHist*100)/100:0};});
+    var admArr=(n.adm&&n.adm.length)
+      ? n.adm.map(function(a){var u=Math.round((parseFloat(a.usd)||0)*100)/100;return {empId:a.empId||'',n:a.n,cargo:a.cargo||'',mensual:a.mensual||0,bruto:a.bruto||u,desc:a.desc||0,u:a.u||'fijo',usd:u,bs:tasaHist>0?Math.round(u*tasaHist*100)/100:0};})
+      : (typeof NOM_ADM!=='undefined'?NOM_ADM:[]).map(function(a){var u=Math.round(((parseFloat(a.monto)||0)/4)*100)/100;return {n:a.cargo,u:'fijo semanal',usd:u,bs:tasaHist>0?Math.round(u*tasaHist*100)/100:0};});
     var _wkR=_semDeFecha(h.fecha_desde);
     rows.push({id:h.id, semana:_wkR?_wkR.label:h.semana, periodo:_wkR?_wkR.periodo:(h.periodo||((h.fecha_desde||'')+(h.fecha_hasta?(' a '+h.fecha_hasta):''))),
       fecha_desde:h.fecha_desde, fecha_hasta:h.fecha_hasta,
@@ -14991,6 +15042,7 @@ async function reguardarTodasNominas(){
       op_usd:Math.round((n.totCh+n.totAy)*100)/100, adm_usd:Math.round((n.totAdm||0)*100)/100, imau_bs:tasaHist>0?Math.round((n.totImau||0)*tasaHist*100)/100:0, tasa:h.tasa||null,
       detalle:{choferes:_conBs(n.choferes),ayudantes:_conBs(n.ayudantes),imau:n.imau||[],adm:admArr,extras:n.extras||[]}, fuente:'app-reguardado'});
   }
+  }finally{ window._enReguardarHist=false; }
   // Restaurar la selección original y recalcular para el usuario.
   sv('nm-mes',sMes);sv('nm-sem',sSem);sv('nm-des',sDes);sv('nm-hta',sHta);try{calcNom();}catch(e){}
   if(!rows.length){alert('No se pudo recalcular ninguna semana (sin planillas en sus rangos).');return;}
@@ -15200,16 +15252,86 @@ function imprimirAuditoriaPagos(){
 }
 
 function renderNomAdm(){
-  var totMes=NOM_ADM.reduce(function(s,n){return s+(parseFloat(n.monto)||0);},0);
-  // Tabla UNIFICADA: una sola tabla editable con Mensual + Semanal (antes había una duplicada de solo lectura).
   var tbCfg=g('tb-nom-adm-cfg');
-  if(tbCfg)tbCfg.innerHTML=NOM_ADM.map(function(n,i){return'<tr>'+
+  if(!tbCfg)return;
+  var totMes=NOM_ADM.reduce(function(s,n){return s+(parseFloat(n.monto)||0);},0);
+  tbCfg.innerHTML=NOM_ADM.map(function(n,i){return'<tr>'+
     '<td><input value="'+String(n.cargo||'').replace(/"/g,'&quot;')+'" onchange="NOM_ADM['+i+'].cargo=this.value;guardarNomAdm()" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:4px 8px;border-radius:5px;width:170px;font-size:11px"></td>'+
     '<td><input type="number" value="'+n.monto+'" onchange="NOM_ADM['+i+'].monto=parseFloat(this.value)||0;guardarNomAdm();renderNomAdm();try{calcNom()}catch(e){}" style="font-family:var(--m);background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:4px 8px;border-radius:5px;width:90px"></td>'+
     '<td style="font-family:var(--m);color:var(--teal)">$'+((parseFloat(n.monto)||0)/4).toFixed(0)+'</td>'+
     '<td><button onclick="NOM_ADM.splice('+i+',1);guardarNomAdm();renderNomAdm();try{calcNom()}catch(e){}" class="btn btn-r btn-xs">×</button></td></tr>';}).join('')+
     '<tr class="tr-tot"><td>TOTAL FIJOS</td><td style="font-family:var(--m)">$'+totMes.toFixed(0)+'/mes</td><td style="font-family:var(--m);color:var(--teal)">$'+(totMes/4).toFixed(0)+'/sem</td><td></td></tr>'+
     '<tr><td colspan="4" style="padding-top:6px"><button onclick="agregarNomAdm()" class="btn btn-s btn-xs">+ Agregar fijo administrativo</button></td></tr>';
+}
+// Edición directa en la tabla unificada 🏢 Nómina Fija → persiste en empleado_sueldos + empleados y recalcula en vivo.
+async function actualizarSueldoFijoNomina(empId,nuevoMonto){
+  if(!empId)return;
+  var emp=(EMPLEADOS||[]).find(function(e){return String(e.id)===String(empId);});
+  if(!emp)return;
+  var monto=Math.max(0,Math.round((parseFloat(nuevoMonto)||0)*100)/100);
+  var hoy=(typeof fechaVE==='function'?fechaVE():new Date().toISOString().slice(0,10));
+  var fCorteActual=String(gv('nm-hta')||(_ultimaNomina&&_ultimaNomina.fhasta)||hoy).slice(0,10);
+  var desdeEf=String(gv('nm-des')||((gv('nm-sem')&&_ultimaNomina&&_ultimaNomina.fdesde)?_ultimaNomina.fdesde:hoy)).slice(0,10);
+  if(fCorteActual&&desdeEf>fCorteActual)desdeEf=fCorteActual;
+  var hoyMax=(fCorteActual&&fCorteActual>hoy)?fCorteActual:hoy;
+  // Actualizar memoria de inmediato para que calcNom refleje el cambio sin latencia
+  emp.sueldo=monto;
+  if(monto>0)emp.formaPago='fijo';
+  if(!Array.isArray(EMPLEADO_SUELDOS))EMPLEADO_SUELDOS=[];
+  var yaMismaFecha=false;
+  EMPLEADO_SUELDOS.forEach(function(s){
+    if(String(s.empleado_id)!==String(empId))return;
+    var sd=String(s.desde||'').slice(0,10);
+    if(sd===desdeEf){ s.monto_usd=monto; s.forma_pago='fijo'; yaMismaFecha=true; }
+    else if(sd>desdeEf&&sd<=hoyMax){ s.monto_usd=monto; s.forma_pago='fijo'; }
+  });
+  if(!yaMismaFecha){
+    EMPLEADO_SUELDOS.unshift({empleado_id:empId,monto_usd:monto,forma_pago:'fijo',desde:desdeEf,motivo:'Ajuste en Nómina Fija'});
+  }
+  try{calcNom();}catch(_ec){}
+  try{if(typeof renderEmpleados==='function')renderEmpleados();}catch(_ee){}
+  if(DB_READY&&supabase){
+    var quien=(typeof SESION!=='undefined'&&SESION&&SESION.usuario)||'nomina';
+    var rS=await supabase.from('empleado_sueldos').upsert([{
+      empleado_id:empId,monto_usd:monto,forma_pago:'fijo',desde:desdeEf,
+      motivo:'Ajuste en Nómina Fija',cargado_por:quien
+    }],{onConflict:'empleado_id,desde'}).select();
+    if(rS&&rS.error){
+      if(typeof mostrarToast==='function')mostrarToast('No se pudo guardar en historial de sueldos: '+rS.error.message,'error');
+      return;
+    }
+    // Si existían vigencias intermedias entre desdeEf y hoyMax (p.ej. aumento cargado a mitad de la misma semana), alinearlas
+    await supabase.from('empleado_sueldos').update({monto_usd:monto,forma_pago:'fijo'})
+      .eq('empleado_id',empId).gt('desde',desdeEf).lte('desde',hoyMax);
+    var rE=await supabase.from('empleados').update({sueldo:monto,forma_pago:monto>0?'fijo':(emp.formaPago||'fijo')}).eq('id',empId).select();
+    if(rE&&rE.error){
+      if(typeof mostrarToast==='function')mostrarToast('No se pudo actualizar sueldo en ficha: '+rE.error.message,'error');
+      return;
+    }
+  }
+  audit('Sueldo fijo actualizado en Nómina',emp.nombre+' → US$ '+monto.toFixed(2)+'/mes (desde '+desdeEf+')');
+  if(typeof mostrarToast==='function'){
+    mostrarToast(monto>0?('✅ Sueldo fijo actualizado: '+emp.nombre+' ($'+fmtMon(monto)+'/mes)'):('ℹ️ '+emp.nombre+' retirado de Nómina Fija ($0/mes)'),'exito');
+  }
+}
+async function agregarEmpleadoANominaFija(){
+  var empId=gv('nm-adm-add-emp');
+  var monto=parseFloat(gv('nm-adm-add-monto'))||0;
+  if(!empId){alert('Seleccioná un empleado de la lista (o crealo primero en Empleados).');return;}
+  if(!(monto>0)){alert('Ingresá el sueldo mensual fijo en USD (mayor a 0).');return;}
+  await actualizarSueldoFijoNomina(empId,monto);
+}
+async function quitarDeNominaFija(empId){
+  var emp=(EMPLEADOS||[]).find(function(e){return String(e.id)===String(empId);});
+  if(!emp)return;
+  if(!confirm('¿Quitar a '+emp.nombre+' de Nómina Fija pasando su sueldo mensual fijo a $0?'))return;
+  await actualizarSueldoFijoNomina(empId,0);
+}
+function irADeduccionEmpleado(empId){
+  sp('deducciones');
+  setTimeout(function(){
+    if(empId&&g('ded-emp')){ sv('ded-emp',empId); try{dedPreview();}catch(_e){} }
+  },60);
 }
 function agregarNomAdm(){
   if(typeof NOM_ADM==='undefined')return;
@@ -15375,7 +15497,7 @@ function imprimirNomina(){
   var tbAdm=document.getElementById('tb-nom-adm');
   var body='<h3>Choferes</h3>'+(tbCh?'<table>'+tbCh.parentElement.innerHTML+'</table>':'<p style="color:#6b7280;font-size:12px">Sin datos de choferes</p>')+
     '<h3>Ayudantes</h3>'+(tbAy?'<table>'+tbAy.parentElement.innerHTML+'</table>':'<p style="color:#6b7280;font-size:12px">Sin datos de ayudantes</p>')+
-    (tbAdm?'<h3>Nómina Fija (Administración, Taller y Vigilancia)</h3><table>'+tbAdm.parentElement.innerHTML+'</table>':'');
+    (tbAdm?'<h3>Nómina Fija (Administración, Taller y Vigilancia)</h3><table>'+(typeof _sinControlesUI==='function'?_sinControlesUI(tbAdm.parentElement):tbAdm.parentElement.innerHTML)+'</table>':'');
   abrirImpresionPremium('Nomina Semanal',mes+' — '+sem,stats,body);
 }
 
@@ -24955,9 +25077,12 @@ async function _registrarGastoCajaChicaAuto(fecha,montoUsd,concepto){
   if(!(montoUsd>0))return;
   var tasa=(typeof getTasaFecha==='function'&&getTasaFecha(fecha,'dolar'))||TASAS.bcvDolar||cfg.tasa||1;
   var montoBs=Math.round(montoUsd*tasa*100)/100;
-  var rowDB={fecha:fecha,concepto:concepto,categoria:'Personal / Nómina',monto_bs:montoBs,tasa:tasa,monto_usd:montoUsd};
+  var rowDB={fecha:fecha,concepto:concepto,monto_bs:montoBs,tasa:tasa,monto_usd:montoUsd,con_factura:false};
   if(DB_READY&&supabase){
-    try{ await supabase.from('caja_chica').insert([rowDB]); }catch(_e){}
+    try{
+      var rCC=await supabase.from('caja_chica').insert([rowDB]).select();
+      if(rCC&&rCC.error&&typeof mostrarToast==='function')mostrarToast('Aviso caja chica: '+rCC.error.message,'error');
+    }catch(_e){console.warn('caja_chica auto:',_e&&_e.message);}
   }
   if(typeof CAJACHICA!=='undefined'&&CAJACHICA&&Array.isArray(CAJACHICA.gastos)){
     CAJACHICA.gastos.push({id:Date.now(),fecha:fecha,concepto:concepto,categoria:'Personal / Nómina',montoBs:montoBs,tasa:tasa,montoUsd:montoUsd});
@@ -25193,7 +25318,7 @@ async function guardarDeduccion(){
   sv('ded-sems','1'); sv('ded-origen','cargo_interno');
   dedPreview();
   renderDeducciones();
-  try{if(_ultimaNomina)calcNom();}catch(_e){}
+  try{calcNom();}catch(_e){}
   if(typeof mostrarToast==='function')mostrarToast('✅ Deducción registrada: se descontará automáticamente en nómina','exito');
 }
 async function cambiarEstadoDeduccion(id,nuevoEstado){
@@ -25206,7 +25331,7 @@ async function cambiarEstadoDeduccion(id,nuevoEstado){
   d.estado=nuevoEstado;
   audit('Deducción estado',d.empNombre+' · '+d.conceptoNombre+' → '+nuevoEstado);
   renderDeducciones();
-  try{if(_ultimaNomina)calcNom();}catch(_e){}
+  try{calcNom();}catch(_e){}
 }
 function elimDeduccion(id){
   var d=(DEDUCCIONES||[]).find(function(x){return String(x.id)===String(id);});
@@ -25220,7 +25345,7 @@ function elimDeduccion(id){
     DEDUCCIONES=DEDUCCIONES.filter(function(x){return String(x.id)!==String(id);});
     audit('Deducción ELIMINADA',d.empNombre+' · '+d.conceptoNombre+' -- '+mot);
     renderDeducciones();
-    try{if(_ultimaNomina)calcNom();}catch(_e){}
+    try{calcNom();}catch(_e){}
     if(typeof mostrarToast==='function')mostrarToast('🗑️ Deducción eliminada','exito');
   },{op:'del',tabla:'nomina_deducciones',col:'id',val:id});
 }
