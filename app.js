@@ -42552,7 +42552,10 @@ function reqImprimir(id){
     return;
   }
   var lineas=REQ_LIN[id]||[], ofertas=REQ_COT[id]||[];
-  var elegida=ofertas.filter(function(o){return o.elegida;})[0] || ofertas.filter(function(o){return o.recomendada;})[0] || {};
+  var elegidas=ofertas.filter(function(o){return o.elegida;});
+  var elegida=elegidas[0] || ofertas.filter(function(o){return o.recomendada;})[0] || {};
+  var provsTexto=elegidas.length>1 ? elegidas.map(function(o){ return o.proveedor+' (US$ '+Number(o.monto_usd||0).toFixed(2)+')'; }).join(' · ') : (elegida.proveedor||'—');
+  var ordenesTexto=(Array.isArray(r.ordenes_ids)&&r.ordenes_ids.length>1) ? r.ordenes_ids.map(function(o){ return (o.orden_id||'')+' ('+(o.proveedor||'')+')'; }).join(' · ') : (r.orden_id||'');
   var donde=r.cam||r.area||(r.destino==='patio'?'Patio':(r.destino==='inventario'?'Almacén':'—'));
 
   var filas=lineas.map(function(l,i){
@@ -42594,11 +42597,11 @@ function reqImprimir(id){
       '<table style="width:100%;border-collapse:collapse;background:#F7F9FB">'+
         dato('Aprobó', r.decidida_por)+
         dato('Cuándo', (typeof _rqF==='function'&&r.decidida_at)?_rqF(r.decidida_at):(r.decidida_at||'—'))+
-        dato('Proveedor elegido', elegida.proveedor)+
+        dato(elegidas.length>1?'Proveedores aprobados':'Proveedor elegido', provsTexto)+
         (elegida.num_presupuesto?dato('N° Presupuesto aprobado', elegida.num_presupuesto):'')+
         dato('Monto aprobado', monto)+
         (r.decision_nota?dato('Nota de quien firmó', r.decision_nota):'')+
-        (r.orden_id?dato('Orden que nació de este pedido', r.orden_id):'')+
+        (ordenesTexto?dato(Array.isArray(r.ordenes_ids)&&r.ordenes_ids.length>1?'Órdenes que nacieron de este pedido':'Orden que nació de este pedido', ordenesTexto):'')+
       '</table>'+
     '</div>';
 
@@ -42609,6 +42612,7 @@ function reqImprimir(id){
 }
 
 async function reqGuardarCotizaciones(id){
+  var prevsCot = (REQ_COT[id]||[]).slice();
   var cots=[];
   for(var n=1;n<=3;n++){
     var p=(gv('rc-prov'+n)||'').trim(); var m=parseFloat(gv('rc-monto'+n));
@@ -42632,7 +42636,7 @@ async function reqGuardarCotizaciones(id){
     cots.push({ clave:String(n), proveedor:p, monto_usd:m,
       dias_entrega: gv('rc-dias'+n)?parseInt(gv('rc-dias'+n)):null, nota:(gv('rc-nota'+n)||'').trim()||null,
       num_presupuesto:(gv('rc-num'+n)||'').trim()||null,
-      archivo_url:_ruta });
+      archivo_url:_ruta, lineas_precios:(function(){ var pm=prevsCot.find(function(x){return String(x.proveedor||"").trim().toLowerCase()===p.toLowerCase()&&Array.isArray(x.lineas_precios)&&x.lineas_precios.length;})||prevsCot[n-1]; return (pm&&Array.isArray(pm.lineas_precios)&&pm.lineas_precios.length)?pm.lineas_precios:null; })() });
   }
   if(!cots.length){ alert('Cargue al menos una oferta: proveedor y monto.'); return; }
   var rec = gv('rc-rec')||'1';
