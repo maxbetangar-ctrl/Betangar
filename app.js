@@ -16152,7 +16152,7 @@ function _osImprimirOrden(o){
   // El NÚMERO de la orden va UNA sola vez (arriba a la derecha, junto al membrete). Antes salía
   // cuatro veces en la misma hoja —cabecera, título, esta línea— y "Inversiones Betangar C.A."
   // tres. El papel se lee peor cuando repite lo mismo que cuando le falta algo.
-  var info='<div style="margin-bottom:10px;font-size:12px"><b>Proveedor / taller:</b> '+_mEsc(o.proveedor||'—')+(o.numPresupuesto?(' &nbsp;·&nbsp; <b>N° Presupuesto:</b> <span class="mono">'+_mEsc(o.numPresupuesto)+'</span>'):'')+(o.montoAprobado!=null?(' &nbsp;·&nbsp; <b>Monto aprobado:</b> <span class="mono" style="color:#0f4c2e;font-weight:700">US$ '+Number(o.montoAprobado).toFixed(2)+'</span>'):'')+'</div>';
+  var info='<div style="margin-bottom:10px;font-size:12px"><b>Proveedor / taller:</b> '+_mEsc(o.proveedor||'—')+(o.numPresupuesto?(' &nbsp;·&nbsp; <b>N° Presupuesto aprobado:</b> <span class="mono">'+_mEsc(o.numPresupuesto)+'</span>'):'')+(o.montoAprobado!=null?(' &nbsp;·&nbsp; <b>Monto aprobado:</b> <span class="mono" style="color:#0f4c2e;font-weight:700">US$ '+Number(o.montoAprobado).toFixed(2)+'</span>'):'')+'</div>';
   var _tabla=_sinUnidad
     ? '<table><tbody><tr><td style="font-weight:700;width:38%">Destino</td><td><b>'+
       _mEsc((o.cams||[])[0]==='INVENTARIO'?'📦 Inventario (existencia)':'🏭 Patio / uso general')+
