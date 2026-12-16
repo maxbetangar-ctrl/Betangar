@@ -15905,6 +15905,8 @@ function _osPieFirma(o){
   var cuerpo = o&&o.aprobadaPor
     ? ('<tr><td style="padding:5px 10px;color:#5B6B7C;width:34%">Aprobó</td><td style="padding:5px 10px"><b>'+_mEsc(o.aprobadaPor)+'</b></td></tr>'+
        '<tr><td style="padding:5px 10px;color:#5B6B7C">Cuándo</td><td style="padding:5px 10px"><b>'+_mEsc(o.aprobadaAt?String(o.aprobadaAt).slice(0,16).replace('T',' '):'—')+'</b></td></tr>'+
+       (o.numPresupuesto?('<tr><td style="padding:5px 10px;color:#5B6B7C">N° Presupuesto</td><td style="padding:5px 10px"><b class="mono">'+_mEsc(o.numPresupuesto)+'</b></td></tr>'):'')+
+       (o.montoAprobado!=null?('<tr><td style="padding:5px 10px;color:#5B6B7C">Monto presupuesto aprobado</td><td style="padding:5px 10px"><b class="mono" style="color:#0f4c2e">US$ '+Number(o.montoAprobado).toFixed(2)+'</b></td></tr>'):'')+
        (o.aprobadaNota?('<tr><td style="padding:5px 10px;color:#5B6B7C">Nota</td><td style="padding:5px 10px">'+_mEsc(o.aprobadaNota)+'</td></tr>'):''))
     // ⚠️ Un renglón vacío se lee como si estuviera aprobada. Se dice que NO lo está.
     : ('<tr><td colspan="2" style="padding:9px 10px;color:#991b1b;font-weight:700">SIN APROBAR'+
@@ -16150,7 +16152,7 @@ function _osImprimirOrden(o){
   // El NÚMERO de la orden va UNA sola vez (arriba a la derecha, junto al membrete). Antes salía
   // cuatro veces en la misma hoja —cabecera, título, esta línea— y "Inversiones Betangar C.A."
   // tres. El papel se lee peor cuando repite lo mismo que cuando le falta algo.
-  var info='<div style="margin-bottom:10px;font-size:12px"><b>Proveedor / taller:</b> '+_mEsc(o.proveedor||'—')+(o.numPresupuesto?(' &nbsp;·&nbsp; <b>N° Presupuesto aprobado:</b> <span class="mono">'+_mEsc(o.numPresupuesto)+'</span>'):'')+'</div>';
+  var info='<div style="margin-bottom:10px;font-size:12px"><b>Proveedor / taller:</b> '+_mEsc(o.proveedor||'—')+(o.numPresupuesto?(' &nbsp;·&nbsp; <b>N° Presupuesto:</b> <span class="mono">'+_mEsc(o.numPresupuesto)+'</span>'):'')+(o.montoAprobado!=null?(' &nbsp;·&nbsp; <b>Monto aprobado:</b> <span class="mono" style="color:#0f4c2e;font-weight:700">US$ '+Number(o.montoAprobado).toFixed(2)+'</span>'):'')+'</div>';
   var _tabla=_sinUnidad
     ? '<table><tbody><tr><td style="font-weight:700;width:38%">Destino</td><td><b>'+
       _mEsc((o.cams||[])[0]==='INVENTARIO'?'📦 Inventario (existencia)':'🏭 Patio / uso general')+
@@ -16177,6 +16179,7 @@ function _osImprimirCompra(o){
     '<tr><td style="font-weight:700;width:38%">Destino</td><td><b>'+_mEsc(destino)+'</b></td></tr>'+
     '<tr><td style="font-weight:700">Proveedor</td><td>'+(o.proveedor?_mEsc(o.proveedor):'<b style="color:#b45309">A DEFINIR (el encargado anota dónde compró)</b>')+'</td></tr>'+
     (o.numPresupuesto?('<tr><td style="font-weight:700">N° Presupuesto aprobado</td><td><b class="mono">'+_mEsc(o.numPresupuesto)+'</b></td></tr>'):'')+
+    (o.montoAprobado!=null?('<tr><td style="font-weight:700">Monto de presupuesto aprobado</td><td><b class="mono" style="color:#0f4c2e">US$ '+Number(o.montoAprobado).toFixed(2)+'</b></td></tr>'):'')+
     (o.notas?('<tr><td style="font-weight:700">Notas</td><td>'+_mEsc(o.notas)+'</td></tr>'):'')+
   '</tbody></table>';
   var pie='<p style="margin-top:14px;font-size:11px;color:#374151">Al regresar con la compra, marcá <b>✅ Hecho</b> en el sistema para registrar el <b>costo, proveedor real, foto de la factura, garantía</b> y el destino (unidad / inventario).</p>';
@@ -42058,12 +42061,12 @@ function _rqPuedeReglas(){ var r=(SESION&&SESION.rol)||''; return ['superadmin',
 //    dibuja. Un permiso que vive solo en la pantalla no es un permiso.
 function _rqPuedeAnular(r){
   if(!r) return false;
+  if(['aprobada','atendida','recibida','cerrada','anulada','rechazada','enviada'].indexOf(r.estado)>=0) return false;
+  if(r.orden_id || (Array.isArray(r.ordenes_ids) && r.ordenes_ids.length > 0)) return false;
   var rol=(SESION&&SESION.rol)||'';
   if(['admin','superadmin','directivo'].indexOf(rol)>=0) return true;
-  if(_rqPuedeCompras() && ['enviada','tomada','cotizando','espera_firma'].indexOf(r.estado)>=0) return true;
-  var yoUser=(SESION&&SESION.usuario)||'', yoNom=(SESION&&SESION.nombre)||'';
-  var mio = (yoUser && r.solicitante_usuario===yoUser) || (yoNom && r.solicitante===yoNom);
-  return !!mio && ['borrador','enviada'].indexOf(r.estado)>=0;
+  if(_rqPuedeCompras() && ['tomada','cotizando','espera_firma'].indexOf(r.estado)>=0) return true;
+  return false;
 }
 
 async function reqCargar(){
