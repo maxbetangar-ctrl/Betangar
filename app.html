@@ -1210,7 +1210,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
        Pedido por Máximo el 11/09/2026: *«la planilla y ese debe coincidir y cuando no
        coincidan debe haber un aviso y dar la opción de cambiarlo»*.
        Tres declaraciones independientes del mismo hecho:
-         1. LA PLANILLA — el papel que firma la operación (`planillas.ch/ay1/ay2/ay3`).
+         1. LA PLANILLA — el papel que firma la operación (`planillas.ch/ay1/ay2/ay3/ay4`).
          2. EL CHOFER   — lo que declaró desde el QR (`cuadrilla_dia`). Escaneó el camión:
                           la unidad es suya y no la puede inventar.
          3. EL FICHAJE  — lo que declaró cada persona con su selfie y su GPS
@@ -1325,21 +1325,32 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
   <div id="subnav-deducciones"></div>
   <div class="g2" style="margin-bottom:10px">
     <div class="card">
-      <div class="st" style="margin-bottom:10px">📉 Asignar Débito o Deducción en Sueldo</div>
+      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px">
+        <div class="st" id="ded-form-titulo">📉 Asignar Débito o Deducción en Sueldo</div>
+        <button class="btn btn-s btn-xs" id="ded-btn-cancel-edit" style="display:none" onclick="cancelarEdicionDeduccion()">✕ Cancelar edición</button>
+      </div>
+      <input type="hidden" id="ded-edit-id" value="">
       <div class="fr2">
-        <div class="fg"><label>Trabajador (cualquier cargo)</label><select class="fc" id="ded-emp"><option value="">-- Seleccionar --</option></select></div>
+        <div class="fg"><label>Trabajador (cualquier cargo)</label><select class="fc" id="ded-emp" onchange="dedPreview()"><option value="">-- Seleccionar --</option></select></div>
         <div class="fg"><label>Concepto de deducción</label><select class="fc" id="ded-concepto" onchange="dedAlCambiarConcepto()"><option value="">-- Seleccionar --</option></select></div>
       </div>
-      <div class="fr2">
+      <div class="fr3">
         <div class="fg"><label>Modalidad de descuento</label>
           <select class="fc" id="ded-modo" onchange="dedToggleModo()">
-            <option value="cuotas">En cuotas semanales (monto total ÷ semanas)</option>
+            <option value="cuotas">En cuotas semanales (total ÷ semanas)</option>
             <option value="unico">Débito único (1 sola semana)</option>
-            <option value="fijo_semanal">Monto fijo semanal recurrente ($/sem)</option>
-            <option value="porcentaje">Porcentaje semanal recurrente (% del bruto)</option>
+            <option value="fijo_semanal">Monto fijo semanal recurrente</option>
+            <option value="porcentaje">Porcentaje semanal (% del bruto)</option>
           </select>
         </div>
-        <div class="fg"><label>Fecha desde que rige</label><input type="date" class="fc" id="ded-fecha"></div>
+        <div class="fg" id="ded-col-moneda"><label>Moneda / Tasa</label>
+          <select class="fc" id="ded-moneda" onchange="dedToggleModo()">
+            <option value="USD">USD ($ — BCV Dólar)</option>
+            <option value="EUR">EUR (€ — BCV Euro)</option>
+            <option value="VES">VES (Bs fijos)</option>
+          </select>
+        </div>
+        <div class="fg"><label>Fecha desde que rige</label><input type="date" class="fc" id="ded-fecha" onchange="dedPreview()"></div>
       </div>
       <div class="fr2" id="ded-row-cuotas">
         <div class="fg"><label id="ded-lbl-monto">Monto total USD $</label><input type="number" step="0.01" class="fc" id="ded-monto" placeholder="0.00" oninput="dedPreview()" style="font-family:var(--m)"></div>
@@ -1355,10 +1366,10 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
             <option value="bnc">Pagado por Banco BNC</option>
           </select>
         </div>
-        <div class="fg"><label>Detalle / Observación</label><input class="fc" id="ded-motivo" placeholder="Ej: Dotación botas, vale de comida, daño herramienta..."></div>
+        <div class="fg"><label>Detalle / Observación</label><input class="fc" id="ded-motivo" placeholder="Ej: Póliza HCM Clínica Zulia, botas, vale..."></div>
       </div>
-      <div id="ded-preview" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:9px 11px;margin-bottom:10px;font-size:11px;color:var(--text2)">Elegí trabajador, concepto y monto para ver cómo se descontará en la nómina semanal.</div>
-      <button class="btn btn-g" style="width:100%" onclick="guardarDeduccion()">💾 Registrar Deducción / Débito</button>
+      <div id="ded-preview" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:9px 11px;margin-bottom:10px;font-size:11px;color:var(--text2)">Elegí trabajador, concepto, moneda y monto para ver cómo se descontará en la nómina semanal.</div>
+      <button class="btn btn-g" id="ded-btn-guardar" style="width:100%" onclick="guardarDeduccion()">💾 Registrar Deducción / Débito</button>
     </div>
 
     <div style="display:flex;flex-direction:column;gap:10px">
@@ -1384,7 +1395,14 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
               </select>
             </div>
           </div>
-          <div class="fr2">
+          <div class="fr3">
+            <div class="fg"><label>Moneda sugerida</label>
+              <select class="fc" id="dcon-moneda">
+                <option value="USD">USD ($)</option>
+                <option value="EUR">EUR (€ BCV)</option>
+                <option value="VES">VES (Bs)</option>
+              </select>
+            </div>
             <div class="fg"><label>Monto / % sugerido (opc.)</label><input type="number" step="0.01" class="fc" id="dcon-valor" placeholder="0" style="font-family:var(--m)"></div>
             <div class="fg"><label>Cuotas sugeridas</label><input type="number" min="1" class="fc" id="dcon-sems" value="1" style="font-family:var(--m)"></div>
           </div>
@@ -1766,10 +1784,19 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
           <div id="sg-ay2" style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px"></div>
         </div>
       </div>
-      <div class="fg">
-        <label>Ayudante 3 <span style="font-size:10px;color:var(--text3)">(si aplica)</span></label>
-        <input class="fc" id="rp-ay3" placeholder="Buscar empleado..." list="dl-ay3" oninput="valEmpField('rp-ay3','val-ay3')"><div id="val-ay3"></div>
-        <datalist id="dl-ay3"></datalist>
+      <div class="fr2">
+        <div class="fg">
+          <label>Ayudante 3 <span style="font-size:10px;color:var(--text3)">(3er trabajador interno / relevo, si aplica)</span></label>
+          <input class="fc" id="rp-ay3" placeholder="Buscar empleado..." list="dl-ay3" oninput="valEmpField('rp-ay3','val-ay3')"><div id="val-ay3"></div>
+          <datalist id="dl-ay3"></datalist>
+          <div id="sg-ay3" style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px"></div>
+        </div>
+        <div class="fg">
+          <label>Ayudante 4 <span style="font-size:10px;color:var(--text3)">(4to trabajador interno / relevo, si aplica)</span></label>
+          <input class="fc" id="rp-ay4" placeholder="Buscar empleado..." list="dl-ay4" oninput="valEmpField('rp-ay4','val-ay4')"><div id="val-ay4"></div>
+          <datalist id="dl-ay4"></datalist>
+          <div id="sg-ay4" style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px"></div>
+        </div>
       </div>
       <!-- AYUDANTES DE APOYO: los que ayudan en la recolección sin ser fijos de la unidad.
            Cobran distinto (escalón por día: 2 viajes=$2, 3 o más=$5), por eso van aparte. -->
@@ -1841,7 +1868,10 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     <button class="btn btn-s btn-sm" onclick="detectarPlanillasFaltantes()" title="Detecta números de planilla ausentes en el correlativo y permite justificar cada faltante (anulada, unidad en taller, etc.)">🔎 Faltantes</button>
     <button class="btn btn-s btn-sm" onclick="exportHistExcel()">Excel</button>
     <button class="btn btn-g btn-sm" onclick="imprimirToneladasMes()" title="Toneladas movidas mes a mes desde el primer viaje, listo para imprimir o guardar en PDF">⚖ Toneladas mes a mes</button>
-    <label class="btn btn-s btn-sm" style="cursor:pointer">Importar Excel<input type="file" id="import-file" accept=".xlsx,.xlsm,.xls" style="display:none" onchange="importarExcel(this)"></label>
+    <label class="btn btn-s btn-sm" style="cursor:pointer" title="Soporta columnas AYUDANTE 3 y AYUDANTE 4 en la fila 20 (junto a Ayudante 2 o al final) o varios nombres separados por /">Importar Excel<input type="file" id="import-file" accept=".xlsx,.xlsm,.xls" style="display:none" onchange="importarExcel(this)"></label>
+  </div>
+  <div style="font-size:10.5px;color:var(--text3);margin:-4px 0 8px;padding:5px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:7px">
+    👷 <b>Hasta 4 Ayudantes habilitados:</b> el importador lee automáticamente las columnas <b>AYUDANTE</b>, <b>AYUDANTE2</b>, <b>AYUDANTE3</b> y <b>AYUDANTE4</b> de la fila 20 (sin desfasar <i>N° Planilla</i>), varios nombres separados por <b>/</b>, o la edición directa con <b>✏</b> en cada planilla y en la ficha de <b>Unidades</b>.
   </div>
   <div class="g5" style="margin-bottom:10px">
     <div class="card card-sm"><div style="font-size:9px;color:var(--text3)">VIAJES</div><div style="font-family:var(--m);font-size:18px;font-weight:700;color:var(--green)" id="h-tv">-</div></div>
@@ -3168,6 +3198,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
         <div class="fg"><label>VIN (Numero de chasis)</label><input class="fc" id="nuc-vin" placeholder="8XR2RDH87TU000000" style="font-family:var(--m)"></div>
         <div class="fr2"><div class="fg"><label>Chofer asignado</label><input class="fc" id="nuc-chofer" placeholder="NOMBRE APELLIDO"></div><div class="fg"><label>Km actual</label><input class="fc" id="nuc-km" type="number" placeholder="0" style="font-family:var(--m)"></div></div>
         <div class="fr2"><div class="fg"><label>Ayudante 1</label><input class="fc" id="nuc-ay1" placeholder="NOMBRE APELLIDO"></div><div class="fg"><label>Ayudante 2</label><input class="fc" id="nuc-ay2" placeholder="NOMBRE APELLIDO"></div></div>
+        <div class="fr2"><div class="fg"><label>Ayudante 3 (opc.)</label><input class="fc" id="nuc-ay3" placeholder="NOMBRE APELLIDO"></div><div class="fg"><label>Ayudante 4 (opc.)</label><input class="fc" id="nuc-ay4" placeholder="NOMBRE APELLIDO"></div></div>
         <div class="fg"><label>Estado inicial</label><select class="fc" id="nuc-estado"><option value="operativo">Operativo</option><option value="taller">En Taller</option><option value="inoperativo">Inoperativo</option></select></div>
         <button class="btn btn-g" style="width:100%" onclick="agregarCamion()">✔ Agregar a la Flota</button>
         <div style="font-size:10px;color:var(--green);margin-top:6px">Al agregar, queda disponible en TODOS los modulos automaticamente.</div>
@@ -3575,7 +3606,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261216-1218"></script>
+<script src="app.js?v=20261216-imau-ay4"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">

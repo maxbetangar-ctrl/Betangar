@@ -232,9 +232,9 @@ body{background:#0f1923;color:#fff;font-family:-apple-system,BlinkMacSystemFont,
 <div class="error-screen" id="cuadrilla-gate" style="display:none">
   <div class="error-icon">👥</div>
   <div class="error-title" style="color:#7dc941">¿Quiénes van con usted hoy?</div>
-  <div class="error-msg" id="cq-sub" style="margin-bottom:12px">Hasta 4. Si anda solo, toque <b>Listo</b>.</div>
+  <div class="error-msg" id="cq-sub" style="margin-bottom:12px">Hasta 4 ayudantes (Betangar o IMAU). Si anda solo, toque <b>Listo</b>.</div>
   <div id="cq-elegidos" style="width:82%;max-width:320px;margin-bottom:8px"></div>
-  <input id="cq-buscar" oninput="cqFiltrar()" placeholder="Busque al ayudante…" autocomplete="off" style="width:82%;max-width:320px;padding:12px;font-size:16px;border-radius:12px;border:1px solid #2a3f52;background:#0f1a24;color:#fff;margin-bottom:8px;box-sizing:border-box">
+  <input id="cq-buscar" oninput="cqFiltrar()" placeholder="Busque al ayudante (o escriba IMAU)…" autocomplete="off" style="width:82%;max-width:320px;padding:12px;font-size:16px;border-radius:12px;border:1px solid #2a3f52;background:#0f1a24;color:#fff;margin-bottom:8px;box-sizing:border-box">
   <div id="cq-lista" style="width:82%;max-width:320px;max-height:30vh;overflow-y:auto;margin-bottom:10px"></div>
   <button id="cq-btn" onclick="cqGuardar()" style="width:82%;max-width:320px;padding:14px;font-size:16px;font-weight:700;border:none;border-radius:12px;background:#7dc941;color:#04240a;cursor:pointer">Listo</button>
   <div id="cq-error" style="color:#ef6060;font-size:13px;margin-top:10px;min-height:16px"></div>
@@ -1725,7 +1725,10 @@ function cqTraerDelDia(soloHeader){
     supabase.rpc('cuadrilla_del_dia', { p_cam: cam, p_turno: CL_TURNO }).then(function(r){
       if(!(r && !r.error && Array.isArray(r.data) && r.data.length)) return;
       CQ_SEL = r.data.filter(function(x){ return x.rol==='ayudante'; })
-                     .map(function(x){ return {id:x.empleado_id, nombre:x.nombre, cargo:x.cargo}; })
+                     .map(function(x){
+                       var hit = CHOFERES_LISTA.find(function(c){ return c.id===x.empleado_id; });
+                       return {id:x.empleado_id, nombre:x.nombre, cargo:x.cargo, imau:!!(hit&&hit.imau)};
+                     })
                      .slice(0,CQ_MAX);
       if(soloHeader) pintarCuadrilla(); else cqRender();
     }, function(){});
@@ -1735,12 +1738,14 @@ function cqTraerDelDia(soloHeader){
 function cqFiltrar(){ cqRender(); }
 
 function cqRender(){
+  var _imauBadge = '<span style="font-size:10px;padding:1px 6px;border-radius:6px;background:rgba(168,85,247,.2);color:#d8b4fe;border:1px solid rgba(168,85,247,.45);margin-left:6px;font-weight:700;vertical-align:middle">IMAU</span>';
   var cont = document.getElementById('cq-elegidos');
   if(cont){
     cont.innerHTML = CQ_SEL.length
       ? CQ_SEL.map(function(a,i){
+          var esIm = !!a.imau || !!(CHOFERES_LISTA.find(function(c){ return c.id===a.id && c.imau; }));
           return '<div style="display:flex;align-items:center;gap:8px;background:rgba(125,201,65,.13);border:1px solid rgba(125,201,65,.5);border-radius:10px;padding:9px 11px;margin-bottom:5px;text-align:left">'
-            + '<div style="flex:1;color:#fff;font-size:14px;font-weight:600">'+((a.nombre||'').replace(/</g,'&lt;'))+'</div>'
+            + '<div style="flex:1;color:#fff;font-size:14px;font-weight:600">'+((a.nombre||'').replace(/</g,'&lt;'))+(esIm?_imauBadge:'')+'</div>'
             + '<div onclick="cqQuitar('+i+')" style="color:#ef6060;font-size:18px;font-weight:700;cursor:pointer;padding:0 4px" title="Quitar">×</div></div>';
         }).join('')
       : '<div style="color:rgba(255,255,255,.35);font-size:12px;padding:4px 0">Todavía no eligió a nadie.</div>';
@@ -1758,20 +1763,23 @@ function cqRender(){
   //    del IMAU con el cargo VACÍO en su ficha, no aparecía en la lista y NO HABÍA FORMA de
   //    declararlo — cero apariciones en `cuadrilla_dia` desde que existe la tabla.
   // 📌 Que a una persona se la pueda nombrar no puede depender de cómo alguien escribió su
-  //    cargo. Los ayudantes siguen saliendo primero, que es lo que el chofer busca; el resto
-  //    queda abajo y alcanzable —en el aseo un chofer de relevo sale de ayudante—.
-  var _esAyu = function(c){ return /ayudante/i.test(c.cargo||''); };
+  //    cargo. Los ayudantes (Betangar e IMAU) salen primero; el resto queda abajo y alcanzable.
+  var _esAyu = function(c){ return /ayudante/i.test(c.cargo||'') || !!c.imau; };
   var base = CHOFERES_LISTA.slice().sort(function(a,b){
     var d = (_esAyu(b)?1:0) - (_esAyu(a)?1:0);
     return d !== 0 ? d : String(a.nombre||'').localeCompare(String(b.nombre||''));
   });
   var yaId = CQ_SEL.map(function(a){ return a.id; });
-  var arr = base.filter(function(c){ return c.id!==CHOFER_ID && yaId.indexOf(c.id)<0 && (!q || _norm(c.nombre).indexOf(q)>=0); });
+  var arr = base.filter(function(c){
+    if(c.id===CHOFER_ID || yaId.indexOf(c.id)>=0) return false;
+    if(!q) return true;
+    return _norm(c.nombre).indexOf(q)>=0 || (c.imau && 'IMAU'.indexOf(q)>=0);
+  });
   if(!arr.length){ el.innerHTML='<div style="color:rgba(255,255,255,.5);font-size:13px;text-align:center;padding:10px">Sin coincidencias.</div>'; return; }
-  el.innerHTML = arr.slice(0,60).map(function(c){
+  el.innerHTML = arr.slice(0,150).map(function(c){
     var idEsc = String(c.id).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
-    return '<div onclick="cqAgregar(\''+idEsc+'\')" style="padding:10px 12px;border-radius:10px;border:1px solid #2a3f52;background:#0f1a24;color:#fff;font-size:14px;font-weight:600;margin-bottom:5px;cursor:pointer;text-align:left">'
-      + ((c.nombre||'').replace(/</g,'&lt;')) + '</div>';
+    return '<div onclick="cqAgregar(\''+idEsc+'\')" style="padding:10px 12px;border-radius:10px;border:1px solid '+(c.imau?'rgba(168,85,247,.4)':'#2a3f52')+';background:#0f1a24;color:#fff;font-size:14px;font-weight:600;margin-bottom:5px;cursor:pointer;text-align:left">'
+      + ((c.nombre||'').replace(/</g,'&lt;')) + (c.imau?_imauBadge:'') + '</div>';
   }).join('');
 }
 
@@ -1779,7 +1787,7 @@ function cqAgregar(id){
   if(CQ_SEL.length >= CQ_MAX) return;
   for(var i=0;i<CHOFERES_LISTA.length;i++){
     if(CHOFERES_LISTA[i].id===id){
-      CQ_SEL.push({ id:id, nombre:CHOFERES_LISTA[i].nombre, cargo:CHOFERES_LISTA[i].cargo });
+      CQ_SEL.push({ id:id, nombre:CHOFERES_LISTA[i].nombre, cargo:CHOFERES_LISTA[i].cargo, imau:!!CHOFERES_LISTA[i].imau });
       break;
     }
   }
