@@ -77,7 +77,7 @@ ok('pedir ISLR a una factura que sólo tiene IVA se rechaza',
 // ── 5. Cada papel habla de lo suyo ──────────────────────────────────────────
 const htmlIva = R.retHtmlIVA(d571, '20260900000571');
 ok('el de IVA lleva su título',        htmlIva.indexOf('IMPUESTO AL VALOR AGREGADO') > -1);
-ok('el de IVA cita la Providencia',    htmlIva.indexOf('SNAT/2015/0049') > -1);
+ok('el de IVA cita la Providencia vigente', htmlIva.indexOf('SNAT/2025/000054') > -1);
 ok('el de IVA NO habla de ISLR',       htmlIva.indexOf('I.S.L.R') === -1);
 ok('el de IVA lleva el nº de control', htmlIva.indexOf('00-00000346') > -1);
 ok('el de IVA lleva el RIF del sujeto',htmlIva.indexOf('V-16877824-0') > -1);
@@ -95,7 +95,7 @@ const dIslr = {
 const htmlIslr = R.retHtmlISLR(dIslr, '2026100000000199');
 ok('el de ISLR lleva su título',       htmlIslr.indexOf('RETENCIONES VARIAS DE I.S.L.R') > -1);
 ok('el de ISLR lleva el sustraendo',   htmlIslr.indexOf('Sustraendo') > -1);
-ok('el de ISLR NO cita la Providencia del IVA', htmlIslr.indexOf('SNAT/2015/0049') === -1);
+ok('el de ISLR NO cita la Providencia del IVA', htmlIslr.indexOf('SNAT/2025/000054') === -1);
 ok('el de ISLR lleva «Firma y Sello»', htmlIslr.indexOf('Firma y Sello') > -1);
 eq('el ISLR retenido como en el papel', R.retBs(dIslr.ret_islr_bs), '6.925,66');
 

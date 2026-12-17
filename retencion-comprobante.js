@@ -146,151 +146,178 @@ function retProblemas(d, tipo) {
   return p;
 }
 
-// ── Estilos comunes a los dos formularios ────────────────────────────────────
+// ── Estilos comunes a los dos formularios (Diseño Corporativo Marca Blanca) ──
 var RET_CSS =
   '@page{size:letter landscape;margin:10mm}' +
-  'body{font-family:Arial,Helvetica,sans-serif;font-size:9px;color:#000;margin:0}' +
-  '.t{width:100%;border-collapse:collapse;table-layout:fixed}' +
-  '.t td,.t th{border:1px solid #000;padding:3px 4px;vertical-align:top}' +
-  '.lbl{font-size:7.5px;color:#000}' +
-  '.val{font-size:10px;font-weight:700}' +
-  '.c{text-align:center}.r{text-align:right}' +
-  '.tit{text-align:center;font-size:12px;font-weight:700;margin:2px 0 4px}' +
-  '.legal{font-size:6.5px;text-align:justify;line-height:1.25;margin:4px 0}' +
-  '.num{font-family:"Courier New",monospace}' +
-  // Aire sobre las firmas: ahí va el sello de la empresa, que se estampa encima
-  // de la raya. Sin espacio, el sello se achica o pisa la tabla.
-  '.firmas{width:100%;margin-top:120px}' +
-  '.firmas td{text-align:center;font-size:8px;padding-top:2px;width:50%}' +
-  '.raya{border-top:1px solid #000;width:62%;margin:0 auto 3px}' +
-  // El sello va ENCIMA de la raya, como se estampa a mano: la cruza, no se
-  // apoya arriba. La celda es el ancla (`position:relative`) y el alto manda
-  // sobre el ancho para que el PNG no se deforme — 445×333, con transparencia,
-  // así que la raya se sigue viendo por debajo.
-  //
-  // ⛔ EL ALTO DE LA CAJA NO ES EL ALTO DEL SELLO. El PNG trae 85 px
-  //    transparentes arriba y 72 abajo (medido): la TINTA ocupa de 85 a 261 de
-  //    333. Con la caja apoyada justo sobre la raya, el sello quedaba flotando
-  //    ~1 cm por encima y la hoja parecía un logo suelto, no una firma. Por eso
-  //    la caja BAJA 32 px por debajo de la raya: ahí es donde la tinta la cruza.
-  //    Se vio mirando el PNG renderizado, no en las medidas — que daban verde.
-  //    [[norma-una-pantalla-se-revisa-en-una-pantalla]]
+  '*{box-sizing:border-box}' +
+  'body{font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,Arial,Helvetica,sans-serif;font-size:9px;color:#0f172a;background:#fff;margin:0;padding:10px 14px}' +
+  '.top-bar{height:5px;border-radius:3px;background:linear-gradient(90deg,var(--corp) 0%,#0d7a8c 60%,var(--corp2) 100%);margin-bottom:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+  '.hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:10px}' +
+  '.brand{display:flex;align-items:center;gap:12px;max-width:58%}' +
+  '.brand img{height:50px;width:auto;object-fit:contain}' +
+  '.brand-txt h1{font-size:13.5px;font-weight:800;color:var(--corp);margin:0 0 2px;letter-spacing:.3px}' +
+  '.brand-txt .rif{font-family:"Consolas","Courier New",monospace;font-size:10px;font-weight:700;color:#1e293b}' +
+  '.brand-txt .dir{font-size:8px;color:#475569;margin-top:2px;line-height:1.25}' +
+  '.doc-box{border:1.5px solid var(--corp);border-radius:8px;overflow:hidden;min-width:340px;background:#fff}' +
+  '.doc-box-hdr{background:var(--corp);color:#fff;padding:4px 10px;font-size:8.5px;font-weight:700;letter-spacing:.4px;text-align:center;text-transform:uppercase;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+  '.doc-num{text-align:center;padding:6px 10px 4px;font-family:"Consolas","Courier New",monospace;font-size:15px;font-weight:800;color:var(--corp);letter-spacing:1px;border-bottom:1px solid #cbd5e1;background:var(--tint);-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+  '.doc-meta{display:grid;grid-template-columns:1fr 1fr 1.15fr;font-size:8px}' +
+  '.doc-meta>div{padding:4px 6px;text-align:center;border-right:1px solid #cbd5e1}' +
+  '.doc-meta>div:last-child{border-right:none}' +
+  '.doc-meta .k{display:block;color:#475569;text-transform:uppercase;font-size:6.8px;font-weight:600;margin-bottom:1px}' +
+  '.doc-meta .v{font-weight:700;font-size:8.8px;color:#0f172a}' +
+  '.legal{font-size:6.8px;color:#475569;text-align:justify;line-height:1.3;padding:4px 9px;background:#f8fafc;border-left:3px solid #cbd5e1;border-radius:0 4px 4px 0;margin:0 0 9px;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+  '.parties{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}' +
+  '.card{border:1px solid #cbd5e1;border-left:3.5px solid var(--corp);border-radius:6px;padding:7px 11px;background:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+  '.card.prov{border-left-color:var(--corp2)}' +
+  '.card-title{font-size:7.2px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:var(--corp);margin-bottom:4px}' +
+  '.card.prov .card-title{color:#1b6e30}' +
+  '.card-name{font-size:11px;font-weight:800;color:#0f172a;margin-bottom:2px}' +
+  '.card-row{font-size:8.2px;color:#334155;line-height:1.3}' +
+  '.card-row b{color:#0f172a}' +
+  '.t{width:100%;border-collapse:collapse;table-layout:fixed;font-size:8.3px;margin-bottom:9px}' +
+  '.t th{background:var(--tint);color:var(--corp);font-weight:700;font-size:7.2px;text-transform:uppercase;letter-spacing:.2px;border:1px solid #cbd5e1;padding:5px 4px;text-align:center;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+  '.t td{border:1px solid #cbd5e1;padding:5px 4px;vertical-align:middle;color:#0f172a}' +
+  '.t tr.tot td{background:#f8fafc;font-weight:800;border-top:1.5px solid var(--corp);-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+  '.ret-col{background:var(--tint2)!important;color:#14532d!important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+  '.c{text-align:center}.r{text-align:right}.num{font-family:"Consolas","Courier New",monospace}' +
+  '.summary-row{display:flex;justify-content:space-between;align-items:center;gap:14px;margin-bottom:10px}' +
+  '.legal-foot{font-size:7px;color:#475569;line-height:1.35;max-width:66%}' +
+  '.total-pill{border:1.5px solid var(--corp2);background:var(--tint2);border-radius:7px;padding:6px 14px;text-align:right;min-width:235px;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+  '.total-pill .lbl{font-size:7.2px;font-weight:700;text-transform:uppercase;letter-spacing:.4px;color:#166534}' +
+  '.total-pill .amt{font-family:"Consolas","Courier New",monospace;font-size:14px;font-weight:800;color:#14532d;margin-top:1px}' +
+  // Aire sobre las firmas: ahí va el sello de la empresa, que se estampa encima de la raya.
+  '.firmas{width:100%;margin-top:96px;border-collapse:collapse}' +
+  '.firmas td{text-align:center;font-size:8px;padding-top:3px;width:50%;color:#1e293b;border:none}' +
+  '.raya{border-top:1.2px solid #334155;width:62%;margin:0 auto 4px}' +
   '.firmas td.sellada{position:relative}' +
-  '.sello{position:absolute;left:50%;top:-112px;transform:translateX(-50%);' +
-    'height:150px;width:auto;pointer-events:none}' +
-  // ⛔ Que se imprima el fondo del PNG: sin esto, algunos navegadores sacan el
-  //    sello en blanco al imprimir «sin gráficos de fondo».
-  '@media print{body{margin:0}.sello{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
+  '.sello{position:absolute;left:50%;top:-116px;transform:translateX(-50%);height:128px;width:auto;pointer-events:none}' +
+  '@media print{body{margin:0;padding:0}.sello,.top-bar,.doc-box-hdr,.doc-num,.t th,.ret-col,.total-pill{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
 
-function retCabecera(d, titulo, numero, etiquetaNum) {
-  var per = String(d.fecha || '').slice(0, 7).split('-');
-  return '' +
-  '<div class="tit">' + titulo + '</div>' +
-  '<table class="t">' +
-    '<tr>' +
-      '<td style="width:58%"><span class="lbl">' + etiquetaNum + '</span><br>' +
-        '<span class="val num">' + retEsc(numero) + '</span></td>' +
-      '<td style="width:21%"><span class="lbl">FECHA DE EMISIÓN</span><br>' +
-        '<span class="val">' + retFecha(d.fecha_emision || d.fecha) + '</span></td>' +
-      '<td style="width:21%"><span class="lbl">Período Fiscal</span><br>' +
-        '<span class="val">AÑO: ' + per[0] + ' / MES: ' + (per[1] || '') + '</span></td>' +
-    '</tr>' +
-    '<tr>' +
-      '<td><span class="lbl">Nombre o Razón Social del Agente de Retención</span><br>' +
-        '<span class="val">' + retEsc(d.agente_nombre) + '</span></td>' +
-      '<td colspan="2"><span class="lbl">RIF del Agente de Retención</span><br>' +
-        '<span class="val num">' + retEsc(retRevisarRif(d.agente_rif).formateado || d.agente_rif) + '</span></td>' +
-    '</tr>' +
-    '<tr><td colspan="3"><span class="lbl">Dirección Fiscal del Agente de Retención</span><br>' +
-      '<span class="val">' + retEsc(d.agente_direccion) + '</span></td></tr>' +
-    '<tr>' +
-      '<td><span class="lbl">Nombre o Razón Social del Sujeto Retenido</span><br>' +
-        '<span class="val">' + retEsc(d.prov_nombre) + '</span></td>' +
-      '<td colspan="2"><span class="lbl">RIF del Sujeto Retenido</span><br>' +
-        '<span class="val num">' + retEsc(retRevisarRif(d.prov_rif).formateado || d.prov_rif) + '</span></td>' +
-    '</tr>' +
-  '</table>';
+function _retCorpVars(d) {
+  var c1 = (d && d.color_primario) || '#12344d';
+  var c2 = (d && d.color_secundario) || '#2e9e49';
+  return '--corp:' + retEscAttr(c1) + ';--corp2:' + retEscAttr(c2) + ';--tint:#f1f6f9;--tint2:#eef8f1';
 }
 
-/**
- * Las dos rayas del pie. Si viene `sello` (dataURL del PNG), se estampa sobre
- * la del AGENTE DE RETENCIÓN — la izquierda —, que es la que firma Betangar.
- *
- * ⛔ NUNCA sobre la del sujeto retenido: esa raya la firma el proveedor cuando
- *    recibe el comprobante. Estamparla sería firmar por él.
- *
- * ⛔ Y el sello no se inventa: si no vino, la raya sale vacía para firmar a
- *    mano. Un comprobante sin sello es un comprobante que falta sellar; un
- *    hueco gris que insinúe un sello sería decir que ya está firmado.
- */
+function retCabecera(d, titulo, numero, meta1Lbl, meta1Val, meta3Val, subProv) {
+  var logoHtml = (d && d.logo) ? '<img src="' + retEscAttr(d.logo) + '" alt="">' : '';
+  var rifAg = retRevisarRif(d.agente_rif).formateado || d.agente_rif;
+  var rifPr = retRevisarRif(d.prov_rif).formateado || d.prov_rif;
+  var fechaEnt = retFecha(d.fecha_entrega || d.fecha_emision || d.fecha);
+  return '' +
+  '<div class="top-bar"></div>' +
+  '<div class="hdr">' +
+    '<div class="brand">' + logoHtml +
+      '<div class="brand-txt">' +
+        '<h1>' + retEsc(d.agente_nombre) + '</h1>' +
+        '<div class="rif">RIF: ' + retEsc(rifAg) + '</div>' +
+        '<div class="dir">' + retEsc(d.agente_direccion) + (d.ciudad ? (' · ' + retEsc(d.ciudad.toUpperCase())) : '') + '</div>' +
+      '</div>' +
+    '</div>' +
+    '<div class="doc-box">' +
+      '<div class="doc-box-hdr">' + titulo + '</div>' +
+      '<div class="doc-num">' + retEsc(numero) + '</div>' +
+      '<div class="doc-meta">' +
+        '<div><span class="k">' + meta1Lbl + '</span><span class="v">' + retEsc(meta1Val) + '</span></div>' +
+        '<div><span class="k">Fecha Entrega</span><span class="v">' + retEsc(fechaEnt) + '</span></div>' +
+        '<div><span class="k">Período Fiscal</span><span class="v">' + retEsc(meta3Val) + '</span></div>' +
+      '</div>' +
+    '</div>' +
+  '</div>' +
+  '<div class="parties">' +
+    '<div class="card">' +
+      '<div class="card-title">Agente de Retención</div>' +
+      '<div class="card-name">' + retEsc(d.agente_nombre) + '</div>' +
+      '<div class="card-row"><b>RIF:</b> <span class="num">' + retEsc(rifAg) + '</span></div>' +
+      '<div class="card-row"><b>Domicilio Fiscal:</b> ' + retEsc(d.agente_direccion) + '</div>' +
+    '</div>' +
+    '<div class="card prov">' +
+      '<div class="card-title">Sujeto Retenido (Proveedor)</div>' +
+      '<div class="card-name">' + retEsc(d.prov_nombre) + '</div>' +
+      '<div class="card-row"><b>RIF:</b> <span class="num">' + retEsc(rifPr) + '</span></div>' +
+      '<div class="card-row">' + subProv + '</div>' +
+    '</div>' +
+  '</div>';
+}
+
 function retFirmas(izq, der, sello) {
   var img = sello ? '<img class="sello" src="' + retEscAttr(sello) + '" alt="">' : '';
   return '<table class="firmas"><tr>' +
-    '<td' + (sello ? ' class="sellada"' : '') + '>' + img + '<div class="raya"></div>' + izq + '</td>' +
-    '<td><div class="raya"></div>' + der + '</td>' +
+    '<td' + (sello ? ' class="sellada"' : '') + '>' + img + '<div class="raya"></div><b>' + izq + '</b></td>' +
+    '<td><div class="raya"></div><b>' + der + '</b></td>' +
   '</tr></table>';
 }
 
 // ── Comprobante de retención de IVA ──────────────────────────────────────────
 function retHtmlIVA(d, numero) {
   var tipoDoc = d.tipo_doc_fiscal || '01';
+  var per = String(d.fecha || '').slice(0, 7).split('-');
   var base = Number(d.base_bs || 0), iva = Number(d.iva_bs || 0), ret = Number(d.ret_iva_bs || 0);
   var total = Number(d.total_bs || 0) || (base + iva);
+  var retPct = Number(d.ret_iva_pct || (iva > 0 ? Math.round((ret / iva) * 100) : 75));
   return '<!DOCTYPE html><html><head><meta charset="UTF-8">' +
-  '<title>Retención IVA ' + retEsc(numero) + '</title><style>' + RET_CSS + '</style></head><body>' +
+  '<title>Retención IVA ' + retEsc(numero) + '</title><style>' + RET_CSS + '</style></head>' +
+  '<body style="' + _retCorpVars(d) + '">' +
+  retCabecera(
+    d,
+    'COMPROBANTE DE RETENCIÓN DEL IMPUESTO AL VALOR AGREGADO I.V.A.',
+    numero,
+    'Fecha Emisión',
+    retFecha(d.fecha_emision || d.fecha),
+    'AÑO: ' + per[0] + ' / MES: ' + (per[1] || ''),
+    '<b>Tipo de Operación:</b> ' + retEsc(tipoDoc) + ' — Registro · Factura de Compra'
+  ) +
   '<div class="legal">Decreto con Rango, Valor y Fuerza de Ley de Reforma de la Ley de Impuesto al Valor Agregado ' +
-    'Nº 1.436 del 17 de Noviembre de 2014. <b>Artículo 11:</b> "La Administración Tributaria podrá designar como ' +
-    'responsable del pago del impuesto, en calidad de agente de retención, a quienes por sus funciones públicas o ' +
-    'por razón de sus actividades privadas intervengan en operaciones gravadas con el impuesto establecido en este ' +
-    'Decreto con Rango, Valor y Fuerza de Ley. (...)"</div>' +
-  retCabecera(d, 'COMPROBANTE DE RETENCIÓN DEL IMPUESTO AL VALOR AGREGADO I.V.A.',
-              numero, 'NÚMERO DE COMPROBANTE') +
-  '<table class="t" style="margin-top:4px">' +
+    '(<b>Artículo 11</b>) y <b>Providencia Administrativa N° SNAT/2025/000054</b> (Gaceta Oficial N° 43.171 del 16/07/2025, ' +
+    'Art. 16), mediante la cual se designan a los Sujetos Pasivos Especiales como Agentes de Retención del I.V.A.</div>' +
+  '<table class="t">' +
     '<tr>' +
-      '<th style="width:4%" class="c lbl">No.</th>' +
-      '<th style="width:10%" class="c lbl">Fecha del Documento</th>' +
-      '<th style="width:12%" class="c lbl">Número de Factura</th>' +
-      '<th style="width:12%" class="c lbl">Número de Control</th>' +
-      '<th style="width:9%" class="c lbl">Número N/D</th>' +
-      '<th style="width:9%" class="c lbl">Número N/C</th>' +
-      '<th style="width:8%" class="c lbl">Tipo Doc.</th>' +
-      '<th style="width:12%" class="c lbl">Base Imponible</th>' +
-      '<th style="width:12%" class="c lbl">Monto I.V.A.</th>' +
-      '<th style="width:12%" class="c lbl">I.V.A. Retenido</th>' +
+      '<th style="width:3.5%">N°</th>' +
+      '<th style="width:8.5%">Fecha Doc.</th>' +
+      '<th style="width:9.5%">N° Factura</th>' +
+      '<th style="width:10.5%">N° Control</th>' +
+      '<th style="width:5.5%">N/D</th>' +
+      '<th style="width:5.5%">N/C</th>' +
+      '<th style="width:4.5%">Tipo</th>' +
+      '<th style="width:11.5%">Total Compra c/IVA</th>' +
+      '<th style="width:8%">Sin Crédito</th>' +
+      '<th style="width:11%">Base Imponible</th>' +
+      '<th style="width:5.5%">% Alíc.</th>' +
+      '<th style="width:10%">Monto I.V.A.</th>' +
+      '<th style="width:5.5%">% Ret.</th>' +
+      '<th style="width:11%">I.V.A. Retenido</th>' +
     '</tr>' +
     '<tr>' +
       '<td class="c num">1</td>' +
       '<td class="c num">' + retFecha(d.fecha) + '</td>' +
       '<td class="c num">' + retEsc(d.nro_factura) + '</td>' +
       '<td class="c num">' + retEsc(d.num_control) + '</td>' +
-      '<td class="c num">' + retEsc(d.num_nd || '') + '</td>' +
-      '<td class="c num">' + retEsc(d.num_nc || '') + '</td>' +
+      '<td class="c num">' + retEsc(d.num_nd || '—') + '</td>' +
+      '<td class="c num">' + retEsc(d.num_nc || '—') + '</td>' +
       '<td class="c num">' + retEsc(tipoDoc) + '</td>' +
-      '<td class="r num">' + retBs(base) + '</td>' +
-      '<td class="r num">' + retBs(iva) + '</td>' +
-      '<td class="r num">' + retBs(ret) + '</td>' +
-    '</tr>' +
-    '<tr><td colspan="7" class="r lbl"><b>TOTALES</b></td>' +
-      '<td class="r num"><b>' + retBs(base) + '</b></td>' +
-      '<td class="r num"><b>' + retBs(iva) + '</b></td>' +
-      '<td class="r num"><b>' + retBs(ret) + '</b></td></tr>' +
-  '</table>' +
-  '<table class="t" style="margin-top:4px;width:62%">' +
-    '<tr>' +
-      '<th class="c lbl">Total Compra con I.V.A.</th>' +
-      '<th class="c lbl">Compras sin crédito</th>' +
-      '<th class="c lbl">% Alícuota</th>' +
-      '<th class="c lbl">Base Imponible</th>' +
-    '</tr>' +
-    '<tr>' +
       '<td class="r num">' + retBs(total) + '</td>' +
       '<td class="r num">' + retBs(d.compras_sin_credito || 0) + '</td>' +
-      '<td class="r num">' + retBs(d.iva_pct || 0) + '</td>' +
       '<td class="r num">' + retBs(base) + '</td>' +
+      '<td class="c num">' + (Number(d.iva_pct || 0)) + '%</td>' +
+      '<td class="r num">' + retBs(iva) + '</td>' +
+      '<td class="c num">' + retPct + '%</td>' +
+      '<td class="r num ret-col">' + retBs(ret) + '</td>' +
     '</tr>' +
+    '<tr class="tot"><td colspan="7" class="r">TOTALES (Bs.)</td>' +
+      '<td class="r num">' + retBs(total) + '</td>' +
+      '<td class="r num">' + retBs(d.compras_sin_credito || 0) + '</td>' +
+      '<td class="r num">' + retBs(base) + '</td>' +
+      '<td class="c">—</td>' +
+      '<td class="r num">' + retBs(iva) + '</td>' +
+      '<td class="c">—</td>' +
+      '<td class="r num ret-col">' + retBs(ret) + '</td></tr>' +
   '</table>' +
-  '<div class="legal">Este comprobante se emite según lo establecido en el Artículo Nº 16 de la Providencia ' +
-    'SNAT/2015/0049 de fecha 14/07/2015, publicada en Gaceta Oficial Nº 40.720 del 10 de Agosto de 2015.</div>' +
+  '<div class="summary-row">' +
+    '<div class="legal-foot"><b>Base Legal:</b> Comprobante emitido según lo establecido en el Artículo 16 de la ' +
+      'Providencia Administrativa N° SNAT/2025/000054 (Gaceta Oficial N° 43.171 del 16/07/2025).</div>' +
+    '<div class="total-pill"><div class="lbl">Total I.V.A. Retenido</div><div class="amt">Bs. ' + retBs(ret) + '</div></div>' +
+  '</div>' +
   retFirmas('Agente de Retención (Fecha de Entrega)', 'Sujeto Retenido (Fecha de Recepción)', d.sello) +
   '</body></html>';
 }
@@ -302,58 +329,52 @@ function retHtmlISLR(d, numero) {
   var sus = Number(d.sustraendo_bs || 0);
   var ret = Number(d.ret_islr_bs || 0);
   return '<!DOCTYPE html><html><head><meta charset="UTF-8">' +
-  '<title>Retención ISLR ' + retEsc(numero) + '</title><style>' + RET_CSS + '</style></head><body>' +
-  '<div class="tit">COMPROBANTE DE RETENCIONES VARIAS DE I.S.L.R.</div>' +
+  '<title>Retención ISLR ' + retEsc(numero) + '</title><style>' + RET_CSS + '</style></head>' +
+  '<body style="' + _retCorpVars(d) + '">' +
+  retCabecera(
+    d,
+    'COMPROBANTE DE RETENCIONES VARIAS DE I.S.L.R.',
+    numero,
+    'Lugar y Fecha',
+    (d.ciudad ? (d.ciudad.toUpperCase() + ', ') : '') + retFecha(d.fecha_emision || d.fecha),
+    'Año: ' + per[0] + ' / Mes: ' + (RET_MESES[Number(per[1])] || ''),
+    '<b>Concepto:</b> Servicios / Contratación (Decreto N° 1.808)'
+  ) +
+  '<div class="legal">Comprobante emitido en cumplimiento del <b>Artículo 24 del Decreto N° 1.808</b> ' +
+    '(Reglamento Parcial de la Ley de Impuesto Sobre la Renta en Materia de Retenciones).</div>' +
   '<table class="t">' +
     '<tr>' +
-      '<td style="width:58%"><span class="lbl">Número de Comprobante</span><br>' +
-        '<span class="val num">' + retEsc(numero) + '</span></td>' +
-      '<td style="width:21%"><span class="lbl">Lugar y Fecha</span><br>' +
-        '<span class="val">' + retEsc((d.ciudad || '').toUpperCase()) + ', ' + retFecha(d.fecha_emision || d.fecha) + '</span></td>' +
-      '<td style="width:21%"><span class="lbl">Período Fiscal</span><br>' +
-        '<span class="val">Año: ' + per[0] + ' / Mes: ' + (RET_MESES[Number(per[1])] || '') + '</span></td>' +
-    '</tr>' +
-    '<tr>' +
-      '<td><span class="lbl">Nombre o Razón Social del Agente de Retención</span><br>' +
-        '<span class="val">' + retEsc(d.agente_nombre) + '</span></td>' +
-      '<td colspan="2"><span class="lbl">RIF del Agente de Retención</span><br>' +
-        '<span class="val num">' + retEsc(retRevisarRif(d.agente_rif).formateado || d.agente_rif) + '</span></td>' +
-    '</tr>' +
-    '<tr><td colspan="3"><span class="lbl">Dirección Fiscal del Agente de Retención</span><br>' +
-      '<span class="val">' + retEsc(d.agente_direccion) + '</span></td></tr>' +
-    '<tr>' +
-      '<td><span class="lbl">Nombre o Razón Social del Sujeto Retenido</span><br>' +
-        '<span class="val">' + retEsc(d.prov_nombre) + '</span></td>' +
-      '<td colspan="2"><span class="lbl">RIF del Sujeto Retenido</span><br>' +
-        '<span class="val num">' + retEsc(retRevisarRif(d.prov_rif).formateado || d.prov_rif) + '</span></td>' +
-    '</tr>' +
-  '</table>' +
-  '<table class="t" style="margin-top:4px">' +
-    '<tr>' +
-      '<th style="width:12%" class="c lbl">Fecha del Documento</th>' +
-      '<th style="width:13%" class="c lbl">Número de Factura</th>' +
-      '<th style="width:12%" class="c lbl">Número de Nota de Débito</th>' +
-      '<th style="width:13%" class="c lbl">Número de Control</th>' +
-      '<th style="width:10%" class="c lbl">Tipo de Doc.</th>' +
-      '<th style="width:14%" class="c lbl">Base Afectada</th>' +
-      '<th style="width:8%" class="c lbl">% de Retención</th>' +
-      '<th style="width:9%" class="c lbl">Sustraendo</th>' +
-      '<th style="width:14%" class="c lbl">I.S.L.R. Retenido</th>' +
+      '<th style="width:11%">Fecha Doc.</th>' +
+      '<th style="width:12%">N° Factura</th>' +
+      '<th style="width:10%">Nota Débito</th>' +
+      '<th style="width:13%">N° Control</th>' +
+      '<th style="width:10%">Tipo Doc.</th>' +
+      '<th style="width:15%">Base Afectada</th>' +
+      '<th style="width:8%">% Ret.</th>' +
+      '<th style="width:10%">Sustraendo</th>' +
+      '<th style="width:15%">I.S.L.R. Retenido</th>' +
     '</tr>' +
     '<tr>' +
       '<td class="c num">' + retFecha(d.fecha) + '</td>' +
       '<td class="c num">' + retEsc(d.nro_factura) + '</td>' +
-      '<td class="c num">' + retEsc(d.num_nd || '') + '</td>' +
+      '<td class="c num">' + retEsc(d.num_nd || '—') + '</td>' +
       '<td class="c num">' + retEsc(d.num_control) + '</td>' +
       '<td class="c">' + retEsc(d.tipo_doc_texto || 'FACTURA') + '</td>' +
       '<td class="r num">' + retBs(base) + '</td>' +
       '<td class="c num">' + (Number(d.ret_islr_pct || 0)) + '%</td>' +
       '<td class="r num">' + retBs(sus) + '</td>' +
-      '<td class="r num">' + retBs(ret) + '</td>' +
+      '<td class="r num ret-col">' + retBs(ret) + '</td>' +
     '</tr>' +
-    '<tr><td colspan="8" class="r lbl"><b>Total I.S.L.R. Retenido</b></td>' +
-      '<td class="r num"><b>' + retBs(ret) + '</b></td></tr>' +
+    '<tr class="tot"><td colspan="5" class="r">Total I.S.L.R. Retenido</td>' +
+      '<td class="r num">' + retBs(base) + '</td>' +
+      '<td class="c">—</td>' +
+      '<td class="r num">' + retBs(sus) + '</td>' +
+      '<td class="r num ret-col">' + retBs(ret) + '</td></tr>' +
   '</table>' +
+  '<div class="summary-row">' +
+    '<div class="legal-foot"><b>Base Legal:</b> Decreto N° 1.808, Artículo 24. Este comprobante acredita el impuesto sobre la renta retenido y enterado al Fisco Nacional.</div>' +
+    '<div class="total-pill"><div class="lbl">Total I.S.L.R. Retenido</div><div class="amt">Bs. ' + retBs(ret) + '</div></div>' +
+  '</div>' +
   retFirmas('Firma y Sello<br>Agente de Retención', 'Firma<br>Sujeto Retenido', d.sello) +
   '</body></html>';
 }

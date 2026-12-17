@@ -24225,6 +24225,9 @@ async function emitirComprobanteRet(idFactura, tipo){
   }
   var prov=PROVEEDORES.find(function(p){return String(p.id)===String(f.prov_id)||p.nombre===f.prov_nombre;})||{};
 
+  var _logoRel = (BTG_CONFIG && BTG_CONFIG.logo) ? BTG_CONFIG.logo : 'logo.png';
+  var _logoAbs = _logoRel;
+  try{ if(typeof location!=='undefined' && !/^https?:|^data:/i.test(_logoRel)) _logoAbs = new URL(_logoRel, location.href).href; }catch(_e){}
   var d={
     fecha:f.fecha, nro_factura:f.nro_factura, num_control:f.num_control,
     base_bs:f.base_bs, iva_pct:f.iva_pct, iva_bs:f.iva_bs,
@@ -24234,6 +24237,9 @@ async function emitirComprobanteRet(idFactura, tipo){
     agente_nombre:(brandNom()||'').toUpperCase(), agente_rif:brandRif(),
     agente_direccion:BTG_CONFIG.empresa_direccion||'',
     ciudad:(BTG_CONFIG.empresa_ciudad||'').split(',')[0],
+    logo:_logoAbs,
+    color_primario:(BTG_CONFIG && BTG_CONFIG.color_primario)||'#12344d',
+    color_secundario:(BTG_CONFIG && BTG_CONFIG.color_secundario)||'#2e9e49',
     // ⛔ Va la RAZÓN SOCIAL, no el nombre con el que la casa lo llama: «(ATLAS)»
     //    y las demás coletillas son anotaciones internas y no pueden salir en un
     //    comprobante fiscal.
@@ -24300,6 +24306,35 @@ async function emitirComprobanteRet(idFactura, tipo){
       return;
     }else{
       f[campo]=numero; f[campoF]=up[campoF];
+      // Archivar automáticamente en el historial unificado `retenciones_firmadas` (origen: 'sistema')
+      try{
+        var _cNum = Number(String(numero).slice(6));
+        var _rfRow = {
+          id: tipo+'-'+numero+'-v1',
+          tipo: tipo,
+          numero: String(numero),
+          correlativo_num: (isFinite(_cNum)&&_cNum>0)?_cNum:null,
+          periodo: String(f.fecha||'').slice(0,7)+(Number(String(f.fecha||'').slice(8,10))<=15?'-Q1':'-Q2'),
+          fecha_emision: up[campoF],
+          proveedor: d.prov_nombre,
+          rif: retRevisarRif(d.prov_rif).formateado || d.prov_rif,
+          factura: String(f.nro_factura||''),
+          control: String(f.num_control||''),
+          monto_bs: Number(tipo==='ISLR'?f.ret_islr_bs:f.ret_iva_bs)||0,
+          cxp_factura_id: String(f.id),
+          origen: 'sistema',
+          version: 1,
+          estado: 'vigente',
+          enviado_por: (typeof SESION!=='undefined'&&SESION&&SESION.nombre)?SESION.nombre:'sistema',
+          creado_por: (typeof SESION!=='undefined'&&SESION&&SESION.nombre)?SESION.nombre:'sistema'
+        };
+        supabase.from('retenciones_firmadas').upsert([_rfRow], { onConflict:'id' }).then(function(rs){
+          if(rs && !rs.error && typeof RET_FIRMADAS!=='undefined' && Array.isArray(RET_FIRMADAS)){
+            if(!RET_FIRMADAS.some(function(x){ return x.id===_rfRow.id; })) RET_FIRMADAS.unshift(_rfRow);
+            if(typeof renderRetenciones==='function') renderRetenciones();
+          }
+        });
+      }catch(_e){}
       // ⛔ Queda escrito SI salió sellado. Uno sin sello que después nadie
       //    selló es un documento fiscal entregado sin firmar, y en un mes
       //    nadie se acuerda de cuál fue.
@@ -24308,6 +24343,8 @@ async function emitirComprobanteRet(idFactura, tipo){
       if(typeof renderRetenciones==='function')renderRetenciones();
     }
   }
+  d.fecha_emision = f[campoF] || (typeof fechaVE==='function'?fechaVE():new Date().toISOString().slice(0,10));
+  d.fecha_entrega = d.fecha_emision;
 
   var html=(tipo==='ISLR')?retHtmlISLR(d,numero):retHtmlIVA(d,numero);
   var w=window.open('','_blank');
