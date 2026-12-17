@@ -7212,12 +7212,17 @@ function toggleMenu(){var m=document.getElementById('nav-menu');m.style.display=
 function closeMenu(){document.getElementById('nav-menu').style.display='none';}
 function closeModal(){
   var m=document.getElementById('modal');
-  if(m)m.style.display='none';
+  if(m){
+    m.style.display='none';
+    var mb=m.querySelector('.mbox'); if(mb) mb.style.maxWidth='';
+  }
   document.body.style.overflow='';
 }
-function openModal(title,bodyHtml){
+function openModal(title,bodyHtml,opts){
   var m=document.getElementById('modal');
   if(!m)return;
+  var mb=m.querySelector('.mbox');
+  if(mb) mb.style.maxWidth=(opts&&opts.maxWidth)?opts.maxWidth:'';
   document.getElementById('modal-title').textContent=title;
   document.getElementById('modal-body').innerHTML=bodyHtml;
   m.style.display='flex';
@@ -23887,6 +23892,7 @@ function guardarFactura(){
           return;
         }
         finish(saved,(r2.data&&r2.data.length)?r2.data:ls);
+        if(typeof _retfEnlazarNuevaFactura==='function') _retfEnlazarNuevaFactura(saved);
       });
     });
   } else { row.id='FACLOC'+Date.now(); finish(row,lineasDe(row.id)); } // sin BD: id local, o dos facturas compartirían líneas
@@ -24152,6 +24158,12 @@ function _btnComprobante(f,tipo){
   var hay=(tipo==='ISLR')?Number(f.ret_islr_bs||0)>0:Number(f.ret_iva_bs||0)>0;
   if(!hay)return'';
   var num=(tipo==='ISLR')?f.comp_islr:f.comp_iva;
+  // Si ya tiene retención firmada vigente enlazada (ej. sellada vía WhatsApp/GALAC) y no fue emitida por el ERP,
+  // no mostrar botón de emitir duplicado: ya aparece el botón verde 🖋️ IVA / 🖋️ ISLR al lado.
+  if(!num && typeof _retfBuscarPorFactura==='function'){
+    var yaFirm = _retfBuscarPorFactura(f).some(function(rf){ return rf.tipo===tipo; });
+    if(yaFirm) return '';
+  }
   var color=(tipo==='ISLR')?'#ccfbf1;color:#115e59':'#dbeafe;color:#1e40af';
   return '<button class="btn btn-xs" style="background:'+color+';margin-right:3px" '+
     'onclick="emitirComprobanteRet(\''+f.id+'\',\''+tipo+'\')" title="'+
@@ -24206,6 +24218,11 @@ async function emitirComprobanteRet(idFactura, tipo){
   if(typeof retProblemas!=='function'){alert('Falta retencion-comprobante.js');return;}
   var f=CXP_FACTURAS.find(function(x){return String(x.id)===String(idFactura);});
   if(!f){alert('No encuentro esa factura');return;}
+  var _yaComp=(tipo==='ISLR')?f.comp_islr:f.comp_iva;
+  if(!_yaComp && typeof _retfBuscarPorFactura==='function'){
+    var _rfExist = _retfBuscarPorFactura(f).find(function(rf){ return rf.tipo===tipo; });
+    if(_rfExist && !confirm('⚠️ Esta factura ya tiene la retención '+tipo+' N° '+_rfExist.numero+' firmada y archivada ('+_rfExist.origen+').\n\n¿Seguro que deseas emitir OTRO comprobante?')) return;
+  }
   var prov=PROVEEDORES.find(function(p){return String(p.id)===String(f.prov_id)||p.nombre===f.prov_nombre;})||{};
 
   var d={
@@ -44138,6 +44155,40 @@ function _retfDetectarHuecos(tipo){
   return huecos;
 }
 
+var _RETF_STOP = { INVERSIONES:1, COMERCIAL:1, SERVICIOS:1, AUTO:1, REPUESTOS:1, LUBRICANTES:1, COMPROBANTE:1, RETENCION:1, IMPUESTO:1, VALOR:1, AGREGADO:1, ATLAS:1, CAUCHERA:1, DISTRIBUIDORA:1, EMPRESA:1, CORPORACION:1, GRUPO:1, TALLER:1, VENTA:1, COMPRA:1, GENERAL:1, PARA:1, DEL:1 };
+function _retfTokensProv(s){
+  return String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
+    .replace(/[^A-Z0-9]+/g,' ').trim().split(/\s+/)
+    .filter(function(w){ return w.length>=4 && !_RETF_STOP[w]; });
+}
+function _retfDiasDiff(f1, f2){
+  var a = String(f1||'').slice(0,10), b = String(f2||'').slice(0,10);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(a) || !/^\d{4}-\d{2}-\d{2}$/.test(b)) return null;
+  var t1 = Date.parse(a+'T00:00:00Z'), t2 = Date.parse(b+'T00:00:00Z');
+  if(!isFinite(t1) || !isFinite(t2)) return null;
+  return Math.abs(t1 - t2) / 86400000;
+}
+function _retfCoincideFactura(r, f){
+  if(!r || !f) return false;
+  if(r.cxp_factura_id && String(r.cxp_factura_id)===String(f.id)) return true;
+  var rf = _retfNormFact(r.factura);
+  var ff = _retfNormFact(f.nro_factura||f.factura||f.num_factura||'');
+  if(!rf || !ff || rf.length < 3 || rf !== ff) return false;
+  // Ventana temporal máxima: ±45 días entre fecha de factura y fecha de emisión/firma de retención
+  var dias = _retfDiasDiff(r.fecha_emision||r.fecha_firma, f.fecha);
+  if(dias !== null && dias > 45) return false;
+  // Validación obligatoria de proveedor (RIF o palabra distintiva del nombre)
+  var provs = (typeof PROVEEDORES!=='undefined' && Array.isArray(PROVEEDORES)) ? PROVEEDORES : [];
+  var pr = provs.find(function(p){ return String(p.id)===String(f.prov_id)||String(p.nombre||'').toUpperCase()===String(f.prov_nombre||f.prov||'').toUpperCase(); });
+  var rRif = _retfNormRif(r.rif);
+  var fRif = pr && pr.rif ? _retfNormRif(pr.rif) : '';
+  if(rRif && fRif) return rRif === fRif;
+  var tR = _retfTokensProv(r.proveedor);
+  var tF = _retfTokensProv((f.prov_nombre||f.prov||'')+' '+(pr?(pr.nombre+' '+(pr.razon_social||'')):''));
+  if(!tR.length || !tF.length) return false;
+  return tR.some(function(w){ return tF.indexOf(w)>=0; });
+}
+
 function _retfBuscarFacturaCxp(r){
   if(!r) return null;
   var facs = (typeof CXP_FACTURAS!=='undefined' && Array.isArray(CXP_FACTURAS)) ? CXP_FACTURAS : [];
@@ -44145,18 +44196,7 @@ function _retfBuscarFacturaCxp(r){
     var byId = facs.find(function(f){ return String(f.id)===String(r.cxp_factura_id); });
     if(byId) return byId;
   }
-  var rf = _retfNormFact(r.factura);
-  var rr = _retfNormRif(r.rif);
-  if(!rf || rf.length < 3) return null;
-  var provs = (typeof PROVEEDORES!=='undefined' && Array.isArray(PROVEEDORES)) ? PROVEEDORES : [];
-  return facs.find(function(f){
-    var ff = _retfNormFact(f.nro_factura||f.factura||f.num_factura||'');
-    if(!ff || ff!==rf) return false;
-    if(!rr) return true;
-    var pr = provs.find(function(p){ return String(p.id)===String(f.prov_id)||String(p.nombre||'').toUpperCase()===String(f.prov_nombre||f.prov||'').toUpperCase(); });
-    if(!pr || !pr.rif) return true;
-    return _retfNormRif(pr.rif)===rr;
-  }) || null;
+  return facs.find(function(f){ return _retfCoincideFactura(r, f); }) || null;
 }
 
 function _retfEnCxp(r){
@@ -44166,19 +44206,35 @@ function _retfEnCxp(r){
 
 function _retfBuscarPorFactura(f){
   if(!f) return [];
-  var ff = _retfNormFact(f.nro_factura||f.factura||f.num_factura||'');
-  var provs = (typeof PROVEEDORES!=='undefined' && Array.isArray(PROVEEDORES)) ? PROVEEDORES : [];
-  var pr = provs.find(function(p){ return String(p.id)===String(f.prov_id)||String(p.nombre||'').toUpperCase()===String(f.prov_nombre||f.prov||'').toUpperCase(); });
-  var prRif = pr && pr.rif ? _retfNormRif(pr.rif) : '';
   return (RET_FIRMADAS||[]).filter(function(r){
-    if(r.estado!=='vigente') return false;
-    if(r.cxp_factura_id && String(r.cxp_factura_id)===String(f.id)) return true;
-    if(!ff || ff.length < 3) return false;
-    var rf = _retfNormFact(r.factura);
-    if(!rf || rf!==ff) return false;
-    if(prRif && r.rif && _retfNormRif(r.rif)!==prRif) return false;
-    return true;
+    return r.estado==='vigente' && _retfCoincideFactura(r, f);
   });
+}
+
+async function _retfEnlazarNuevaFactura(savedFac){
+  try{
+    if(!savedFac || !savedFac.id || !(DB_READY && supabase)) return;
+    var core = _retfNormFact(savedFac.nro_factura||savedFac.factura||'');
+    if(!core || core.length < 3) return;
+    var res = await supabase.from('retenciones_firmadas')
+      .select('id,tipo,numero,estado,proveedor,rif,factura,fecha_emision,fecha_firma,cxp_factura_id')
+      .eq('estado','vigente').is('cxp_factura_id', null).ilike('factura', '%'+core+'%').limit(20);
+    if(!res || res.error || !Array.isArray(res.data)) return;
+    var hits = res.data.filter(function(r){ return _retfCoincideFactura(r, savedFac); });
+    for(var i=0; i<hits.length; i++){
+      var up = await supabase.from('retenciones_firmadas')
+        .update({ cxp_factura_id: String(savedFac.id) })
+        .eq('id', hits[i].id);
+      if(!up.error){
+        var loc = (RET_FIRMADAS||[]).find(function(x){ return x.id===hits[i].id; });
+        if(loc) loc.cxp_factura_id = String(savedFac.id);
+      }
+    }
+    if(hits.length){
+      if(typeof renderRetenciones==='function') renderRetenciones();
+      if(typeof renderRetencionesFirmadas==='function' && g('tab-prov-firmadas') && g('tab-prov-firmadas').style.display!=='none') renderRetencionesFirmadas();
+    }
+  }catch(_e){}
 }
 
 async function cargarRetencionesFirmadas(forzar){
@@ -44370,7 +44426,7 @@ async function verRetencionFirmada(id){
   }
 
   var visoresHtml = fac
-    ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;align-items:start">'+
+    ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px;align-items:start">'+
         '<div style="display:flex;flex-direction:column;gap:6px">'+
           '<div style="font-size:11px;font-weight:700;color:var(--green)">🖋️ Comprobante firmado ('+_mEsc(r.tipo)+' #'+_mEsc(r.numero)+')</div>'+
           visorRetHtml+
@@ -44389,7 +44445,8 @@ async function verRetencionFirmada(id){
       '<div><b>Estado / Origen:</b> '+_mEsc(r.estado)+' · '+_mEsc(r.origen)+'</div>'+
     '</div>'+
     visoresHtml+
-    verHist
+    verHist,
+    fac ? { maxWidth: '1120px' } : null
   );
 }
 
