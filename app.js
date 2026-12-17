@@ -44277,6 +44277,15 @@ async function verRetencionFirmada(id){
     }).join('')+'</div>'
   ) : '';
 
+  var esPdf = /\.pdf($|\?)/i.test(String(r.imagen_path||''));
+  var visorHtml = imgUrl
+    ? (esPdf
+        ? '<div style="background:#111;border-radius:8px;padding:6px;border:1px solid var(--border)"><iframe src="'+imgUrl+'" style="width:100%;height:64vh;border:none;border-radius:4px;background:#fff"></iframe></div>'+
+          '<div style="display:flex;gap:8px;margin-top:8px"><a class="btn btn-g btn-sm" style="flex:1;text-align:center;text-decoration:none" href="'+imgUrl+'" target="_blank" rel="noopener">📄 Abrir / Descargar PDF sellado</a></div>'
+        : '<div style="text-align:center;background:#111;border-radius:8px;padding:8px;border:1px solid var(--border)"><img src="'+imgUrl+'" style="max-width:100%;max-height:62vh;border-radius:4px" alt="Retención firmada"></div>'+
+          '<div style="display:flex;gap:8px;margin-top:8px"><a class="btn btn-g btn-sm" style="flex:1;text-align:center;text-decoration:none" href="'+imgUrl+'" target="_blank" rel="noopener">🔍 Abrir tamaño completo / Descargar</a></div>')
+    : '<div style="padding:18px;text-align:center;color:var(--text3);border:1px dashed var(--border);border-radius:8px">Sin archivo adjunto en el repositorio.</div>';
+
   openModal('🖋️ Retención '+r.tipo+' N° '+r.numero+' (v'+r.version+')',
     '<div style="font-size:12px;margin-bottom:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg3);padding:8px 10px;border-radius:8px">'+
       '<div><b>Proveedor:</b> '+_mEsc(r.proveedor||'—')+'</div>'+
@@ -44286,10 +44295,7 @@ async function verRetencionFirmada(id){
       '<div><b>Emisión:</b> '+(r.fecha_emision?formatFecha(r.fecha_emision):'—')+'</div>'+
       '<div><b>Estado / Origen:</b> '+_mEsc(r.estado)+' · '+_mEsc(r.origen)+'</div>'+
     '</div>'+
-    (imgUrl
-      ? '<div style="text-align:center;background:#111;border-radius:8px;padding:8px;border:1px solid var(--border)"><img src="'+imgUrl+'" style="max-width:100%;max-height:62vh;border-radius:4px" alt="Retención firmada"></div>'+
-        '<div style="display:flex;gap:8px;margin-top:8px"><a class="btn btn-g btn-sm" style="flex:1;text-align:center;text-decoration:none" href="'+imgUrl+'" target="_blank" rel="noopener">🔍 Abrir tamaño completo / Descargar</a></div>'
-      : '<div style="padding:18px;text-align:center;color:var(--text3);border:1px dashed var(--border);border-radius:8px">Sin imagen adjunta en el repositorio.</div>')+
+    visorHtml+
     verHist
   );
 }
