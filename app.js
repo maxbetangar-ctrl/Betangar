@@ -11893,14 +11893,24 @@ function procesarExcelBetangar(wb){
         }
         if(nComp!==nCorto && !(typeof _ALIAS_USER!=='undefined' && _ALIAS_USER[nComp]))_ALIAS_NOMBRES[nComp]=completo;
         if(cargo==='Chofer')resultado.personalSync.choferes++;else resultado.personalSync.ayudantes++;
-        // (2) MERGE en EMPLEADOS (preserva banco/cédula/cuenta/IMAU)
-        var idx=EMPLEADOS.findIndex(function(e){
-          var ne=_normNom(e.nombre);
-          return ne===nComp||ne===nCorto||_nomCasa(corto,e.nombre)||_nomCasa(completo,e.nombre);
-        });
+        // (2) MERGE en EMPLEADOS (preserva banco/cédula/cuenta/IMAU y JAMÁS mezcla hermanos)
+        var completoEff=(typeof _ALIAS_USER!=='undefined'&&_ALIAS_USER[nComp])?_ALIAS_USER[nComp]:completo;
+        var nCompEff=_normNom(completoEff);
+        // Nivel 1: coincidencia EXACTA normalizada (por nombre completo resuelto o corto)
+        var idx=EMPLEADOS.findIndex(function(e){ var ne=_normNom(e.nombre); return ne===nCompEff||ne===nComp||ne===nCorto; });
+        // Nivel 2: coincidencia tolerante (_nomCasa) SOLO si el candidato es ÚNICO (jamás elige entre 2 hermanos)
+        if(idx<0){
+          var _candsSync=[];
+          EMPLEADOS.forEach(function(e,ii){ if(_nomCasa(completoEff,e.nombre)||_nomCasa(corto,e.nombre))_candsSync.push(ii); });
+          if(_candsSync.length===1)idx=_candsSync[0];
+        }
         if(idx>=0){
           var e=EMPLEADOS[idx], antesAct=(e.activo!==false), antesNom=e.nombre, antesCargo=e.cargo, antesMc=!!e.multicargo;
-          e.nombre=completo;
+          // ⛔ CANDADO DE CÉDULA Y SEGUNDO NOMBRE: si el empleado ya tiene cédula en BD y su
+          //    segundo nombre difiere del que trae el Excel, NO se le pisa el nombre.
+          var _tOld=_normNom(e.nombre).split(' ').filter(Boolean), _tNew=nCompEff.split(' ').filter(Boolean);
+          var _chocaSeg=(_tOld.length>=3&&_tNew.length>=3&&_tOld[1]!==_tNew[1]&&_tOld.indexOf(_tNew[1])<0&&_tNew.indexOf(_tOld[1])<0);
+          if(!(e.cedula&&_chocaSeg)) e.nombre=completoEff;
           // MULTICARGO: si ya está marcado a mano, NO le tocamos el cargo (respeta la decisión).
           // Si aparece en las DOS hojas del Excel (chofer y ayudante), se marca multicargo y se
           // conserva el primer cargo visto — antes la 2ª pasada le volteaba el cargo (la confusión).
@@ -40332,6 +40342,10 @@ function _nomCasa(a,b){
   if(na===nb)return true;
   var ta=na.split(' ').filter(Boolean), tb=nb.split(' ').filter(Boolean);
   if(!ta.length||!tb.length||ta[0]!==tb[0])return false; // el primer nombre debe coincidir
+  // ⛔ HERMANOS CON MISMO PRIMER NOMBRE Y APELLIDOS (ej. LUIS ALEJANDRO vs LUIS ALEXANDER FERNANDEZ FERRER):
+  // si ambos traen ≥3 palabras y el segundo nombre/discriminador es distinto (y no aparece en el otro),
+  // JAMÁS son la misma persona.
+  if(ta.length>=3&&tb.length>=3&&ta[1]!==tb[1]&&tb.indexOf(ta[1])<0&&ta.indexOf(tb[1])<0)return false;
   for(var i=1;i<ta.length;i++){ if(ta[i].length>=3&&tb.indexOf(ta[i])>=0)return true; }
   return false;
 }
