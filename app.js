@@ -10986,7 +10986,7 @@ function valEmpField(inputId,hintId){
   if(!v){hint.innerHTML='';inp.style.borderColor='';return;}
   if(v.toUpperCase()==='IMAU'){hint.innerHTML='<span style="color:var(--purple,#c084fc);font-size:10px">✓ Apoyo IMAU (reconocido aparte)</span>';inp.style.borderColor='var(--purple,#c084fc)';return;}
   var e=(typeof _empPorNombre==='function')?_empPorNombre(v):null;
-  if(e&&(e.tipoAy==='imau'||e.imau)){hint.innerHTML='<span style="color:var(--purple,#c084fc);font-size:10px">✓ '+e.nombre+' · <b>IMAU</b> (cobra por escalón IMAU)</span>';inp.style.borderColor='var(--purple,#c084fc)';}
+  if(e&&(e.tipoAy==='imau'||e.imau)){hint.innerHTML='<span style="color:var(--purple,#c084fc);font-size:10px">✓ '+e.nombre+' · <b>IMAU</b> (tarifa IMAU)</span>';inp.style.borderColor='var(--purple,#c084fc)';}
   else if(e){hint.innerHTML='<span style="color:var(--green2);font-size:10px">✓ '+e.nombre+'</span>';inp.style.borderColor='var(--green2)';}
   else{hint.innerHTML='<span style="color:var(--red);font-size:10px">⚠ no está en Empleados (regístralo primero)</span>';inp.style.borderColor='var(--red)';}
 }
@@ -11154,7 +11154,12 @@ function filtH(){
   if(g('h-td'))g('h-td').textContent=td;if(g('h-tn'))g('h-tn').textContent=tn;if(g('h-tp'))g('h-tp').textContent=f.length;
   var tb=g('tb-hist');
   if(tb)tb.innerHTML=f.slice().sort(function(a,b){if(a.f!==b.f)return a.f<b.f?1:-1;return (parseInt(b.p)||0)-(parseInt(a.p)||0);}).map(function(r){
-    var _ays=[r.ay1,r.ay2,r.ay3,r.ay4].filter(Boolean).map(function(nm){return _nombreCanonico(nm);});
+    var _ays=[r.ay1,r.ay2,r.ay3,r.ay4].filter(Boolean).map(function(nm){
+      var cn=_nombreCanonico(nm);
+      var emp=(typeof _empPorNombre==='function')?_empPorNombre(cn):null;
+      var esIm=(String(cn||'').toUpperCase()==='IMAU')||!!(emp&&(emp.tipoAy==='imau'||emp.imau));
+      return esIm?(cn+' <span class="badge bp" style="font-size:8px;padding:1px 4px">IMAU</span>'):cn;
+    });
     var _aps=[r.ap1,r.ap2].filter(Boolean).map(function(nm){return 'Apoyo: '+_nombreCanonico(nm);});
     var _ayTxt=_ays.concat(_aps).join(', ')||'—';
     return'<tr><td style="font-family:var(--m)">#'+r.p+'</td><td>'+formatFecha(r.f)+'</td><td><span class="badge bt">'+r.mes+'</span></td><td style="font-weight:700">'+r.cam+'</td><td style="font-size:11px" title="'+String(r.ch||'').replace(/"/g,'&quot;')+'">'+_nombreCanonico(r.ch)+'</td><td style="font-size:10px;color:var(--text2)">'+_ayTxt+'</td><td style="font-size:11px">'+r.r+'</td><td style="font-size:10px;color:var(--text3)">'+r.par+'</td><td style="color:var(--blue)">'+r.d+'</td><td style="color:var(--purple)">'+r.n+'</td><td style="font-weight:700;color:var(--green)">'+r.t+'</td><td><span class="badge by">'+r.sem+'</span></td><td style="font-family:var(--m);color:var(--yellow)">$'+r.m.toLocaleString()+'</td><td><button onclick="editarPlanilla(\''+r.p+'\')" class="btn btn-xs" style="background:var(--teal);color:#fff;padding:2px 5px">✏</button><button onclick="eliminarPlanilla(\''+r.p+'\')" class="btn btn-r btn-xs">×</button></td></tr>';
@@ -13550,7 +13555,7 @@ function calcNom(){
     });
     _IMAU_VJUNI=vjUniDia; _IMAU_DIAS=Object.keys(diasAct).sort();
     EMPLEADOS.forEach(function(e){
-      if(!e||e.activo===false||e.cargo!=='Ayudante'||(e.tipoAy!=='imau'&&!e.imau))return;
+      if(!e||e.activo===false||(e.tipoAy!=='imau'&&!e.imau))return;
       // Entra SIEMPRE, aunque su unidad no haya salido en toda la semana: cobrará $0, pero tiene
       // que verse. Que no aparezca es lo que se estaba reportando.
       var reg={emp:e,unidad:e.unidad||'',dias:[],diasPagos:0,viajes:0,montoUsd:0,
@@ -40706,12 +40711,21 @@ function calcRentabilidadCamiones(des,hta){
   var pf=(typeof REGS!=='undefined'?REGS:[]).filter(function(r){if(!_esDeLaFlota(r.cam))return false;if(des&&r.f<des)return false;if(hta&&r.f>hta)return false;return true;});
   var map={};
   pf.forEach(function(r){
-    var c=r.cam; if(!map[c])map[c]={cam:c,viajes:0,ingreso:0,ayViajes:0};
+    var c=r.cam; if(!map[c])map[c]={cam:c,viajes:0,ingreso:0,ayViajes:0,imauUsd:0};
     var t=parseInt(r.t)||0;
     map[c].viajes+=t;
     map[c].ingreso+=(parseFloat(r.m)||0);
-    var ayCount=((r.ay1&&String(r.ay1).trim())?1:0)+((r.ay2&&String(r.ay2).trim())?1:0)+((r.ay3&&String(r.ay3).trim())?1:0)+((r.ay4&&String(r.ay4).trim())?1:0);
-    map[c].ayViajes+=ayCount*t;
+    [r.ay1,r.ay2,r.ay3,r.ay4].forEach(function(nm){
+      var s=String(nm||'').trim();
+      if(!s||s==='-')return;
+      var e=(typeof _empPorNombre==='function')?_empPorNombre(s):null;
+      var esIm=(s.toUpperCase()==='IMAU')||!!(e&&(e.tipoAy==='imau'||e.imau));
+      if(esIm){
+        map[c].imauUsd=(map[c].imauUsd||0)+(typeof tarifaApoyoDia==='function'?tarifaApoyoDia(t,r.f):t*(cfg.imau||2.5));
+      } else {
+        map[c].ayViajes+=t;
+      }
+    });
   });
   // Combustible por camión. GATE DE CORTE (cfg.surtidasCorte): desde esa fecha la VERDAD son las
   // SURTIDAS del chofer (galpón horneado + estación costeada); los despachos GASOIL post-corte NO
@@ -40772,7 +40786,7 @@ function calcRentabilidadCamiones(des,hta){
   var rows=Object.keys(map).map(function(c){
     var x=map[c];
     var combustible=x.combustible||0, litros=x.litros||0;
-    var nominaChofer=x.viajes*tarChofer, nominaAyud=x.ayViajes*tarAyud, nomina=nominaChofer+nominaAyud;
+    var nominaChofer=x.viajes*tarChofer, nominaAyud=(x.ayViajes*tarAyud)+(x.imauUsd||0), nomina=nominaChofer+nominaAyud;
     var utilidad=x.ingreso-combustible-nomina;
     var margen=x.ingreso>0?(utilidad/x.ingreso*100):0;
     var costoOp=combustible+nomina; // costo operativo confiable (repuestos por camión se suma cuando se capture, ver #2/#3)
