@@ -12893,9 +12893,9 @@ function abrirImauAsis(empId){
       '<td style="min-width:120px">'+selUni+'</td>'+
       '<td><input type="number" min="0" step="1" data-iv="'+d.f+'" value="'+(d.manual?d.viajes:'')+'" placeholder="'+d.vjUni+'" title="Viajes que hizo LA PERSONA ese día. Vacío = los de la unidad elegida." style="width:48px;font-family:var(--m);background:var(--bg3);border:1px solid var(--border);color:var(--text);padding:2px 5px;border-radius:5px;font-size:10px"></td>'+
       '<td><input type="number" min="0" step="0.5" data-im="'+d.f+'" value="'+(dec.m!=null?dec.m:'')+'" placeholder="'+fmtMon(d.tarifa)+'" title="Monto manual en $ para este día (si no fichó igual se paga). Vacío = automático." style="width:62px;font-family:var(--m);background:var(--bg3);border:1px solid var(--border);color:var(--yellow);padding:2px 5px;border-radius:5px;font-size:10px"></td>'+
-      '<td style="font-size:10px">'+(fico?'<span style="color:var(--green)">✅ fichó</span>':'<span style="color:var(--text3)">sin fichaje</span>')+'</td>'+
+      '<td style="font-size:10px">'+(fico?'<span style="color:var(--green)">✅ fichó</span>':(d.porPlanilla?'<span style="color:var(--purple,#c084fc)">📋 en planilla</span>':'<span style="color:var(--text3)">sin fichaje</span>'))+'</td>'+
       '<td><select data-ia="'+d.f+'" class="fc" style="font-size:10px;padding:2px 4px">'+
-        '<option value=""'+(!dec.e?' selected':'')+'>— sin declarar '+(est==='P'?'(fichó)':'')+'</option>'+
+        '<option value=""'+(!dec.e?' selected':'')+'>— sin declarar '+(est==='P'?'(fichó)':(d.porPlanilla?'(planilla)':''))+'</option>'+
         '<option value="P"'+(dec.e==='P'?' selected':'')+'>Sí fue</option>'+
         '<option value="A"'+(dec.e==='A'?' selected':'')+'>No fue</option>'+
       '</select></td></tr>';
@@ -15691,7 +15691,7 @@ function _datosUnidad(cam){
     placa : u.placa  || f.placa  || '',
     chofer: u.chofer || f.chofer || '',
     vin   : u.vin    || f.vin    || '',
-    ay1   : u.ay1 || f.ay1 || '', ay2: u.ay2 || f.ay2 || '', ay3: u.ay3 || f.ay3 || '',
+    ay1   : u.ay1 || f.ay1 || '', ay2: u.ay2 || f.ay2 || '', ay3: u.ay3 || f.ay3 || '', ay4: u.ay4 || f.ay4 || '',
     // `FLOTA` distingue operativo/taller; `unidad_config` solo tiene `activo`.
     // Una unidad nueva sin estado declarado NO se pinta en taller: eso sería
     // inventarle un dato que nadie declaró.
@@ -27001,11 +27001,12 @@ function imprimirRanking(){
   var chMap={};
   REGS.forEach(function(r){
     if(!r.ch)return;
-    if(!chMap[r.ch])chMap[r.ch]={ch:r.ch,cam:r.cam,viajes:0,d:0,n:0,ay1s:{},ay2s:{},ay3s:{}};
+    if(!chMap[r.ch])chMap[r.ch]={ch:r.ch,cam:r.cam,viajes:0,d:0,n:0,ay1s:{},ay2s:{},ay3s:{},ay4s:{}};
     chMap[r.ch].viajes+=r.t;chMap[r.ch].d+=r.d;chMap[r.ch].n+=r.n;
     if(r.ay1)chMap[r.ch].ay1s[r.ay1]=(chMap[r.ch].ay1s[r.ay1]||0)+1;
     if(r.ay2)chMap[r.ch].ay2s[r.ay2]=(chMap[r.ch].ay2s[r.ay2]||0)+1;
     if(r.ay3)chMap[r.ch].ay3s[r.ay3]=(chMap[r.ch].ay3s[r.ay3]||0)+1;
+    if(r.ay4)chMap[r.ch].ay4s[r.ay4]=(chMap[r.ch].ay4s[r.ay4]||0)+1;
   });
   var sorted=Object.values(chMap).sort(function(a,b){return b.viajes-a.viajes;});
   if(!sorted.length){alert('Sin datos');return;}
@@ -27016,9 +27017,11 @@ function imprimirRanking(){
     var a1=Object.entries(c.ay1s||{}).sort(function(a,b){return b[1]-a[1];});
     var a2=Object.entries(c.ay2s||{}).sort(function(a,b){return b[1]-a[1];});
     var a3=Object.entries(c.ay3s||{}).sort(function(a,b){return b[1]-a[1];});
+    var a4=Object.entries(c.ay4s||{}).sort(function(a,b){return b[1]-a[1];});
     if(a1[0])r.push(a1[0][0]);
     if(a2[0]&&r.indexOf(a2[0][0])<0)r.push(a2[0][0]);
     if(a3[0]&&r.indexOf(a3[0][0])<0)r.push(a3[0][0]);
+    if(a4[0]&&r.indexOf(a4[0][0])<0)r.push(a4[0][0]);
     return r;
   }
   var cfgs=[
@@ -27198,7 +27201,7 @@ function renderEmpleados(){
     var ch=0, ay=0;
     _regsRec.forEach(function(r){
       if(_nomCasa(r.ch,e.nombre)){ ch+=(parseInt(r.t)||0); }
-      else if(_nomCasa(r.ay1,e.nombre)||_nomCasa(r.ay2,e.nombre)||_nomCasa(r.ay3,e.nombre)){ ay+=(parseInt(r.t)||0); }
+      else if(_nomCasa(r.ay1,e.nombre)||_nomCasa(r.ay2,e.nombre)||_nomCasa(r.ay3,e.nombre)||_nomCasa(r.ay4,e.nombre)){ ay+=(parseInt(r.t)||0); }
     });
     return {ch:ch, ay:ay};
   }
@@ -29510,7 +29513,7 @@ function _capDatos(){
 function _capExcepciones(r){
   var x=[];
   var regs=(typeof REGS!=='undefined'?REGS:[]).filter(function(p){return _capEn(p.f,r);});
-  var sinAy=regs.filter(function(p){return !String(p.ay1||'').trim()&&!String(p.ay2||'').trim()&&!String(p.ay3||'').trim();});
+  var sinAy=regs.filter(function(p){return !String(p.ay1||'').trim()&&!String(p.ay2||'').trim()&&!String(p.ay3||'').trim()&&!String(p.ay4||'').trim();});
   if(sinAy.length)x.push({q:sinAy.length,t:'planilla(s) sin ningún ayudante anotado',
     d:'Los viajes se pagan igual, pero no queda constancia de quién los hizo. Es de donde salen los reclamos de nómina.'});
   var sinSop=(typeof CXP!=='undefined'?CXP:[]).filter(function(c){return (_capEn(c.fecha,r)||_capEn(c.fecha_pago,r))&&c.sin_soporte===true;});
@@ -30385,7 +30388,7 @@ function corregirInactivoNomina(empId){
     if(sem&&r.sem!==sem)return false;
     if(des&&r.f<des)return false;
     if(hta&&r.f>hta)return false;
-    return _nomCasa(r.ch,e.nombre)||_nomCasa(r.ay1,e.nombre)||_nomCasa(r.ay2,e.nombre)||_nomCasa(r.ay3,e.nombre);
+    return _nomCasa(r.ch,e.nombre)||_nomCasa(r.ay1,e.nombre)||_nomCasa(r.ay2,e.nombre)||_nomCasa(r.ay3,e.nombre)||_nomCasa(r.ay4,e.nombre);
   });
   var listaPlan = f.length
     ? '<div class="tw" style="max-height:200px;overflow:auto"><table><thead><tr><th>#</th><th>Fecha</th><th>Cam</th><th>Rol</th><th>V</th><th></th></tr></thead><tbody>'+
@@ -30951,7 +30954,7 @@ function recargarTrasTokenAccion(ad){
     if(ad.op==='upd'){
       if(ad.tabla==='planillas'&&ad.set&&typeof REGS!=='undefined'){
         var s=ad.set, iU=REGS.findIndex(function(x){return String(x[col])===val;});
-        var rowU={p:s.p,f:s.f,cam:s.cam,ch:s.ch,r:s.r,par:s.par,d:s.d,n:s.n,t:s.t,mes:s.mes,sem:s.sem,m:s.m,obs:s.obs,inc:s.inc,incDesc:s.inc_desc,ay1:s.ay1,ay2:s.ay2,ay3:s.ay3,ap1:s.ap1||'',ap2:s.ap2||'',gasoil:s.gasoil,km:s.km,mant:s.mant,vertedero:s.vertedero||'La Concepción'};
+        var rowU={p:s.p,f:s.f,cam:s.cam,ch:s.ch,r:s.r,par:s.par,d:s.d,n:s.n,t:s.t,mes:s.mes,sem:s.sem,m:s.m,obs:s.obs,inc:s.inc,incDesc:s.inc_desc,ay1:s.ay1,ay2:s.ay2,ay3:s.ay3,ay4:s.ay4||'',ap1:s.ap1||'',ap2:s.ap2||'',gasoil:s.gasoil,km:s.km,mant:s.mant,vertedero:s.vertedero||'La Concepción'};
         if(iU>=0)REGS[iU]=rowU;
         if(typeof refrescarTrasCambioPlanillas==='function')refrescarTrasCambioPlanillas(rowU.f);
         else { if(typeof renderPlanHoy==='function')renderPlanHoy(); if(typeof renderDash==='function')renderDash(); if(typeof filtH==='function')filtH(); }
@@ -36028,25 +36031,24 @@ function autoAyudantes(cam){
   var fijos=EMPLEADOS.filter(function(e){
     return e.cargo==='Ayudante'&&e.activo!==false&&(e.unidad===cam||e.unidad===(cam||'').replace('JAC-',''));
   });
-  // También buscar en UNIDAD_CONFIG + FLOTA por nombre (hasta 3 ayudantes habituales)
+  // También buscar en UNIDAD_CONFIG + FLOTA por nombre (hasta 4 ayudantes habituales)
   var flotaAy=[];
   var uc=(typeof UNIDAD_CONFIG!=='undefined'&&UNIDAD_CONFIG&&UNIDAD_CONFIG[cam])||{};
   var fc=(typeof FLOTA!=='undefined'&&FLOTA&&FLOTA[cam])||{};
-  [uc.ay1||fc.ay1, uc.ay2||fc.ay2, uc.ay3||fc.ay3].forEach(function(nm){
+  [uc.ay1||fc.ay1, uc.ay2||fc.ay2, uc.ay3||fc.ay3, uc.ay4||fc.ay4].forEach(function(nm){
     if(nm&&flotaAy.indexOf(nm)<0)flotaAy.push(nm);
   });
-  // Datalist con los AYUDANTES activos del expediente (solo ayudantes en campos de
-  // ayudante). El datalist filtra al escribir = buscador. Solo gente registrada.
+  // Datalist con los AYUDANTES activos del expediente (internos e IMAU)
   var todos=EMPLEADOS.filter(function(e){return e.activo!==false&&e.nombre&&/ayud/i.test(e.cargo||'');})
     .slice().sort(function(a,b){return String(a.nombre).localeCompare(String(b.nombre));});
   if(!todos.length)todos=EMPLEADOS.filter(function(e){return e.activo!==false&&e.nombre;}).slice().sort(function(a,b){return String(a.nombre).localeCompare(String(b.nombre));});
-  [1,2,3].forEach(function(n){
+  [1,2,3,4].forEach(function(n){
     var dl=document.getElementById('dl-ay'+n);
-    if(dl)dl.innerHTML=todos.map(function(e){return'<option value="'+String(e.nombre).replace(/"/g,'&quot;')+'">'+(e.cargo||'')+'</option>';}).join('');
+    if(dl)dl.innerHTML='<option value="IMAU">Apoyo IMAU (genérico)</option>'+todos.map(function(e){var _tg=(e.tipoAy==='imau'||e.imau)?'Ayudante · IMAU':(e.cargo||'');return'<option value="'+String(e.nombre).replace(/"/g,'&quot;')+'">'+_tg+'</option>';}).join('');
   });
 
   // Pre-llenar con la cuadrilla NORMAL del camión, ya en nombre CANÓNICO (recomendación)
-  [1,2,3].forEach(function(n){
+  [1,2,3,4].forEach(function(n){
     var inp=document.getElementById('rp-ay'+n);
     if(!inp)return;
     var nombre=flotaAy[n-1]||'';
@@ -36056,8 +36058,8 @@ function autoAyudantes(cam){
     try{valEmpField('rp-ay'+n,'val-ay'+n);}catch(e){}
   });
 
-  // Mostrar botones de sugeridos (fijos de FLOTA/UNIDAD_CONFIG + otros de la unidad) en los 3 slots
-  [1,2,3].forEach(function(n){
+  // Mostrar botones de sugeridos (fijos de FLOTA/UNIDAD_CONFIG + otros de la unidad) en los 4 slots
+  [1,2,3,4].forEach(function(n){
     var sg=document.getElementById('sg-ay'+n);
     if(!sg)return;
     sg.innerHTML='';
@@ -36229,7 +36231,7 @@ function verificarCruceExcel(planillas){
 
       var enPlan={};
       planillas.filter(function(r){return r.f===fecha;}).forEach(function(r){
-        [r.ch,r.ay1,r.ay2,r.ay3].forEach(function(x){ var n=_nn(x); if(n)enPlan[n]=x; });
+        [r.ch,r.ay1,r.ay2,r.ay3,r.ay4].forEach(function(x){ var n=_nn(x); if(n)enPlan[n]=x; });
       });
 
       var sinFichaje=[];

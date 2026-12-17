@@ -1247,6 +1247,7 @@ function cargarChoferesGate(){
       if(r && !r.error && Array.isArray(r.data) && r.data.length){
         CHOFERES_LISTA = r.data; _cacheListaLocal(r.data);
         renderChoferes(_norm((document.getElementById('cg-buscar')||{}).value||''));
+        try{ var _cg2=document.getElementById('cuadrilla-gate'); if(_cg2 && _cg2.style.display!=='none') cqRender(); }catch(_e){}
       } else if(!cache.length){ _gateSinLista(); }
     }).catch(function(){ if(!cache.length) _gateSinLista(); });
   } else if(!cache.length){ _gateSinLista(); }
@@ -1773,7 +1774,7 @@ function cqRender(){
   var arr = base.filter(function(c){
     if(c.id===CHOFER_ID || yaId.indexOf(c.id)>=0) return false;
     if(!q) return true;
-    return _norm(c.nombre).indexOf(q)>=0 || (c.imau && 'IMAU'.indexOf(q)>=0);
+    return _norm(c.nombre).indexOf(q)>=0 || (c.imau && _norm('IMAU').indexOf(q)>=0);
   });
   if(!arr.length){ el.innerHTML='<div style="color:rgba(255,255,255,.5);font-size:13px;text-align:center;padding:10px">Sin coincidencias.</div>'; return; }
   el.innerHTML = arr.slice(0,150).map(function(c){
