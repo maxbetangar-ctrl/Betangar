@@ -33599,8 +33599,9 @@ function _portRenderItem(r){
   var titulo = r.nombre || r.detalle || r.tipo;
   var cuerpo = (r.detalle && String(r.detalle).trim() && String(r.detalle).trim()!==String(titulo).trim()) ? String(r.detalle).trim() : '';
   var quienLbl = (r.tipo==='incidencia' ? 'Reportó chofer: ' : '👮 Registró vigilante: ');
+  // Las fotos de portería suben vía _portSubirFoto -> _subirFotoInsumo al bucket 'insumos'.
   var fotoHtml = r.foto_url
-    ? '<div style="margin-top:6px"><a href="javascript:void(0)" onclick="verFotoPrivada(\'documentos\',\''+_escHtml(r.foto_url).replace(/'/g,"\\'")+'\')" style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.35);color:#38bdf8;font-size:11px;font-weight:700;text-decoration:none">📷 Ver imagen adjunta</a></div>'
+    ? '<div style="margin-top:6px"><a href="javascript:void(0)" data-r="'+_escHtml(r.foto_url)+'" onclick="verFotoPrivada(\'insumos\',this.getAttribute(\'data-r\'))" style="display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:6px;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.35);color:#38bdf8;font-size:11px;font-weight:700;text-decoration:none">📷 Ver imagen adjunta</a></div>'
     : '';
   return '<div style="padding:10px 12px;margin-bottom:8px;border-radius:10px;background:var(--bg3);border:1px solid var(--border);border-left:4px solid '+(esIngreso?'#22c55e':(esSalida?'#f59e0b':'#378add'))+'">'+
     '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:4px">'+
@@ -33862,6 +33863,7 @@ async function portGuardarEntrada(){
   var res=await portGuardarRegistro(reg,'Registrado: '+nombre+' — '+(tipo==='llego'?'Llegó':'Salió'));
   if(res==='rechazado')return;   // se deja el modal abierto: lo escrito no se pierde
   g('port-ent-nombre').value='';g('port-ent-obs').value='';
+  var _pfEnt=g('port-ent-foto'); if(_pfEnt)_pfEnt.value='';
   portCerrarModal('modal-port-entrada');
   portCargarHoy();
 }
@@ -33921,6 +33923,7 @@ async function portGuardarGalpon(){
   var res=await portGuardarRegistro(reg,'Registrado: '+que+' — '+(tipo==='entro'?'Entró':'Salió'));
   if(res==='rechazado')return;
   g('port-galp-que').value='';g('port-galp-det').value='';
+  var _pfGalp=g('port-galp-foto'); if(_pfGalp)_pfGalp.value='';
   portCerrarModal('modal-port-galpon');
   portCargarHoy();
 }
@@ -33946,6 +33949,7 @@ async function portGuardarNovedad(){
         sendWA(brandTag()+' - URGENTE PORTERIA\n\nHora: '+hora+'\nReporte: '+texto+'\nVigilante: '+(SESION?SESION.nombre:'Vigilante'),'socios');
       }
       g('port-nov-texto').value='';
+      var _pfNov=g('port-nov-foto'); if(_pfNov)_pfNov.value='';
       portCerrarModal('modal-port-novedad');
       portCargarHoy();
   }
