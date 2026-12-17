@@ -112,8 +112,8 @@ test('E12/E13/E14/C1/C4/F1/F2: Permisos hub finanzas, borrarFactura/correlativo 
   const borFac = extractFn(APP, 'borrarFactura');
   assert.ok(borFac.includes(".delete().eq('id',id).select()"), 'borrarFactura debe validar .select() antes de done()');
 
-  const emRet = extractFn(APP, 'emitirComprobanteRet');
-  assert.ok(emRet.includes(".update(up).eq('id',f.id).select()"), 'emitirComprobanteRet debe validar .select()');
+  const emRet = extractFn(APP, '_aprobarEmitirRetencion');
+  assert.ok(emRet.includes(".update(up).eq('id', f.id).select()") || emRet.includes(".update(up).eq('id',f.id).select()"), '_aprobarEmitirRetencion debe validar .select()');
 
   const gFac = extractFn(APP, 'guardarFactura');
   assert.ok(gFac.includes('_repeCtrl=_ctrl ?'), 'guardarFactura solo debe buscar control repetido si _ctrl no está vacío');
