@@ -24276,80 +24276,148 @@ async function emitirComprobanteRet(idFactura, tipo){
 
   var campo=(tipo==='ISLR')?'comp_islr':'comp_iva';
   var campoF=(tipo==='ISLR')?'comp_islr_fecha':'comp_iva_fecha';
-  var numero=f[campo];
-
-  if(!numero){
-    // ⛔ Se muestra EXACTAMENTE lo que va a salir impreso. Si la razón social se
-    //    dedujo del nombre interno, acá es donde la persona lo ve — después del
-    //    número ya no hay vuelta atrás.
-    var derivada=!String(prov.razon_social||'').trim();
-    if(!confirm('Comprobante de retención de '+tipo+'\n\n'+
-                'Sujeto retenido:  '+d.prov_nombre+'\n'+
-                'RIF:              '+(retRevisarRif(d.prov_rif).formateado||d.prov_rif)+'\n'+
-                'Factura:          '+d.nro_factura+'   ·   Control: '+d.num_control+'\n'+
-                (derivada?'\n⚠️ Ese nombre se dedujo del nombre interno «'+f.prov_nombre+
-                          '». Si la razón social es otra, corrígela en la ficha ANTES de emitir.\n':'')+
-                '\nEl número se consume aunque después no lo entregues. ¿Seguimos?'))return;
-    // El número lo reparte la BASE, no el navegador: dos personas emitiendo a la
-    // vez leerían el mismo «último» y saldrían dos comprobantes iguales.
-    var r=await _rpc('ret_siguiente_comprobante',
-                             {p_tipo:tipo, p_periodo:String(f.fecha).slice(0,7)});
-    if(r.error||!r.data){alert('No se pudo pedir el número: '+((r.error&&r.error.message)||'sin respuesta'));return;}
-    numero=r.data;
-    var up={}; up[campo]=numero; up[campoF]=(typeof fechaVE==='function'?fechaVE():new Date().toISOString().slice(0,10));
-    var g2=await supabase.from('cxp_facturas').update(up).eq('id',f.id).select();
-    if((g2&&g2.error)||!(g2&&g2.data&&g2.data.length)){
-      // ⛔ El número ya se consumió. Se dice, no se esconde: si no queda escrito,
-      //    la próxima emisión pide otro y este queda de hueco sin explicación.
-      alert('⚠️ Se emitió el número '+numero+' pero NO se pudo guardar en la factura ('+((g2&&g2.error&&g2.error.message)||'0 filas actualizadas / RLS')+
-            ').\nAnótalo: si vuelves a emitir, saldrá uno nuevo y este queda en el aire.');
-      return;
-    }else{
-      f[campo]=numero; f[campoF]=up[campoF];
-      // Archivar automáticamente en el historial unificado `retenciones_firmadas` (origen: 'sistema')
-      try{
-        var _cNum = Number(String(numero).slice(6));
-        var _rfRow = {
-          id: tipo+'-'+numero+'-v1',
-          tipo: tipo,
-          numero: String(numero),
-          correlativo_num: (isFinite(_cNum)&&_cNum>0)?_cNum:null,
-          periodo: String(f.fecha||'').slice(0,7)+(Number(String(f.fecha||'').slice(8,10))<=15?'-Q1':'-Q2'),
-          fecha_emision: up[campoF],
-          proveedor: d.prov_nombre,
-          rif: retRevisarRif(d.prov_rif).formateado || d.prov_rif,
-          factura: String(f.nro_factura||''),
-          control: String(f.num_control||''),
-          monto_bs: Number(tipo==='ISLR'?f.ret_islr_bs:f.ret_iva_bs)||0,
-          cxp_factura_id: String(f.id),
-          origen: 'sistema',
-          version: 1,
-          estado: 'vigente',
-          enviado_por: (typeof SESION!=='undefined'&&SESION&&SESION.nombre)?SESION.nombre:'sistema',
-          creado_por: (typeof SESION!=='undefined'&&SESION&&SESION.nombre)?SESION.nombre:'sistema'
-        };
-        supabase.from('retenciones_firmadas').upsert([_rfRow], { onConflict:'id' }).then(function(rs){
-          if(rs && !rs.error && typeof RET_FIRMADAS!=='undefined' && Array.isArray(RET_FIRMADAS)){
-            if(!RET_FIRMADAS.some(function(x){ return x.id===_rfRow.id; })) RET_FIRMADAS.unshift(_rfRow);
-            if(typeof renderRetenciones==='function') renderRetenciones();
-          }
-        });
-      }catch(_e){}
-      // ⛔ Queda escrito SI salió sellado. Uno sin sello que después nadie
-      //    selló es un documento fiscal entregado sin firmar, y en un mes
-      //    nadie se acuerda de cuál fue.
-      audit('Comprobante de retención '+tipo+' emitido', numero+' · '+(f.nro_factura||'')+' · '+f.prov_nombre+
-            (d.sello?' · sellado':' · ⚠️ SIN SELLO: hay que sellarlo a mano'));
-      if(typeof renderRetenciones==='function')renderRetenciones();
-    }
-  }
+  var numero=f[campo]||'';
   d.fecha_emision = f[campoF] || (typeof fechaVE==='function'?fechaVE():new Date().toISOString().slice(0,10));
   d.fecha_entrega = d.fecha_emision;
 
-  var html=(tipo==='ISLR')?retHtmlISLR(d,numero):retHtmlIVA(d,numero);
-  var w=window.open('','_blank');
-  if(w){w.document.write(html);w.document.close();w.focus();setTimeout(function(){try{w.print();}catch(e){}},400);}
-  else alert('El navegador bloqueó la ventana. Habilita las ventanas emergentes para imprimir.');
+  window._RET_PREVIEW_CTX = { f: f, prov: prov, tipo: tipo, d: d, campo: campo, campoF: campoF, numero: numero };
+  _mostrarModalRetencionPreview();
+}
+
+function _mostrarModalRetencionPreview(){
+  var ctx = window._RET_PREVIEW_CTX;
+  if(!ctx) return;
+  var f = ctx.f, prov = ctx.prov, tipo = ctx.tipo, d = ctx.d, numero = ctx.numero;
+  var emitida = Boolean(numero);
+  var numVis = emitida ? numero : 'VISTA PREVIA (SIN ASIGNAR)';
+  var htmlDoc = (tipo==='ISLR') ? retHtmlISLR(d, numVis) : retHtmlIVA(d, numVis);
+  ctx.htmlDoc = htmlDoc;
+
+  var derivada = !String(prov.razon_social||'').trim();
+  var banner = emitida
+    ? '<div style="background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);color:var(--green);padding:8px 12px;border-radius:8px;font-size:12px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">'+
+        '<span>✅ <b>Comprobante aprobado y archivado</b> · N° <span style="font-family:var(--m)">'+_mEsc(numero)+'</span></span>'+
+        '<span style="font-size:11px;color:var(--text2)">Guardado en <b>🖋️ Retenciones Firmadas</b> (puede modificarse si hay algún error)</span>'+
+      '</div>'
+    : '<div style="background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);color:var(--amber);padding:8px 12px;border-radius:8px;font-size:12px;margin-bottom:8px">'+
+        '👁️ <b>VISTA PREVIA — Aún no se ha consumido ningún número fiscal.</b> Revisa los datos abajo y pulsa <b>Aprobar y Emitir</b> para guardar.'+
+        (derivada?'<div style="font-size:11px;margin-top:3px">⚠️ Razón social derivada de «'+_mEsc(f.prov_nombre)+'». Si es otra, corrígela en la ficha del proveedor antes de aprobar.</div>':'')+
+      '</div>';
+
+  var telProv = String(prov.whatsapp||prov.telefono||prov.tel||'').replace(/\D/g,'');
+  var acciones = emitida
+    ? '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">'+
+        '<button class="btn btn-g btn-sm" onclick="_imprimirRetActual()">🖨️ Imprimir / Guardar PDF</button>'+
+        '<button class="btn btn-sm" style="background:#16a34a;color:#fff" onclick="_enviarRetWhatsApp()">📲 Enviar por WhatsApp</button>'+
+        '<button class="btn btn-s btn-sm" onclick="_modificarRetActual()">✏️ Modificar / Corregir</button>'+
+        '<input class="fc" id="ret-wa-tel" value="'+_mEsc(telProv)+'" placeholder="WhatsApp destino (ej: 58424...)" style="max-width:210px;font-size:11px;padding:5px 8px;margin-left:auto">'+
+        '<button class="btn btn-s btn-sm" onclick="closeModal()">Cerrar</button>'+
+      '</div>'
+    : '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">'+
+        '<button class="btn btn-s btn-sm" onclick="closeModal()">Cancelar</button>'+
+        '<button class="btn btn-g btn-sm" id="btn-ret-aprobar" onclick="_aprobarEmitirRetencion()">✅ Aprobar y Emitir</button>'+
+      '</div>';
+
+  var body = banner +
+    '<div style="background:#e2e8f0;border-radius:8px;padding:8px;border:1px solid var(--border)">'+
+      '<iframe id="ret-preview-frame" style="width:100%;height:62vh;border:none;border-radius:4px;background:#fff"></iframe>'+
+    '</div>' + acciones;
+
+  openModal((emitida ? '🖋️ Comprobante ' : '👁️ Vista Previa — ') + tipo + ' · ' + (f.nro_factura||''), body, { maxWidth: '1120px' });
+  setTimeout(function(){
+    var fr = document.getElementById('ret-preview-frame');
+    if(fr) fr.srcdoc = htmlDoc;
+  }, 20);
+}
+
+async function _aprobarEmitirRetencion(){
+  var ctx = window._RET_PREVIEW_CTX;
+  if(!ctx || ctx.numero) return;
+  var btn = document.getElementById('btn-ret-aprobar');
+  if(btn){ btn.disabled = true; btn.textContent = '⏳ Emitiendo y guardando…'; }
+  var f = ctx.f, tipo = ctx.tipo, d = ctx.d, campo = ctx.campo, campoF = ctx.campoF;
+  var r = await _rpc('ret_siguiente_comprobante', { p_tipo:tipo, p_periodo:String(f.fecha).slice(0,7) });
+  if(r.error || !r.data){
+    if(btn){ btn.disabled = false; btn.textContent = '✅ Aprobar y Emitir'; }
+    alert('No se pudo pedir el número: '+((r.error&&r.error.message)||'sin respuesta'));
+    return;
+  }
+  var numero = r.data;
+  var up = {}; up[campo] = numero; up[campoF] = (typeof fechaVE==='function'?fechaVE():new Date().toISOString().slice(0,10));
+  var g2 = await supabase.from('cxp_facturas').update(up).eq('id', f.id).select();
+  if((g2&&g2.error) || !(g2&&g2.data&&g2.data.length)){
+    alert('⚠️ Se emitió el número '+numero+' pero NO se pudo guardar en la factura ('+((g2&&g2.error&&g2.error.message)||'0 filas actualizadas / RLS')+').\nAnótalo.');
+    return;
+  }
+  f[campo] = numero; f[campoF] = up[campoF];
+  ctx.numero = numero;
+  d.fecha_emision = up[campoF];
+  d.fecha_entrega = up[campoF];
+  try{
+    var _cNum = Number(String(numero).slice(6));
+    var _rfRow = {
+      id: tipo+'-'+numero+'-v1',
+      tipo: tipo,
+      numero: String(numero),
+      correlativo_num: (isFinite(_cNum)&&_cNum>0)?_cNum:null,
+      periodo: String(f.fecha||'').slice(0,7)+(Number(String(f.fecha||'').slice(8,10))<=15?'-Q1':'-Q2'),
+      fecha_emision: up[campoF],
+      proveedor: d.prov_nombre,
+      rif: retRevisarRif(d.prov_rif).formateado || d.prov_rif,
+      factura: String(f.nro_factura||''),
+      control: String(f.num_control||''),
+      monto_bs: Number(tipo==='ISLR'?f.ret_islr_bs:f.ret_iva_bs)||0,
+      cxp_factura_id: String(f.id),
+      origen: 'sistema',
+      version: 1,
+      estado: 'vigente',
+      enviado_por: (typeof SESION!=='undefined'&&SESION&&SESION.nombre)?SESION.nombre:'sistema',
+      creado_por: (typeof SESION!=='undefined'&&SESION&&SESION.nombre)?SESION.nombre:'sistema'
+    };
+    ctx.rfId = _rfRow.id;
+    await supabase.from('retenciones_firmadas').upsert([_rfRow], { onConflict:'id' });
+    if(typeof RET_FIRMADAS!=='undefined' && Array.isArray(RET_FIRMADAS) && !RET_FIRMADAS.some(function(x){ return x.id===_rfRow.id; })){
+      RET_FIRMADAS.unshift(_rfRow);
+    }
+  }catch(_e){}
+  audit('Comprobante de retención '+tipo+' emitido', numero+' · '+(f.nro_factura||'')+' · '+f.prov_nombre+(d.sello?' · sellado':' · ⚠️ SIN SELLO'));
+  if(typeof renderRetenciones==='function') renderRetenciones();
+  if(typeof mostrarToast==='function') mostrarToast('✅ Comprobante '+tipo+' N° '+numero+' aprobado y archivado','exito');
+  _mostrarModalRetencionPreview();
+}
+
+function _imprimirRetActual(){
+  var ctx = window._RET_PREVIEW_CTX;
+  if(!ctx || !ctx.htmlDoc) return;
+  var w = window.open('','_blank');
+  if(w){ w.document.write(ctx.htmlDoc); w.document.close(); w.focus(); setTimeout(function(){ try{ w.print(); }catch(e){} }, 350); }
+  else alert('El navegador bloqueó la ventana. Habilita las ventanas emergentes para imprimir o guardar como PDF.');
+}
+
+function _enviarRetWhatsApp(){
+  var ctx = window._RET_PREVIEW_CTX;
+  if(!ctx || !ctx.numero) return;
+  var telInp = document.getElementById('ret-wa-tel');
+  var tel = String((telInp?telInp.value:'')||'').replace(/\D/g,'');
+  if(tel && tel.length===10 && tel.charAt(0)==='4') tel = '58' + tel;
+  if(tel && tel.length===11 && tel.charAt(0)==='0') tel = '58' + tel.slice(1);
+  var monto = Number(ctx.tipo==='ISLR'?ctx.f.ret_islr_bs:ctx.f.ret_iva_bs)||0;
+  var msg = 'Comprobante de Retención de ' + ctx.tipo + ' N° ' + ctx.numero + '\n' +
+    'Agente: ' + ctx.d.agente_nombre + ' (' + ctx.d.agente_rif + ')\n' +
+    'Sujeto Retenido: ' + ctx.d.prov_nombre + '\n' +
+    'Factura: ' + ctx.d.nro_factura + ' (Control ' + ctx.d.num_control + ')\n' +
+    'Monto Retenido: Bs. ' + retBs(monto) + '\n' +
+    'Adjunto comprobante firmado y sellado.';
+  var url = tel ? ('https://wa.me/' + tel + '?text=' + encodeURIComponent(msg)) : ('https://wa.me/?text=' + encodeURIComponent(msg));
+  window.open(url, '_blank', 'noopener');
+}
+
+function _modificarRetActual(){
+  var ctx = window._RET_PREVIEW_CTX;
+  if(!ctx || !ctx.numero) return;
+  var rf = (RET_FIRMADAS||[]).find(function(x){ return x.tipo===ctx.tipo && x.numero===String(ctx.numero) && x.estado==='vigente'; });
+  if(rf){ abrirCorreccionRetencionFirmada(rf.id); }
+  else { alert('Abre la pestaña 🖋️ Retenciones Firmadas y pulsa ✏️ sobre el comprobante N° ' + ctx.numero + ' para emitir una corrección.'); }
 }
 
 function exportRetenciones(){
