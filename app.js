@@ -22851,7 +22851,7 @@ function switchProvTab(t){
   ['ordenes','cxp','lista','ret','firmadas','hist'].forEach(function(x){var el=g('tab-prov-'+x);var sw=g('sw-prov-'+x);if(el)el.style.display=x===t?'block':'none';if(sw){sw.classList.remove('on');if(x===t)sw.classList.add('on');}});
   if(t==='cxp'){renderCXP();fillCxpOrdenSelect();}
   if(t==='ret'){fillFacProvSelect();facPrefill();renderRetenciones();calcFac();}
-  if(t==='firmadas'){cargarRetencionesFirmadas(false);}
+  if(t==='firmadas'){cargarCxpAux().then(function(){cargarRetencionesFirmadas(false);}).catch(function(){cargarRetencionesFirmadas(false);});}
   if(t==='hist'){ cargarCxpAux().then(renderHistProv).catch(renderHistProv); }
   if(t==='ordenes'){ if(!_ordServCargadas){_ordServCargadas=true;cargarOrdenesServicio().then(renderOrdenesServicio).catch(renderOrdenesServicio);}else renderOrdenesServicio(); }
 }
@@ -44150,7 +44150,7 @@ async function cargarRetencionesFirmadas(forzar){
   }
   try{
     var rs = await Promise.all([
-      supabase.from('retenciones_firmadas').select('*').order('correlativo_num',{ascending:false}).order('version',{ascending:false}).limit(500),
+      supabase.from('retenciones_firmadas').select('*').order('fecha_firma',{ascending:false}).order('correlativo_num',{ascending:false}).limit(2000),
       supabase.from('seniat_retenciones').select('periodo,estado')
     ]);
     if(rs[0] && rs[0].error){
@@ -44340,24 +44340,23 @@ async function guardarCorreccionRetencionFirmada(id){
       imgPath = destPath;
     }catch(e){ mostrarToast('Error al procesar la imagen','error'); return; }
   }
-  var rOld = await supabase.from('retenciones_firmadas').update({ estado:'reemplazada', motivo_cambio:'Reemplazada por v'+newVer+': '+mot }).eq('id', r.id).select();
-  if(rOld && rOld.error){ mostrarToast('No se pudo archivar la versión anterior: '+rOld.error.message,'error'); return; }
   var quien = (typeof SESION!=='undefined'&&SESION&&SESION.nombre)?SESION.nombre:'oficina';
-  var rowNew = {
-    id: newId, tipo: r.tipo, numero: r.numero, correlativo_num: r.correlativo_num,
-    periodo: r.periodo, fecha_emision: r.fecha_emision,
-    proveedor: (gv('retf-ed-prov')||'').trim(), rif: (gv('retf-ed-rif')||'').trim(),
-    factura: (gv('retf-ed-fact')||'').trim(), control: (gv('retf-ed-ctrl')||'').trim(),
-    monto_bs: parseFloat(gv('retf-ed-bs'))||0,
-    origen: r.origen, version: newVer, estado: 'vigente',
-    motivo_cambio: mot, enviado_por: r.enviado_por, cxp_factura_id: r.cxp_factura_id,
-    imagen_path: imgPath, archivo_nombre: r.archivo_nombre, creado_por: quien
-  };
-  var rNew = await supabase.from('retenciones_firmadas').insert([rowNew]).select();
-  if(rNew && rNew.error){ mostrarToast('No se pudo guardar la nueva versión: '+rNew.error.message,'error'); return; }
-  audit('Retención firmada corregida', r.tipo+' N° '+r.numero+' → v'+newVer+' ('+mot+')');
+  var rRpc = await supabase.rpc('retencion_firmada_corregir', {
+    p_old_id: r.id,
+    p_proveedor: (gv('retf-ed-prov')||'').trim(),
+    p_rif: (gv('retf-ed-rif')||'').trim(),
+    p_factura: (gv('retf-ed-fact')||'').trim(),
+    p_control: (gv('retf-ed-ctrl')||'').trim(),
+    p_monto_bs: parseFloat(gv('retf-ed-bs'))||0,
+    p_imagen_path: imgPath,
+    p_motivo: mot,
+    p_creado_por: quien
+  });
+  if(rRpc && rRpc.error){ mostrarToast('No se pudo guardar la corrección: '+rRpc.error.message,'error'); return; }
+  var verOut = (rRpc&&rRpc.data&&rRpc.data.version)||newVer;
+  audit('Retención firmada corregida', r.tipo+' N° '+r.numero+' → v'+verOut+' ('+mot+')');
   if(typeof closeModal==='function') closeModal();
-  mostrarToast('✅ Guardada como v'+newVer+' (vigente)','exito');
+  mostrarToast('✅ Guardada como v'+verOut+' (vigente)','exito');
   cargarRetencionesFirmadas(true);
 }
 
