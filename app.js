@@ -40339,6 +40339,10 @@ function _rosterCuadra(corto,completo){
 function _nomCasa(a,b){
   var na=_normNom(a), nb=_normNom(b);
   if(!na||!nb)return false;
+  if(typeof _ALIAS_NOMBRES!=='undefined'){
+    if(_ALIAS_NOMBRES[na]) na=_normNom(_ALIAS_NOMBRES[na]);
+    if(_ALIAS_NOMBRES[nb]) nb=_normNom(_ALIAS_NOMBRES[nb]);
+  }
   if(na===nb)return true;
   var ta=na.split(' ').filter(Boolean), tb=nb.split(' ').filter(Boolean);
   if(!ta.length||!tb.length||ta[0]!==tb[0])return false; // el primer nombre debe coincidir
@@ -40363,16 +40367,14 @@ function _empPorNombre(nombre){
   // 1) match exacto normalizado
   for(var i=0;i<emps.length;i++){if(_normNom(emps[i].nombre)===n)return emps[i];}
   var pt=n.split(' '); if(!pt.length)return null;
+  // 2) subconjunto exacto: TODOS los tokens de la planilla están en el empleado (único)
+  var candsSub=emps.filter(function(e){var et=_normNom(e.nombre).split(' ');return pt.every(function(tok){return et.indexOf(tok)>=0;});});
+  if(candsSub.length===1)return candsSub[0];
+  if(candsSub.length>1)return null; // ambiguo
+  // 3) primer nombre igual + apellido compartido, respetando el candado de segundo nombre (_nomCasa)
   var first=pt[0], last=pt[pt.length-1];
-  // 2) primer nombre igual + apellido (último token de planilla) presente en el empleado
-  var cands=emps.filter(function(e){var et=_normNom(e.nombre).split(' ');return et.length&&et[0]===first&&et.indexOf(last)>=0;});
+  var cands=emps.filter(function(e){var et=_normNom(e.nombre).split(' ');return et.length&&et[0]===first&&et.indexOf(last)>=0&&_nomCasa(n,e.nombre);});
   if(cands.length===1)return cands[0];
-  // 3) subconjunto: TODOS los tokens de la planilla están en el empleado (único)
-  if(cands.length!==1){
-    var cands2=emps.filter(function(e){var et=_normNom(e.nombre).split(' ');return pt.every(function(tok){return et.indexOf(tok)>=0;});});
-    if(cands2.length===1)return cands2[0];
-    if(cands2.length>1)return null; // ambiguo
-  }
   return null; // 0 candidatos o ambiguo → no casa
 }
 function _asisDow(fecha){var d=new Date(fecha+'T12:00:00');if(isNaN(d))return -1;var dw=d.getDay();return dw===0?6:dw-1;} // Lun=0..Dom=6
@@ -43017,9 +43019,16 @@ function _cuaNorm(s){
 // nombre completo y el resto suele traer el corto. Coinciden si cada palabra larga del corto
 // es prefijo de alguna del largo (o al revés).
 function _cuaMismaPersona(a,b){
-  var x=_cuaNorm(a).split(' ').filter(function(t){return t.length>2;});
-  var y=_cuaNorm(b).split(' ').filter(function(t){return t.length>2;});
+  var sa=a, sb=b;
+  if(typeof _ALIAS_NOMBRES!=='undefined'&&typeof _normNom==='function'){
+    var ka=_normNom(a), kb=_normNom(b);
+    if(_ALIAS_NOMBRES[ka]) sa=_ALIAS_NOMBRES[ka];
+    if(_ALIAS_NOMBRES[kb]) sb=_ALIAS_NOMBRES[kb];
+  }
+  var x=_cuaNorm(sa).split(' ').filter(function(t){return t.length>2;});
+  var y=_cuaNorm(sb).split(' ').filter(function(t){return t.length>2;});
   if(!x.length || !y.length) return false;
+  if(x.length>=3&&y.length>=3&&x[0]===y[0]&&x[1]!==y[1]&&y.indexOf(x[1])<0&&x.indexOf(y[1])<0) return false;
   var corto = x.length<=y.length ? x : y, largo = x.length<=y.length ? y : x;
   return corto.every(function(t){ return largo.some(function(u){ return u.indexOf(t)===0 || t.indexOf(u)===0; }); });
 }
