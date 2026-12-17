@@ -22846,11 +22846,12 @@ async function cargarCxpAux(){ // facturas (Bs) + abonos; se llama al abrir Prov
 }
 function switchProvTab(t){
   var _puedeCxp=(typeof tienePermiso==='function')?tienePermiso('cxp'):true;
-  if(!_puedeCxp && ['cxp','ret','hist'].indexOf(t)>=0){ t='ordenes'; }
-  ['cxp','ret','hist'].forEach(function(x){ var sw=g('sw-prov-'+x); if(sw)sw.style.display=_puedeCxp?'':'none'; });
-  ['ordenes','cxp','lista','ret','hist'].forEach(function(x){var el=g('tab-prov-'+x);var sw=g('sw-prov-'+x);if(el)el.style.display=x===t?'block':'none';if(sw){sw.classList.remove('on');if(x===t)sw.classList.add('on');}});
+  if(!_puedeCxp && ['cxp','ret','firmadas','hist'].indexOf(t)>=0){ t='ordenes'; }
+  ['cxp','ret','firmadas','hist'].forEach(function(x){ var sw=g('sw-prov-'+x); if(sw)sw.style.display=_puedeCxp?'':'none'; });
+  ['ordenes','cxp','lista','ret','firmadas','hist'].forEach(function(x){var el=g('tab-prov-'+x);var sw=g('sw-prov-'+x);if(el)el.style.display=x===t?'block':'none';if(sw){sw.classList.remove('on');if(x===t)sw.classList.add('on');}});
   if(t==='cxp'){renderCXP();fillCxpOrdenSelect();}
   if(t==='ret'){fillFacProvSelect();facPrefill();renderRetenciones();calcFac();}
+  if(t==='firmadas'){cargarRetencionesFirmadas(false);}
   if(t==='hist'){ cargarCxpAux().then(renderHistProv).catch(renderHistProv); }
   if(t==='ordenes'){ if(!_ordServCargadas){_ordServCargadas=true;cargarOrdenesServicio().then(renderOrdenesServicio).catch(renderOrdenesServicio);}else renderOrdenesServicio(); }
 }
@@ -44079,4 +44080,300 @@ async function vcGuardarEdicion(idx){
   closeModal();
   mostrarToast(cambioTipo ? '✅ Movimiento reclasificado y validado' : '✅ Movimiento corregido, recosteado y validado','exito');
   renderValidarCombustible();
+}
+
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// HISTORIAL UNIFICADO DE RETENCIONES FIRMADAS (WhatsApp manual + Sistema)
+// Tabla: public.retenciones_firmadas · Bucket privado: retenciones-firmadas
+// ═══════════════════════════════════════════════════════════════════════════════
+var RET_FIRMADAS = [];
+var RET_FIRMADAS_CARGADAS = false;
+var _RET_SENIAT_CERRADAS = {};
+
+function _retfNormFact(s){ return String(s||'').replace(/[^0-9A-Za-z]/g,'').replace(/^0+/,'').toUpperCase(); }
+function _retfNormRif(s){ return String(s||'').replace(/[^0-9A-Za-z]/g,'').toUpperCase(); }
+
+function proximoCorrelativoRetencion(tipo){
+  var t = String(tipo||'IVA').toUpperCase();
+  var maxN = 0;
+  (RET_FIRMADAS||[]).forEach(function(r){
+    if(r.tipo===t && r.correlativo_num!=null && Number(r.correlativo_num)>maxN) maxN=Number(r.correlativo_num);
+  });
+  return maxN > 0 ? (maxN + 1) : 1;
+}
+
+function _retfDetectarHuecos(tipo){
+  var nums = [];
+  var vistos = {};
+  (RET_FIRMADAS||[]).forEach(function(r){
+    if(r.tipo!==tipo || r.correlativo_num==null) return;
+    var n = Number(r.correlativo_num);
+    if(n>0 && !vistos[n]){ vistos[n]=1; nums.push(n); }
+  });
+  nums.sort(function(a,b){ return a-b; });
+  if(nums.length<2) return [];
+  // Solo revisar los últimos 30 números para detectar huecos recientes accionables
+  var maxN = nums[nums.length-1], minRev = Math.max(nums[0], maxN - 30);
+  var huecos = [];
+  for(var x=minRev; x<=maxN; x++){ if(!vistos[x]) huecos.push(x); }
+  return huecos;
+}
+
+function _retfEnCxp(r){
+  if(!r) return false;
+  if(r.cxp_factura_id) return true;
+  var rf = _retfNormFact(r.factura);
+  var rr = _retfNormRif(r.rif);
+  if(!rf) return false;
+  return (typeof CXP_FACTURAS!=='undefined'?CXP_FACTURAS:[]).some(function(f){
+    var ff = _retfNormFact(f.factura||f.num_factura||'');
+    if(!ff || ff!==rf) return false;
+    if(!rr) return true;
+    var pr = (typeof PROVEEDORES!=='undefined'?PROVEEDORES:[]).find(function(p){ return String(p.id)===String(f.prov_id)||String(p.nombre||'').toUpperCase()===String(f.prov||'').toUpperCase(); });
+    if(!pr || !pr.rif) return true;
+    return _retfNormRif(pr.rif)===rr;
+  });
+}
+
+async function cargarRetencionesFirmadas(forzar){
+  try{
+    var gd = g('guia-ret-firmadas');
+    if(gd){ var st=localStorage.getItem('guia_ret_firmadas'); if(st==='1') gd.open=true; }
+  }catch(_e){}
+  if(RET_FIRMADAS_CARGADAS && !forzar){ renderRetencionesFirmadas(); return; }
+  var tb = g('tb-retf');
+  if(tb) tb.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--text3);padding:16px">Cargando retenciones firmadas…</td></tr>';
+  if(!(DB_READY && supabase)){
+    if(tb) tb.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--text3);padding:16px">Sin conexión con la base de datos.</td></tr>';
+    return;
+  }
+  try{
+    var rs = await Promise.all([
+      supabase.from('retenciones_firmadas').select('*').order('correlativo_num',{ascending:false}).order('version',{ascending:false}).limit(500),
+      supabase.from('seniat_retenciones').select('periodo,estado')
+    ]);
+    if(rs[0] && rs[0].error){
+      if(tb) tb.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--red);padding:16px">No se pudo cargar: '+_mEsc(rs[0].error.message)+'</td></tr>';
+      return;
+    }
+    RET_FIRMADAS = (rs[0] && Array.isArray(rs[0].data)) ? rs[0].data : [];
+    _RET_SENIAT_CERRADAS = {};
+    if(rs[1] && !rs[1].error && Array.isArray(rs[1].data)){
+      rs[1].data.forEach(function(s){
+        if(s.periodo && (s.estado==='declarada'||s.estado==='pagada')) _RET_SENIAT_CERRADAS[s.periodo] = s.estado;
+      });
+    }
+    RET_FIRMADAS_CARGADAS = true;
+    renderRetencionesFirmadas();
+  }catch(e){
+    if(tb) tb.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--red);padding:16px">Error al cargar: '+_mEsc(e&&e.message)+'</td></tr>';
+  }
+}
+
+function renderRetencionesFirmadas(){
+  var tipo = gv('retf-tipo')||'';
+  var orig = gv('retf-origen')||'';
+  var est  = gv('retf-estado')||'';
+  var mes  = gv('retf-mes')||'';
+  var q    = String(gv('retf-q')||'').trim().toUpperCase();
+
+  var vigentes = (RET_FIRMADAS||[]).filter(function(r){ return r.estado==='vigente'; });
+  var nIva = vigentes.filter(function(r){ return r.tipo==='IVA'; }).length;
+  var nIslr = vigentes.filter(function(r){ return r.tipo==='ISLR'; }).length;
+  var sinCxp = vigentes.filter(function(r){ return !_retfEnCxp(r); });
+  var hIva = _retfDetectarHuecos('IVA');
+  var hIslr = _retfDetectarHuecos('ISLR');
+  var totHuecos = hIva.length + hIslr.length;
+
+  if(g('retf-k-vig')) g('retf-k-vig').textContent = vigentes.length;
+  if(g('retf-k-desg')) g('retf-k-desg').textContent = 'IVA: '+nIva+' · ISLR: '+nIslr;
+  if(g('retf-k-prox')) g('retf-k-prox').textContent = 'IVA #'+proximoCorrelativoRetencion('IVA')+' · ISLR #'+proximoCorrelativoRetencion('ISLR');
+  if(g('retf-k-sincxp')) g('retf-k-sincxp').textContent = sinCxp.length;
+  if(g('retf-k-huecos')) g('retf-k-huecos').textContent = totHuecos;
+  if(g('retf-k-huecos-txt')) g('retf-k-huecos-txt').textContent = totHuecos ? ('IVA: '+(hIva.slice(0,5).join(', ')||'—')+' · ISLR: '+(hIslr.slice(0,5).join(', ')||'—')) : 'Secuencia limpia';
+
+  var al = g('retf-alertas');
+  if(al){
+    var warns = [];
+    if(totHuecos){
+      warns.push('<div style="font-size:11px;color:var(--amber);background:rgba(245,158,11,.1);border:1px solid rgba(245,158,11,.35);border-radius:7px;padding:6px 10px;margin-bottom:5px">⚠️ <b>Huecos en correlativo reciente:</b> '
+        +(hIva.length?('IVA faltan #'+hIva.join(', #')):'')+(hIva.length&&hIslr.length?' · ':'')+(hIslr.length?('ISLR faltan #'+hIslr.join(', #')):'')+'</div>');
+    }
+    al.innerHTML = warns.join('');
+  }
+
+  var lista = (RET_FIRMADAS||[]).filter(function(r){
+    if(tipo && r.tipo!==tipo) return false;
+    if(orig && r.origen!==orig) return false;
+    if(est && r.estado!==est) return false;
+    if(mes){
+      var fm = String(r.fecha_emision||r.fecha_firma||'').slice(0,7);
+      if(fm!==mes) return false;
+    }
+    if(q){
+      var txt = [r.numero, r.correlativo_num, r.proveedor, r.rif, r.factura, r.control].join(' ').toUpperCase();
+      if(txt.indexOf(q)<0) return false;
+    }
+    return true;
+  });
+
+  var tb = g('tb-retf'); if(!tb) return;
+  if(!lista.length){
+    tb.innerHTML = '<tr><td colspan="10" style="text-align:center;color:var(--text3);padding:18px">Sin retenciones firmadas con estos filtros.</td></tr>';
+    return;
+  }
+
+  var rol = (typeof SESION!=='undefined'&&SESION)?SESION.rol:'';
+  var esSuper = (rol==='superadmin');
+
+  tb.innerHTML = lista.map(function(r){
+    var enCxp = _retfEnCxp(r);
+    var origLbl = r.origen==='sistema'?'<span class="badge bg">Sistema</span>':(r.origen==='whatsapp'?'<span class="badge bt">WhatsApp</span>':'<span class="badge" style="background:var(--bg3);color:var(--text2)">Histórico</span>');
+    var estBadge = r.estado==='vigente'?'<span class="badge bg">Vigente</span>':(r.estado==='anulada'?'<span class="badge br">Anulada</span>':'<span class="badge by">Reemplazada</span>');
+    var tipoBadge = r.tipo==='ISLR'?'<span class="badge bp">ISLR</span>':'<span class="badge bt">IVA</span>';
+    var verTag = (r.version>1)?(' <span class="badge by" style="font-size:9px">v'+r.version+'</span>'):'';
+    var cerrada = r.periodo && _RET_SENIAT_CERRADAS[r.periodo];
+    var idEsc = String(r.id).replace(/'/g,"\\'");
+    var montoTxt = (parseFloat(r.monto_bs)||0)>0 ? ('Bs '+Number(r.monto_bs).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2})) : '—';
+    return '<tr'+(r.estado!=='vigente'?' style="opacity:.62"':'')+'>'+
+      '<td style="font-family:var(--m);font-weight:700;font-size:11px">'+_mEsc(r.numero)+verTag+(r.correlativo_num!=null?'<div style="font-size:9px;color:var(--text3)">#'+r.correlativo_num+'</div>':'')+'</td>'+
+      '<td>'+tipoBadge+'</td>'+
+      '<td style="font-size:11px">'+(r.fecha_emision?formatFecha(r.fecha_emision):'—')+'</td>'+
+      '<td style="font-size:11px"><b>'+_mEsc(r.proveedor||'—')+'</b>'+(r.rif?'<div style="font-size:10px;color:var(--text3);font-family:var(--m)">'+_mEsc(r.rif)+'</div>':'')+'</td>'+
+      '<td style="font-family:var(--m);font-size:11px">'+_mEsc(r.factura||'—')+(r.control?'<div style="font-size:9px;color:var(--text3)">Ctrl '+_mEsc(r.control)+'</div>':'')+'</td>'+
+      '<td style="font-family:var(--m);font-size:11px;color:var(--yellow)">'+montoTxt+'</td>'+
+      '<td>'+origLbl+'</td>'+
+      '<td style="font-size:10px">'+(enCxp?'<span style="color:var(--green)">✅ En CxP</span>':'<span style="color:var(--amber)">⚠️ Falta CxP</span>')+'</td>'+
+      '<td>'+estBadge+(cerrada?'<div style="font-size:9px;color:var(--text3)">🔒 '+cerrada+'</div>':'')+'</td>'+
+      '<td style="white-space:nowrap">'+
+        '<button class="btn btn-s btn-xs" onclick="verRetencionFirmada(\''+idEsc+'\')" title="Ver imagen firmada y versiones">👁️</button> '+
+        (r.estado==='vigente'&&(!cerrada||esSuper)?'<button class="btn btn-s btn-xs" onclick="abrirCorreccionRetencionFirmada(\''+idEsc+'\')" title="Corregir / Re-emitir nueva versión (mismo N°)">✏️</button> ':'')+
+        (r.estado==='vigente'&&(!cerrada||esSuper)?'<button class="btn btn-r btn-xs" onclick="anularRetencionFirmada(\''+idEsc+'\')" title="Anular comprobante (no se borra)">🚫</button>':'')+
+      '</td></tr>';
+  }).join('');
+}
+
+async function verRetencionFirmada(id){
+  var r = (RET_FIRMADAS||[]).find(function(x){ return x.id===id; });
+  if(!r){ alert('No se encontró el comprobante.'); return; }
+  var versiones = (RET_FIRMADAS||[]).filter(function(x){ return x.tipo===r.tipo && x.numero===r.numero; }).sort(function(a,b){ return b.version-a.version; });
+  var imgUrl = '';
+  if(r.imagen_path && DB_READY && supabase){
+    try{
+      var sr = await supabase.storage.from('retenciones-firmadas').createSignedUrl(r.imagen_path, 600);
+      if(sr && !sr.error && sr.data && sr.data.signedUrl) imgUrl = sr.data.signedUrl;
+    }catch(_e){}
+  }
+  var verHist = versiones.length > 1 ? (
+    '<div style="margin-top:10px;padding:8px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;font-size:11px">'+
+    '<div style="font-weight:700;margin-bottom:4px">📚 Historial de versiones ('+versiones.length+')</div>'+
+    versiones.map(function(v){
+      var vEsc = String(v.id).replace(/'/g,"\\'");
+      return '<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid var(--border)">'+
+        '<span><b>v'+v.version+'</b> · '+_mEsc(v.estado)+(v.motivo_cambio?' · <i style="color:var(--text3)">'+_mEsc(v.motivo_cambio)+'</i>':'')+'</span>'+
+        (v.id!==r.id?'<button class="btn btn-s btn-xs" onclick="verRetencionFirmada(\''+vEsc+'\')">Ver v'+v.version+'</button>':'<span style="color:var(--green);font-weight:700">Viendo</span>')+
+      '</div>';
+    }).join('')+'</div>'
+  ) : '';
+
+  openModal('🖋️ Retención '+r.tipo+' N° '+r.numero+' (v'+r.version+')',
+    '<div style="font-size:12px;margin-bottom:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg3);padding:8px 10px;border-radius:8px">'+
+      '<div><b>Proveedor:</b> '+_mEsc(r.proveedor||'—')+'</div>'+
+      '<div><b>RIF:</b> '+_mEsc(r.rif||'—')+'</div>'+
+      '<div><b>Factura:</b> '+_mEsc(r.factura||'—')+(r.control?' · Ctrl '+_mEsc(r.control):'')+'</div>'+
+      '<div><b>Monto Bs:</b> '+(Number(r.monto_bs)||0).toLocaleString('es-VE',{minimumFractionDigits:2})+'</div>'+
+      '<div><b>Emisión:</b> '+(r.fecha_emision?formatFecha(r.fecha_emision):'—')+'</div>'+
+      '<div><b>Estado / Origen:</b> '+_mEsc(r.estado)+' · '+_mEsc(r.origen)+'</div>'+
+    '</div>'+
+    (imgUrl
+      ? '<div style="text-align:center;background:#111;border-radius:8px;padding:8px;border:1px solid var(--border)"><img src="'+imgUrl+'" style="max-width:100%;max-height:62vh;border-radius:4px" alt="Retención firmada"></div>'+
+        '<div style="display:flex;gap:8px;margin-top:8px"><a class="btn btn-g btn-sm" style="flex:1;text-align:center;text-decoration:none" href="'+imgUrl+'" target="_blank" rel="noopener">🔍 Abrir tamaño completo / Descargar</a></div>'
+      : '<div style="padding:18px;text-align:center;color:var(--text3);border:1px dashed var(--border);border-radius:8px">Sin imagen adjunta en el repositorio.</div>')+
+    verHist
+  );
+}
+
+function abrirCorreccionRetencionFirmada(id){
+  var r = (RET_FIRMADAS||[]).find(function(x){ return x.id===id; });
+  if(!r) return;
+  var rol = (typeof SESION!=='undefined'&&SESION)?SESION.rol:'';
+  if(r.periodo && _RET_SENIAT_CERRADAS[r.periodo] && rol!=='superadmin'){
+    alert('🔒 La quincena '+r.periodo+' ya figura como '+_RET_SENIAT_CERRADAS[r.periodo]+' ante el SENIAT. Solo Superadmin puede corregirla.');
+    return;
+  }
+  var idEsc = String(r.id).replace(/'/g,"\\'");
+  openModal('✏️ Corregir / Re-emitir '+r.tipo+' N° '+r.numero+' (pasará a v'+(r.version+1)+')',
+    '<p style="font-size:11px;color:var(--text2);margin-bottom:10px">La versión actual (<b>v'+r.version+'</b>) quedará archivada como <b>reemplazada</b> y esta nueva versión (<b>v'+(r.version+1)+'</b>) pasará a ser la <b>vigente</b> con el mismo número de comprobante.</p>'+
+    '<div class="fr2">'+
+      '<div class="fg"><label>Proveedor</label><input class="fc" id="retf-ed-prov" value="'+_mEsc(r.proveedor||'')+'"></div>'+
+      '<div class="fg"><label>RIF</label><input class="fc" id="retf-ed-rif" value="'+_mEsc(r.rif||'')+'"></div>'+
+    '</div>'+
+    '<div class="fr3">'+
+      '<div class="fg"><label>Factura</label><input class="fc" id="retf-ed-fact" value="'+_mEsc(r.factura||'')+'"></div>'+
+      '<div class="fg"><label>N° Control</label><input class="fc" id="retf-ed-ctrl" value="'+_mEsc(r.control||'')+'"></div>'+
+      '<div class="fg"><label>Monto retenido Bs</label><input class="fc" type="number" step="0.01" id="retf-ed-bs" value="'+(r.monto_bs||0)+'" style="font-family:var(--m)"></div>'+
+    '</div>'+
+    '<div class="fg"><label>Nueva imagen firmada (opcional — si no sube, conserva la actual)</label><input class="fc" type="file" id="retf-ed-file" accept="image/*"></div>'+
+    '<div class="fg"><label>Motivo de la corrección (obligatorio)</label><input class="fc" id="retf-ed-mot" placeholder="Ej: Corrección de N° factura / RIF solicitado por proveedor"></div>'+
+    '<button class="btn btn-g" style="width:100%" onclick="guardarCorreccionRetencionFirmada(\''+idEsc+'\')">💾 Guardar como v'+(r.version+1)+' (Vigente)</button>'
+  );
+}
+
+async function guardarCorreccionRetencionFirmada(id){
+  var r = (RET_FIRMADAS||[]).find(function(x){ return x.id===id; });
+  if(!r) return;
+  var mot = (gv('retf-ed-mot')||'').trim();
+  if(!mot){ alert('Indique el motivo de la corrección.'); return; }
+  var newVer = (Number(r.version)||1) + 1;
+  var newId = r.tipo+'-'+r.numero+'-v'+newVer;
+  var imgPath = r.imagen_path || '';
+  var fInp = g('retf-ed-file');
+  if(fInp && fInp.files && fInp.files[0]){
+    try{
+      var dataUrl = await comprimirImagen(fInp.files[0], 1400, 0.85);
+      var blob = await (await fetch(dataUrl)).blob();
+      var sub = String(r.fecha_emision||new Date().toISOString().slice(0,10)).slice(0,7);
+      var destPath = sub+'/'+newId+'.jpg';
+      var up = await supabase.storage.from('retenciones-firmadas').upload(destPath, blob, { upsert:true, contentType:'image/jpeg' });
+      if(up && up.error){ mostrarToast('No se pudo subir la imagen: '+up.error.message,'error'); return; }
+      imgPath = destPath;
+    }catch(e){ mostrarToast('Error al procesar la imagen','error'); return; }
+  }
+  var rOld = await supabase.from('retenciones_firmadas').update({ estado:'reemplazada', motivo_cambio:'Reemplazada por v'+newVer+': '+mot }).eq('id', r.id).select();
+  if(rOld && rOld.error){ mostrarToast('No se pudo archivar la versión anterior: '+rOld.error.message,'error'); return; }
+  var quien = (typeof SESION!=='undefined'&&SESION&&SESION.nombre)?SESION.nombre:'oficina';
+  var rowNew = {
+    id: newId, tipo: r.tipo, numero: r.numero, correlativo_num: r.correlativo_num,
+    periodo: r.periodo, fecha_emision: r.fecha_emision,
+    proveedor: (gv('retf-ed-prov')||'').trim(), rif: (gv('retf-ed-rif')||'').trim(),
+    factura: (gv('retf-ed-fact')||'').trim(), control: (gv('retf-ed-ctrl')||'').trim(),
+    monto_bs: parseFloat(gv('retf-ed-bs'))||0,
+    origen: r.origen, version: newVer, estado: 'vigente',
+    motivo_cambio: mot, enviado_por: r.enviado_por, cxp_factura_id: r.cxp_factura_id,
+    imagen_path: imgPath, archivo_nombre: r.archivo_nombre, creado_por: quien
+  };
+  var rNew = await supabase.from('retenciones_firmadas').insert([rowNew]).select();
+  if(rNew && rNew.error){ mostrarToast('No se pudo guardar la nueva versión: '+rNew.error.message,'error'); return; }
+  audit('Retención firmada corregida', r.tipo+' N° '+r.numero+' → v'+newVer+' ('+mot+')');
+  if(typeof closeModal==='function') closeModal();
+  mostrarToast('✅ Guardada como v'+newVer+' (vigente)','exito');
+  cargarRetencionesFirmadas(true);
+}
+
+async function anularRetencionFirmada(id){
+  var r = (RET_FIRMADAS||[]).find(function(x){ return x.id===id; });
+  if(!r) return;
+  var rol = (typeof SESION!=='undefined'&&SESION)?SESION.rol:'';
+  if(r.periodo && _RET_SENIAT_CERRADAS[r.periodo] && rol!=='superadmin'){
+    alert('🔒 La quincena '+r.periodo+' ya figura como '+_RET_SENIAT_CERRADAS[r.periodo]+' ante el SENIAT. Solo Superadmin puede anularla.');
+    return;
+  }
+  var mot = prompt('Motivo de anulación para '+r.tipo+' N° '+r.numero+' (el registro NO se borra, queda como Anulada):');
+  if(!mot || !mot.trim()) return;
+  var res = await supabase.from('retenciones_firmadas').update({ estado:'anulada', motivo_cambio:mot.trim() }).eq('id', r.id).select();
+  if(res && res.error){ mostrarToast('No se pudo anular: '+res.error.message,'error'); return; }
+  audit('Retención firmada anulada', r.tipo+' N° '+r.numero+' — '+mot.trim());
+  mostrarToast('🚫 Retención marcada como Anulada','ok');
+  cargarRetencionesFirmadas(true);
 }
