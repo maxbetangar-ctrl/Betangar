@@ -971,9 +971,10 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
           <div id="fac-asignado" style="font-size:11px;margin-top:5px;min-height:14px"></div>
         </div>
         <div class="fr2">
-          <div class="fg"><label>N° Factura</label><input class="fc" id="fac-num" placeholder="F-00012345" style="font-family:var(--m)"></div>
+          <div class="fg"><label>N° Factura</label><input class="fc" id="fac-num" oninput="facBuscarRetExistente()" placeholder="F-00012345" style="font-family:var(--m)"></div>
           <div class="fg"><label>N° Control</label><input class="fc" id="fac-control" placeholder="00-00012345" style="font-family:var(--m)"></div>
         </div>
+        <div id="fac-ret-existente" style="display:none;margin:-2px 0 8px"></div>
         <div class="fr2">
           <div class="fg"><label>Fecha factura</label><input type="date" class="fc" id="fac-fecha"></div>
           <div class="fg"><label>Concepto</label>
@@ -1016,6 +1017,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
           <div class="fr2" style="margin-top:4px"><div>Total factura: <b id="fc-total" style="font-family:var(--m);color:var(--yellow)">Bs 0</b></div><div><span style="color:var(--text3)">≈</span> <b id="fc-usd" style="font-family:var(--m);color:var(--text3)">$0</b></div></div>
           <div class="fr2" style="margin-top:4px"><div>Ret. IVA: <b id="fc-retiva" style="font-family:var(--m);color:var(--red)">-Bs 0</b></div><div>Ret. ISLR: <b id="fc-retislr" style="font-family:var(--m);color:var(--red)">-Bs 0</b></div></div>
           <div style="margin-top:6px;border-top:1px solid var(--border);padding-top:6px">NETO A PAGAR AL PROVEEDOR: <b id="fc-neto" style="font-family:var(--m);font-size:13px;color:var(--green)">Bs 0</b></div>
+          <div id="fac-preview-btns" style="display:none;gap:6px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)"></div>
         </div>
         <!-- Pago inmediato: factura ≈ pago (negocio chico). Al marcar, salda la deuda y queda en el Historial. -->
         <div class="fg" id="fac-pago-wrap" style="background:rgba(125,201,65,.08);border:1px solid rgba(125,201,65,.35);border-radius:8px;padding:8px 10px;margin:2px 0 8px">
@@ -1047,6 +1049,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
           <div id="fac-sin-soporte-box" style="display:none;font-size:11px;color:var(--yellow);background:rgba(255,193,7,.08);border:1px solid rgba(255,193,7,.3);border-radius:6px;padding:6px 8px;margin-top:6px"></div>
         </div>
         <button class="btn btn-g" style="width:100%" onclick="guardarFactura()">✔ Guardar factura</button>
+        <div id="fac-post-ret" style="display:none;margin-top:8px"></div>
       </div>
       <!-- RESUMEN del mes (Bs) -->
       <div class="card">
@@ -3647,7 +3650,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261217-ret-expediente"></script>
+<script src="app.js?v=20261217-fac-ret-preview"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">

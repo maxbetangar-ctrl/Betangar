@@ -23584,6 +23584,15 @@ function calcFac(){
   if(g('fc-retiva'))g('fc-retiva').textContent='-'+f(v.retIva);
   if(g('fc-retislr'))g('fc-retislr').textContent='-'+f(v.retIslr);
   if(g('fc-neto'))g('fc-neto').textContent=f(v.neto);
+  var pbtns=g('fac-preview-btns');
+  if(pbtns){
+    var bHtml='';
+    if(v.retIva>0.005) bHtml+='<button type="button" class="btn btn-s btn-xs" style="border:1px solid rgba(59,130,246,.45);color:var(--blue)" onclick="facVistaPreviaRet(\'IVA\')">👁️ Vista previa Ret. IVA</button>';
+    if(v.retIslr>0.005) bHtml+='<button type="button" class="btn btn-s btn-xs" style="border:1px solid rgba(20,184,166,.45);color:var(--teal)" onclick="facVistaPreviaRet(\'ISLR\')">👁️ Vista previa Ret. ISLR</button>';
+    pbtns.innerHTML=bHtml;
+    pbtns.style.display=bHtml?'flex':'none';
+  }
+  if(typeof facBuscarRetExistente==='function') facBuscarRetExistente();
   _facAsignadoHint();
   // Pago inmediato: solo posible si hay tasa (para saldar en $). Sin tasa, se deshabilita.
   var ck=g('fac-pagar-ya'), det=g('fac-pago-detalle'), hint=g('fac-pago-hint');
@@ -23864,6 +23873,7 @@ function guardarFactura(){
       renderRetenciones(); renderCXP(); fillFacProvSelect();
       if(typeof renderHistProv==='function'&&g('tab-prov-hist')&&g('tab-prov-hist').style.display!=='none')renderHistProv();
       calcFac();
+      if(typeof _facMostrarPostRet==='function') _facMostrarPostRet(saved);
     };
     if(pagarYa){
       // El id de la factura viaja hasta el abono: sin él, borrar la factura dejaba el pago
@@ -24418,6 +24428,98 @@ function _modificarRetActual(){
   var rf = (RET_FIRMADAS||[]).find(function(x){ return x.tipo===ctx.tipo && x.numero===String(ctx.numero) && x.estado==='vigente'; });
   if(rf){ abrirCorreccionRetencionFirmada(rf.id); }
   else { alert('Abre la pestaña 🖋️ Retenciones Firmadas y pulsa ✏️ sobre el comprobante N° ' + ctx.numero + ' para emitir una corrección.'); }
+}
+
+function facBuscarRetExistente(){
+  var box = g('fac-ret-existente'); if(!box) return;
+  var num = (gv('fac-num')||'').trim();
+  var pid = gv('fac-prov')||'';
+  if(!num || num.replace(/\D/g,'').length < 3 || typeof _retfBuscarPorFactura!=='function'){
+    box.style.display='none'; box.innerHTML=''; return;
+  }
+  var prov = (PROVEEDORES||[]).find(function(p){ return String(p.id)===String(pid); })||{};
+  var fakeFac = { id:'__form__', nro_factura:num, prov_id:pid, prov_nombre:prov.nombre||'', fecha:gv('fac-fecha')||(typeof fechaVE==='function'?fechaVE():new Date().toISOString().slice(0,10)) };
+  var hits = _retfBuscarPorFactura(fakeFac);
+  if(!hits.length){ box.style.display='none'; box.innerHTML=''; return; }
+  box.style.display='block';
+  box.innerHTML = '<div style="background:rgba(16,185,129,.12);border:1px solid rgba(16,185,129,.35);border-radius:8px;padding:7px 10px;font-size:11px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">'+
+    '<span style="color:var(--green)">✅ <b>Esta factura ya tiene retención firmada:</b> '+hits.map(function(h){ return _mEsc(h.tipo)+' #'+_mEsc(h.numero); }).join(' + ')+'</span>'+
+    '<button type="button" class="btn btn-g btn-xs" onclick="verRetencionFirmada(\''+String(hits[0].id).replace(/'/g,"\\'")+'\')">👁️ Ver retención</button>'+
+  '</div>';
+}
+
+async function facVistaPreviaRet(tipo){
+  if(typeof retHtmlIVA!=='function'){ alert('Falta retencion-comprobante.js'); return; }
+  var pid = gv('fac-prov')||'';
+  var prov = (PROVEEDORES||[]).find(function(p){ return String(p.id)===String(pid); })||{};
+  var v = _calcFacVals();
+  var hoy = (typeof fechaVE==='function'?fechaVE():new Date().toISOString().slice(0,10));
+  var _logoRel = (BTG_CONFIG && BTG_CONFIG.logo) ? BTG_CONFIG.logo : 'logo.png';
+  var _logoAbs = _logoRel;
+  try{ if(typeof location!=='undefined' && !/^https?:|^data:/i.test(_logoRel)) _logoAbs = new URL(_logoRel, location.href).href; }catch(_e){}
+  var sello = '';
+  try{ if(typeof retTraerSello==='function') sello = (await retTraerSello()) || ''; }catch(_e){}
+  var d = {
+    fecha: gv('fac-fecha') || hoy,
+    fecha_emision: hoy,
+    fecha_entrega: hoy,
+    nro_factura: (gv('fac-num')||'').trim() || 'SIN NÚMERO TODAVÍA',
+    num_control: (gv('fac-control')||'').trim() || 'PENDIENTE',
+    base_bs: v.base, iva_pct: v.ivaPct, iva_bs: v.iva,
+    ret_iva_pct: v.retIvaPct, ret_iva_bs: v.retIva,
+    ret_islr_pct: v.retIslrPct, sustraendo_bs: v.sustraendo, ret_islr_bs: v.retIslr,
+    total_bs: v.total,
+    agente_nombre: (brandNom()||'').toUpperCase(), agente_rif: brandRif(),
+    agente_direccion: BTG_CONFIG.empresa_direccion||'',
+    ciudad: (BTG_CONFIG.empresa_ciudad||'').split(',')[0],
+    logo: _logoAbs,
+    color_primario: (BTG_CONFIG && BTG_CONFIG.color_primario)||'#12344d',
+    color_secundario: (BTG_CONFIG && BTG_CONFIG.color_secundario)||'#2e9e49',
+    prov_nombre: retRazonSocial(prov.razon_social, prov.nombre||'PROVEEDOR SIN SELECCIONAR'),
+    prov_rif: prov.rif || 'SIN RIF',
+    tipo_doc_fiscal: '01', tipo_doc_texto: 'FACTURA',
+    sello: sello
+  };
+  var htmlDoc = (tipo==='ISLR') ? retHtmlISLR(d, 'BORRADOR (SIN GUARDAR)') : retHtmlIVA(d, 'BORRADOR (SIN GUARDAR)');
+  var body =
+    '<div style="background:rgba(59,130,246,.12);border:1px solid rgba(59,130,246,.35);color:var(--blue);padding:8px 12px;border-radius:8px;font-size:12px;margin-bottom:8px">'+
+      '👁️ <b>VISTA PREVIA EN VIVO (BORRADOR)</b> — Así quedará la retención de <b>'+tipo+'</b> con los datos que estás cargando. Todavía no se ha guardado la factura ni se ha consumido correlativo.'+
+    '</div>'+
+    '<div style="background:#e2e8f0;border-radius:8px;padding:8px;border:1px solid var(--border)">'+
+      '<iframe id="fac-ret-draft-frame" style="width:100%;height:62vh;border:none;border-radius:4px;background:#fff"></iframe>'+
+    '</div>'+
+    '<div style="display:flex;justify-content:flex-end;margin-top:10px"><button class="btn btn-s btn-sm" onclick="closeModal()">Cerrar y seguir cargando</button></div>';
+  openModal('👁️ Vista previa Retención '+tipo+' — '+(d.nro_factura||''), body, { maxWidth:'1120px' });
+  setTimeout(function(){ var fr = document.getElementById('fac-ret-draft-frame'); if(fr) fr.srcdoc = htmlDoc; }, 20);
+}
+
+function _facMostrarPostRet(saved){
+  var box = g('fac-post-ret'); if(!box) return;
+  if(!saved || !saved.id){ box.style.display='none'; box.innerHTML=''; return; }
+  var hayIva = Number(saved.ret_iva_bs||0) > 0.005;
+  var hayIslr = Number(saved.ret_islr_bs||0) > 0.005;
+  if(!hayIva && !hayIslr){ box.style.display='none'; box.innerHTML=''; return; }
+  var fid = String(saved.id).replace(/'/g,"\\'");
+  var yaFirm = (typeof _retfBuscarPorFactura==='function') ? _retfBuscarPorFactura(saved) : [];
+  var btns = '';
+  if(yaFirm.length){
+    btns += '<button type="button" class="btn btn-g btn-sm" onclick="verRetencionFirmada(\''+String(yaFirm[0].id).replace(/'/g,"\\'")+'\')">📎 Ver Expediente ('+yaFirm.map(function(x){return x.tipo;}).join(' + ')+' + Factura)</button>';
+  }
+  if(hayIva && !yaFirm.some(function(x){return x.tipo==='IVA';})){
+    btns += '<button type="button" class="btn btn-sm" style="background:#dbeafe;color:#1e40af;font-weight:700" onclick="emitirComprobanteRet(\''+fid+'\',\'IVA\')">🖋️ Ver / Emitir Ret. IVA (Bs '+_bs2(saved.ret_iva_bs)+')</button>';
+  }
+  if(hayIslr && !yaFirm.some(function(x){return x.tipo==='ISLR';})){
+    btns += '<button type="button" class="btn btn-sm" style="background:#ccfbf1;color:#115e59;font-weight:700" onclick="emitirComprobanteRet(\''+fid+'\',\'ISLR\')">🖋️ Ver / Emitir Ret. ISLR (Bs '+_bs2(saved.ret_islr_bs)+')</button>';
+  }
+  box.style.display='block';
+  box.innerHTML =
+    '<div style="background:rgba(16,185,129,.1);border:1px solid rgba(16,185,129,.4);border-radius:9px;padding:10px 12px">'+
+      '<div style="font-size:12px;font-weight:700;color:var(--green);margin-bottom:7px;display:flex;justify-content:space-between;align-items:center">'+
+        '<span>✅ Factura '+_mEsc(saved.nro_factura||'')+' guardada — Retención lista para revisar o emitir:</span>'+
+        '<button type="button" class="btn btn-s btn-xs" onclick="g(\'fac-post-ret\').style.display=\'none\'">✕</button>'+
+      '</div>'+
+      '<div style="display:flex;gap:8px;flex-wrap:wrap">'+btns+'</div>'+
+    '</div>';
 }
 
 function exportRetenciones(){
