@@ -44469,12 +44469,46 @@ function renderRetencionesFirmadas(){
   }).join('');
 }
 
+function _retfBuscarCompaneras(r, fac){
+  if(!r) return [];
+  if(fac){
+    return _retfBuscarPorFactura(fac).filter(function(x){ return x.id !== r.id; });
+  }
+  var rf = _retfNormFact(r.factura);
+  if(!rf || rf.length < 3) return [];
+  var rRif = _retfNormRif(r.rif);
+  var tR = _retfTokensProv(r.proveedor);
+  return (RET_FIRMADAS||[]).filter(function(x){
+    if(x.id===r.id || x.estado!=='vigente' || x.tipo===r.tipo) return false;
+    if(_retfNormFact(x.factura)!==rf) return false;
+    var dias = _retfDiasDiff(r.fecha_emision||r.fecha_firma, x.fecha_emision||x.fecha_firma);
+    if(dias !== null && dias > 45) return false;
+    var xRif = _retfNormRif(x.rif);
+    if(rRif && xRif) return rRif === xRif;
+    var tX = _retfTokensProv(x.proveedor);
+    return tR.length > 0 && tX.length > 0 && tR.some(function(w){ return tX.indexOf(w)>=0; });
+  });
+}
+
+function _retfRenderVisorDoc(url, pathStr, lblBtnPdf, lblBtnImg, btnCls){
+  if(!url) return '<div style="padding:18px;text-align:center;color:var(--text3);border:1px dashed var(--border);border-radius:8px;font-size:11px">Sin archivo adjunto en el repositorio.</div>';
+  var esPdf = /\.pdf($|\?)/i.test(String(pathStr||''));
+  if(esPdf){
+    return '<div style="background:#111;border-radius:8px;padding:6px;border:1px solid var(--border)"><iframe src="'+url+'" style="width:100%;height:54vh;border:none;border-radius:4px;background:#fff"></iframe></div>'+
+      '<div style="display:flex;gap:8px;margin-top:6px"><a class="btn '+btnCls+' btn-sm" style="flex:1;text-align:center;text-decoration:none" href="'+url+'" target="_blank" rel="noopener">'+lblBtnPdf+'</a></div>';
+  }
+  return '<div style="text-align:center;background:#111;border-radius:8px;padding:8px;border:1px solid var(--border)"><img src="'+url+'" style="max-width:100%;max-height:54vh;border-radius:4px" alt="Documento"></div>'+
+    '<div style="display:flex;gap:8px;margin-top:6px"><a class="btn '+btnCls+' btn-sm" style="flex:1;text-align:center;text-decoration:none" href="'+url+'" target="_blank" rel="noopener">'+lblBtnImg+'</a></div>';
+}
+
 async function verRetencionFirmada(id){
   var r = (RET_FIRMADAS||[]).find(function(x){ return x.id===id; });
   if(!r){ alert('No se encontró el comprobante.'); return; }
   var versiones = (RET_FIRMADAS||[]).filter(function(x){ return x.tipo===r.tipo && x.numero===r.numero; }).sort(function(a,b){ return b.version-a.version; });
   var fac = _retfBuscarFacturaCxp(r);
+  var companeras = _retfBuscarCompaneras(r, fac);
   var imgUrl = '', facImgUrl = '';
+  var compUrls = {};
   if(DB_READY && supabase){
     var tasks = [];
     if(r.imagen_path){
@@ -44482,6 +44516,13 @@ async function verRetencionFirmada(id){
         if(sr && !sr.error && sr.data && sr.data.signedUrl) imgUrl = sr.data.signedUrl;
       }).catch(function(){}));
     }
+    companeras.forEach(function(c){
+      if(c.imagen_path){
+        tasks.push(supabase.storage.from('retenciones-firmadas').createSignedUrl(c.imagen_path, 600).then(function(sr){
+          if(sr && !sr.error && sr.data && sr.data.signedUrl) compUrls[c.id] = sr.data.signedUrl;
+        }).catch(function(){}));
+      }
+    });
     if(fac && fac.foto){
       if(/^https?:|^data:/i.test(String(fac.foto))){
         facImgUrl = fac.foto;
@@ -44505,57 +44546,71 @@ async function verRetencionFirmada(id){
     }).join('')+'</div>'
   ) : '';
 
-  var esPdf = /\.pdf($|\?)/i.test(String(r.imagen_path||''));
-  var visorRetHtml = imgUrl
-    ? (esPdf
-        ? '<div style="background:#111;border-radius:8px;padding:6px;border:1px solid var(--border)"><iframe src="'+imgUrl+'" style="width:100%;height:56vh;border:none;border-radius:4px;background:#fff"></iframe></div>'+
-          '<div style="display:flex;gap:8px;margin-top:6px"><a class="btn btn-g btn-sm" style="flex:1;text-align:center;text-decoration:none" href="'+imgUrl+'" target="_blank" rel="noopener">📄 Abrir PDF sellado</a></div>'
-        : '<div style="text-align:center;background:#111;border-radius:8px;padding:8px;border:1px solid var(--border)"><img src="'+imgUrl+'" style="max-width:100%;max-height:56vh;border-radius:4px" alt="Retención firmada"></div>'+
-          '<div style="display:flex;gap:8px;margin-top:6px"><a class="btn btn-g btn-sm" style="flex:1;text-align:center;text-decoration:none" href="'+imgUrl+'" target="_blank" rel="noopener">🔍 Abrir retención completa</a></div>')
-    : '<div style="padding:18px;text-align:center;color:var(--text3);border:1px dashed var(--border);border-radius:8px">Sin archivo adjunto en el repositorio.</div>';
+  var paneles = [];
+  paneles.push(
+    '<div style="display:flex;flex-direction:column;gap:6px">'+
+      '<div style="font-size:11px;font-weight:700;color:var(--green);display:flex;justify-content:space-between;align-items:center">'+
+        '<span>🖋️ Retención '+_mEsc(r.tipo)+' #'+_mEsc(r.numero)+'</span>'+
+        '<span style="font-family:var(--m);color:var(--yellow)">Bs '+(Number(r.monto_bs)||0).toLocaleString('es-VE',{minimumFractionDigits:2})+'</span>'+
+      '</div>'+
+      _retfRenderVisorDoc(imgUrl, r.imagen_path, '📄 Abrir PDF '+r.tipo, '🔍 Abrir '+r.tipo+' completa', 'btn-g')+
+    '</div>'
+  );
 
-  var bloqueFacHtml = '';
+  companeras.forEach(function(c){
+    paneles.push(
+      '<div style="display:flex;flex-direction:column;gap:6px">'+
+        '<div style="font-size:11px;font-weight:700;color:#a78bfa;display:flex;justify-content:space-between;align-items:center">'+
+          '<span>🖋️ Retención '+_mEsc(c.tipo)+' #'+_mEsc(c.numero)+'</span>'+
+          '<span style="font-family:var(--m);color:var(--yellow)">Bs '+(Number(c.monto_bs)||0).toLocaleString('es-VE',{minimumFractionDigits:2})+'</span>'+
+        '</div>'+
+        _retfRenderVisorDoc(compUrls[c.id]||'', c.imagen_path, '📄 Abrir PDF '+c.tipo, '🔍 Abrir '+c.tipo+' completa', 'btn-g')+
+      '</div>'
+    );
+  });
+
   if(fac){
-    var facEsPdf = /\.pdf($|\?)/i.test(String(fac.foto||''));
     var facVisor = facImgUrl
-      ? (facEsPdf
-          ? '<div style="background:#111;border-radius:8px;padding:6px;border:1px solid var(--border)"><iframe src="'+facImgUrl+'" style="width:100%;height:56vh;border:none;border-radius:4px;background:#fff"></iframe></div>'+
-            '<div style="display:flex;gap:8px;margin-top:6px"><a class="btn btn-s btn-sm" style="flex:1;text-align:center;text-decoration:none" href="'+facImgUrl+'" target="_blank" rel="noopener">🧾 Abrir PDF de factura</a></div>'
-          : '<div style="text-align:center;background:#111;border-radius:8px;padding:8px;border:1px solid var(--border)"><img src="'+facImgUrl+'" style="max-width:100%;max-height:56vh;border-radius:4px" alt="Factura cargada en CxP"></div>'+
-            '<div style="display:flex;gap:8px;margin-top:6px"><a class="btn btn-s btn-sm" style="flex:1;text-align:center;text-decoration:none" href="'+facImgUrl+'" target="_blank" rel="noopener">🧾 Abrir foto de factura</a></div>')
+      ? _retfRenderVisorDoc(facImgUrl, fac.foto, '🧾 Abrir PDF de factura', '🧾 Abrir foto de factura', 'btn-s')
       : '<div style="padding:14px;text-align:center;color:var(--text3);border:1px dashed var(--border);border-radius:8px;font-size:11px">Factura registrada en CxP sin foto adjunta.</div>';
-    bloqueFacHtml =
+    paneles.push(
       '<div style="display:flex;flex-direction:column;gap:6px">'+
         '<div style="font-size:11px;font-weight:700;color:var(--teal);display:flex;justify-content:space-between;align-items:center">'+
           '<span>🧾 Factura enlazada en CxP ('+_mEsc(fac.nro_factura||'s/n')+')</span>'+
           '<span style="font-family:var(--m);color:var(--text2);font-weight:400">'+(fac.fecha?formatFecha(fac.fecha):'')+' · Neto Bs '+_bs2(fac.neto_bs)+'</span>'+
         '</div>'+
         facVisor+
-      '</div>';
+      '</div>'
+    );
   }
 
-  var visoresHtml = fac
-    ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:12px;align-items:start">'+
-        '<div style="display:flex;flex-direction:column;gap:6px">'+
-          '<div style="font-size:11px;font-weight:700;color:var(--green)">🖋️ Comprobante firmado ('+_mEsc(r.tipo)+' #'+_mEsc(r.numero)+')</div>'+
-          visorRetHtml+
-        '</div>'+
-        bloqueFacHtml+
-      '</div>'
-    : visorRetHtml;
+  var multi = paneles.length > 1;
+  var minCol = paneles.length >= 3 ? '320px' : '360px';
+  var visoresHtml = multi
+    ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax('+minCol+',1fr));gap:12px;align-items:start">'+paneles.join('')+'</div>'
+    : paneles[0];
 
-  openModal('🖋️ Retención '+r.tipo+' N° '+r.numero+' (v'+r.version+')',
+  var resumenExp = [];
+  resumenExp.push(r.tipo+' #'+r.numero);
+  companeras.forEach(function(c){ resumenExp.push(c.tipo+' #'+c.numero); });
+  if(fac) resumenExp.push('Factura '+(fac.nro_factura||'CxP'));
+
+  var tituloModal = multi
+    ? ('📎 Expediente Fiscal ('+paneles.length+' docs) · '+(r.factura||r.numero))
+    : ('🖋️ Retención '+r.tipo+' N° '+r.numero+' (v'+r.version+')');
+
+  openModal(tituloModal,
     '<div style="font-size:12px;margin-bottom:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg3);padding:8px 10px;border-radius:8px">'+
       '<div><b>Proveedor:</b> '+_mEsc(r.proveedor||'—')+'</div>'+
       '<div><b>RIF:</b> '+_mEsc(r.rif||'—')+'</div>'+
       '<div><b>Factura:</b> '+_mEsc(r.factura||'—')+(r.control?' · Ctrl '+_mEsc(r.control):'')+(fac?' <span style="color:var(--green);font-weight:700">✅ En CxP</span>':'')+'</div>'+
-      '<div><b>Monto Bs:</b> '+(Number(r.monto_bs)||0).toLocaleString('es-VE',{minimumFractionDigits:2})+'</div>'+
+      '<div><b>Documentos en expediente:</b> '+_mEsc(resumenExp.join(' + '))+'</div>'+
       '<div><b>Emisión:</b> '+(r.fecha_emision?formatFecha(r.fecha_emision):'—')+'</div>'+
       '<div><b>Estado / Origen:</b> '+_mEsc(r.estado)+' · '+_mEsc(r.origen)+'</div>'+
     '</div>'+
     visoresHtml+
     verHist,
-    fac ? { maxWidth: '1120px' } : null
+    multi ? { maxWidth: paneles.length >= 3 ? '1260px' : '1120px' } : null
   );
 }
 
