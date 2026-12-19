@@ -3458,9 +3458,9 @@ function rutaIniciarVelVivo(){
     var ahora = Date.now();
     if(RUTA_DATA && RUTA_DATA.usa_respaldo_movil && isOnline && supabase && acc <= 80 && (ahora - RUTA_ULT_MOVIL_PUSH > 20000)){
       RUTA_ULT_MOVIL_PUSH = ahora;
-      supabase.rpc('chofer_gps_movil_guardar', {
+      Promise.resolve(supabase.rpc('chofer_gps_movil_guardar', {
         p: { cam: cam, lat: lat, lng: lng, velocidad: (spMs!=null && spMs>=0 ? Math.round(spMs*3.6) : null), precision_gps: acc, chofer: chofer||'', turno: (typeof CL_TURNO!=='undefined'&&CL_TURNO?CL_TURNO:'diurno') }
-      }).catch(function(){});
+      })).catch(function(){});
     }
   }, function(){}, { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 });
 }
@@ -3648,7 +3648,8 @@ function rutaAtenderPuntoImau(idPunto, urlImau){
       mostrarToast('✅ Punto registrado como atendido en Betangar', 'exito');
       cargarRutaTurno(false);
       if(urlImau && confirm('✅ Respaldo guardado en Betangar.\n\n¿Desea abrir también el enlace de la Alcaldía (IMAU) para marcarla resuelta allí (estando a menos de 100 m)?')){
-        window.open(urlImau, '_blank', 'noopener');
+        var _wImau = window.open(urlImau, '_blank');
+        if(!_wImau) window.location.href = urlImau;
       }
     }catch(e){ mostrarToast('Error al guardar evidencia: '+(e&&e.message||e), 'error'); }
   });

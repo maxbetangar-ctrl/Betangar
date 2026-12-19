@@ -1664,12 +1664,16 @@ async function cargarSitios(){
   // Se pide aparte y sin trabar nada: si el rol no puede leer `asistencia_dia`, el mapa
   // tiene que seguir funcionando igual — solo se pierde el aviso.
   try{
-    var ra=await sb.from('asistencia_dia').select('sitio_id');
-    if(!ra.error && ra.data){
-      FICHAJES_POR_SITIO={};
+    FICHAJES_POR_SITIO={};
+    var _fromAsis=0;
+    for(;;){
+      var ra=await sb.from('asistencia_dia').select('sitio_id').not('sitio_id','is',null).order('id',{ascending:true}).range(_fromAsis,_fromAsis+999);
+      if(ra.error || !ra.data) break;
       ra.data.forEach(function(x){
         if(x.sitio_id!=null) FICHAJES_POR_SITIO[x.sitio_id]=(FICHAJES_POR_SITIO[x.sitio_id]||0)+1;
       });
+      if(ra.data.length<1000) break;
+      _fromAsis+=1000;
     }
   }catch(e){}
   pintarSitios();

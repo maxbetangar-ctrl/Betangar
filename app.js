@@ -2571,10 +2571,24 @@ async function acCargar(desde,hasta){
   // ⚠️ Son tres tablas CHICAS (cientos de filas en toda la historia), así que traerlas enteras
   //    no cuesta nada. El resto del módulo sigue mirando solo la ventana, que es lo correcto
   //    para auditar un período. [[norma-falta-de-dato-no-es-un-dato]]
+  var _acTodoCols=async function(tb, cols, ord){
+    var acc=[], d=0;
+    for(;;){
+      var q0=supabase.from(tb).select(cols);
+      if(ord) q0=q0.order(ord,{ascending:true});
+      var pr=await q0.range(d, d+999);
+      if(pr.error) return { data: acc, error: pr.error };
+      var lt=pr.data||[];
+      acc=acc.concat(lt);
+      if(lt.length<1000) break;
+      d+=1000;
+    }
+    return { data: acc, error: null };
+  };
   var _iHist=q.length;
-  q.push(supabase.from('gasoil').select('f,lit,src,tipo_operacion,cam').order('id'));
-  q.push(supabase.from('surtidas').select('fecha,tanque,litros,validado_estado,anulada').order('id'));
-  q.push(supabase.from('salidas_tanque').select('fecha,litros,validado_estado'));
+  q.push(_acTodoCols('gasoil','f,lit,src,tipo_operacion,cam','id'));
+  q.push(_acTodoCols('surtidas','fecha,tanque,litros,validado_estado,anulada','id'));
+  q.push(_acTodoCols('salidas_tanque','fecha,litros,validado_estado',null));
   // ── EL GASOIL QUE VUELVE DE LA UNIDAD AL TANQUE (13/11/2026) ─────────────────────────────
   // ⛔ Un movimiento que rompe el cuadre POR LOS DOS LADOS si no está: la unidad figura
   //    gastando lo que no quemó, y el tanque recibiendo litros sin origen (lo que dispara
