@@ -960,18 +960,25 @@
   };
 
   window.PCP_guardarFlota = async function () {
+    if (PCP._guardandoFlota) return;
     var cam = (document.getElementById('pcp-flota-cam') || {}).value || '';
     if (!cam) { alert('Selecciona una unidad.'); return; }
     var acc = PCP.modalAccionFlota || 'salio';
     var det = ((document.getElementById('pcp-flota-det') || {}).value || '').trim();
     var conFalla = !!((document.getElementById('pcp-flota-falla-chk') || {}).checked);
     var fallaTxt = ((document.getElementById('pcp-flota-falla-txt') || {}).value || '').trim();
-    if (acc === 'taller' && !fallaTxt && !det) {
+    var textoFalla = fallaTxt || det;
+    if (acc === 'taller' && !textoFalla) {
       alert('Indica el motivo por el que la unidad pasa a Taller.'); return;
     }
-    if (conFalla && !fallaTxt && !det) {
+    if (conFalla && !textoFalla) {
       alert('Marcaste que la unidad presenta una falla o novedad. Describe brevemente qué observaste (o desmarca la casilla si sale normal).'); return;
     }
+
+    PCP._guardandoFlota = true;
+    var btnSave = document.querySelector('#modal button[onclick*="PCP_guardarFlota"]');
+    if (btnSave) btnSave.disabled = true;
+    try {
 
     var hoy = hoyISO();
     var hora = horaActualTxt();
@@ -1016,11 +1023,11 @@
     var res = await guardarFilaPorteria(reg, cam + ' — ' + sub);
     if (res === 'rechazado') return;
 
-    if (acc === 'taller' || (conFalla && fallaTxt)) {
-      await sincronizarUnidadConTaller(cam, fallaTxt || det, fotoUrl);
-      if (conFalla && fallaTxt && typeof sendWA === 'function' && typeof brandTag === 'function') {
+    if (acc === 'taller' || (conFalla && textoFalla)) {
+      await sincronizarUnidadConTaller(cam, textoFalla, fotoUrl);
+      if (conFalla && textoFalla && typeof sendWA === 'function' && typeof brandTag === 'function') {
         try {
-          sendWA(brandTag() + ' - REPORTE FLOTA EN PORTERIA\n\nUnidad: ' + cam + '\nAcción: ' + sub + '\nDetalle: ' + (fallaTxt || det) + '\nRegistró: ' + usuarioActual(), 'mecanica');
+          sendWA(brandTag() + ' - REPORTE FLOTA EN PORTERIA\n\nUnidad: ' + cam + '\nAcción: ' + sub + '\nDetalle: ' + textoFalla + '\nRegistró: ' + usuarioActual(), 'mecanica');
         } catch (e) {}
       }
     }
@@ -1028,6 +1035,10 @@
     var pf = document.getElementById('pcp-flota-foto'); if (pf) pf.value = '';
     closeModal();
     cargarPanelVivo();
+    } finally {
+      PCP._guardandoFlota = false;
+      if (btnSave) btnSave.disabled = false;
+    }
   };
 
   // ── MODAL 2: ACCESO DE PERSONAS, VISITAS, CONTRATISTAS Y CISTERNAS ──────────
