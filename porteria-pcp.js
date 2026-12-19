@@ -828,7 +828,13 @@
   };
 
   window.PCP_resolverEvento = async function (id) {
-    var nota = prompt('Describe brevemente la atención o solución aplicada:');
+    var ev = (PCP.hoyFilas || []).concat(PCP.bitFilas || []).concat(PCP.abiertos || []).find(function (x) { return String(x.id) === String(id); });
+    var ctxTxt = ev
+      ? ((ev.nombre || '') + (ev.subtipo ? (' · ' + ev.subtipo) : '') + ' (' + (ev.fecha || '') + ' ' + (ev.hora || '') + ')' +
+          (ev.detalle ? ('\nDetalle: ' + ev.detalle) : '\nDetalle: (sin descripción registrada por portería)') +
+          (ev.alerta_erp ? ('\nAlerta ERP: ' + ev.alerta_erp) : '') + '\n\n')
+      : '';
+    var nota = prompt(ctxTxt + 'Describe brevemente la atención o solución aplicada:');
     if (nota === null) return;
     nota = String(nota).trim();
     if (!nota) { alert('Escribe la nota de resolución para dejar constancia.'); return; }
@@ -963,6 +969,9 @@
     if (acc === 'taller' && !fallaTxt && !det) {
       alert('Indica el motivo por el que la unidad pasa a Taller.'); return;
     }
+    if (conFalla && !fallaTxt && !det) {
+      alert('Marcaste que la unidad presenta una falla o novedad. Describe brevemente qué observaste (o desmarca la casilla si sale normal).'); return;
+    }
 
     var hoy = hoyISO();
     var hora = horaActualTxt();
@@ -1001,7 +1010,7 @@
       vigilante: usuarioActual(),
       foto_url: fotoUrl || null,
       alerta_erp: alertasErp.length ? alertasErp.join(',') : null,
-      estado_gestion: (acc === 'taller' || conFalla) ? 'abierta' : null
+      estado_gestion: (acc === 'taller' || (conFalla && !!(fallaTxt || det))) ? 'abierta' : null
     };
 
     var res = await guardarFilaPorteria(reg, cam + ' — ' + sub);
@@ -1645,6 +1654,11 @@
         acciones.push('<button type="button" class="btn btn-g btn-xs" onclick="window.PCP_resolverEvento(\'' + esc(r.id) + '\')">✅ Resolver</button>');
       }
 
+      var detTexto = (r.detalle && r.detalle !== r.nombre) ? r.detalle : '';
+      var sinDescAbierta = (!detTexto && !r.alerta_erp && r._estadoGest === 'abierta')
+        ? '<span style="padding:2px 6px;border-radius:5px;font-size:10px;font-weight:700;background:rgba(245,158,11,.15);color:#f59e0b">⚠️ Marcada con novedad (sin descripción)</span>'
+        : '';
+
       return '<tr style="border-bottom:1px solid var(--border)' + (r._crit ? ';background:rgba(239,68,68,.04)' : '') + '">' +
         '<td style="padding:6px 6px;white-space:nowrap;font-family:var(--m);font-size:11px">' +
           '<div style="font-weight:700;color:var(--text1)">' + fmtFechaCorta(r.fecha) + '</div>' +
@@ -1659,7 +1673,7 @@
         '</td>' +
         '<td style="padding:6px 8px;white-space:nowrap">' + badgeMov + '</td>' +
         '<td style="padding:6px 8px;font-size:11.5px;color:var(--text2);max-width:270px;white-space:normal;word-break:break-word">' +
-          esc(r.detalle && r.detalle !== r.nombre ? r.detalle : '—') + alertaTag + resueltoTag +
+          (detTexto ? esc(detTexto) : (sinDescAbierta || '—')) + alertaTag + resueltoTag +
         '</td>' +
         '<td style="padding:6px 6px;font-size:11px;color:var(--text3);white-space:nowrap">' +
           (r.tipo === 'incidencia' ? '🚛 ' : '👮 ') + esc(r.vigilante || '—') +
