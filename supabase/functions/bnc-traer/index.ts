@@ -165,6 +165,7 @@ Deno.serve(async (req) => {
     //    [[norma-numero-que-el-dueno-no-puede-explicar]]
     let cuadre = "";
     let descuadrada = false;
+    let errorCuadre = false;
     try {
       const rs = await fetch(`${SUPABASE_URL}/functions/v1/bnc-saldo`, {
         method: "POST",
@@ -228,18 +229,18 @@ Deno.serve(async (req) => {
     } catch (e) {
       // ⛔ Si el cuadre no se pudo hacer, SE DICE. Omitirlo en silencio dejaría el mensaje
       //    diario igual de prolijo que cuando todo cuadró. [[norma-falta-de-dato-no-es-un-dato]]
+      errorCuadre = true;
       cuadre = `\n\n⚠️ No se pudo hacer el cuadre con el banco hoy: ${String(e).slice(0, 90)}`;
     }
 
+    // Silencio en verde (2026-12-21): solo avisa por WhatsApp si el banco está caído,
+    // hay movimientos faltantes o falló el cuadre (o con ?siempre=1). Los cobros de la
+    // Alcaldía se avisan aparte en `cobros-alcaldia` y no se ven afectados.
+    const siempre = url.searchParams.get('siempre') === '1';
+    const hayAlerta = caido || descuadrada || errorCuadre;
     const tels = await telefonosDe(ROLES_AVISO);
-    const enviados = dry ? 0 : await encolar(tels, msg + cuadre, 'bnc_vigilante');
-    // `destinatarios` viaja en la respuesta a propósito: es lo que permite ver desde afuera que el
-    // vigilante tiene a quién hablarle. Si da 0, el vigilante corre y no sirve para nada.
-    // ⛔ `mensaje` TIENE QUE SER EL QUE SE MANDA, no el de antes de pegarle el cuadre. La
-    //    primera versión devolvía `msg` pelado y la prueba en seco mostraba un mensaje que no
-    //    existía: una prueba que no enseña lo que saldría de verdad no prueba nada.
-    //    [[norma-probar-el-camino-no-la-pieza]]
-    return json({ ok: tels.length > 0, vigilante: true, caido, descuadrada, horas, destinatarios: tels.length, enviados, dry, sin_destinatarios: tels.length === 0, mensaje: msg + cuadre, estado: e });
+    const enviados = (dry || (!hayAlerta && !siempre)) ? 0 : await encolar(tels, msg + cuadre, 'bnc_vigilante');
+    return json({ ok: tels.length > 0, vigilante: true, caido, descuadrada, errorCuadre, silenciado: !hayAlerta && !siempre, horas, destinatarios: tels.length, enviados, dry, sin_destinatarios: tels.length === 0, mensaje: msg + cuadre, estado: e });
   }
 
   // ── MODO TRAER ────────────────────────────────────────────────────────────────────────────────

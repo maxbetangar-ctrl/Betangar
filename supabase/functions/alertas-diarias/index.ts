@@ -550,23 +550,11 @@ Deno.serve(async (_req: Request) => {
       }
     }
 
-    // ── RESUMEN CHECKLIST (mañana, ~8am) — quién llenó y quién NO → socios/mecanica/operativo ──
-    if (veHour < 12) {
-      const key = `checklist_resumen_${hoyD}`;
-      if (!(await yaEnviado(key, dry))) {
-        const llenos: string[] = [], faltan: string[] = [];
-        for (const cam of fleet) {
-          const r = ckByCam[cam];
-          if (r) { const est = String(r.estado_vehiculo || "operativo"); llenos.push(`✅ ${Us(cam)} - ${r.conductor || "--"}${est.toLowerCase() !== "operativo" ? ` (${est})` : ""}`); }
-          else { faltan.push(`❌ ${Us(cam)} - NO llenó checklist`); }
-        }
-        let msg = `📋 Checklist ${hoyD}\nLlenaron ${llenos.length} de ${fleet.length} unidades\n`;
-        if (llenos.length) msg += `\nLLENARON:\n${llenos.join("\n")}\n`;
-        if (faltan.length) msg += `\nFALTAN POR LLENAR:\n${faltan.join("\n")}`;
-        addBloque(msg, ["socios", "mecanica", "operativo"]);
-        sent.checklist = 1;
-      }
-    }
+    // ── RESUMEN CHECKLIST (DESACTIVADO 2026-12-21 por decisión de Máximo) ──
+    // El filtro ahora ocurre en vivo en el módulo de Portería (`porteria-pcp.js`):
+    // al marcar salida, el sistema advierte al vigilante si la unidad no tiene checklist
+    // para que no la deje salir, y si igual la deja salir notifica por excepción solo a
+    // Administración (Alejandra), sin ruido diario masivo.
 
     // ── RESUMEN DEL DÍA (tarde, ~6pm) ──
     if (veHour >= 12) {

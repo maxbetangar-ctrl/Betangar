@@ -952,9 +952,9 @@
       avisos.push('<span style="color:#10b981;font-weight:700">🟢 Operativa en ERP</span>');
     }
     if (cl) {
-      avisos.push('<span style="color:#10b981">📋 Checklist hoy (' + esc(cl.conductor || 'chofer') + (cl.hora_salida ? ' · ' + esc(cl.hora_salida) : '') + ')</span>');
+      avisos.push('<span style="color:#10b981;font-weight:700">✅ Checklist hoy (' + esc(cl.conductor || 'chofer') + (cl.hora_salida ? ' · ' + esc(cl.hora_salida) : '') + ')</span>');
     } else if (PCP.modalAccionFlota === 'salio') {
-      avisos.push('<span style="color:#f59e0b;font-weight:700">⚠️ Sin checklist de salida hoy (quedará marcado en auditoría)</span>');
+      avisos.push('<div style="margin-top:6px;padding:8px 10px;border-radius:8px;background:rgba(239,68,68,.14);border:1px solid #ef4444;color:#ef4444;font-weight:800;font-size:12px">🚫 SIN CHECKLIST HOY — NO DEJAR SALIR hasta que el chofer haga el checklist. Si la dejas salir igual, se avisará a Administración con tu nombre.</div>');
     }
     sem.innerHTML = avisos.join(' &nbsp;·&nbsp; ');
   };
@@ -995,12 +995,30 @@
 
     var estErp = (typeof _estadoCamReal === 'function') ? _estadoCamReal(cam) : 'operativo';
     var tieneCl = !!((PCP._clMapModal || {})[cam.trim().toUpperCase()]);
+    // Re-consultar en vivo el checklist de hoy antes de bloquear/avisar (por si el chofer lo llenó recién en el portón)
+    if (acc === 'salio' && !tieneCl && typeof DB_READY !== 'undefined' && DB_READY && typeof supabase !== 'undefined' && supabase) {
+      try {
+        var rcLive = await supabase.from('checklist').select('cam,conductor,hora_salida').eq('fecha', hoy).eq('cam', cam).limit(1);
+        if (rcLive && !rcLive.error && rcLive.data && rcLive.data.length) {
+          tieneCl = true;
+          if (PCP._clMapModal) PCP._clMapModal[cam.trim().toUpperCase()] = rcLive.data[0];
+        }
+      } catch (e) {}
+    }
     var alertasErp = [];
     if (acc === 'salio' && estErp !== 'operativo') {
       if (!confirm('⚠️ ATENCIÓN: La unidad ' + cam + ' figura como ' + estErp.toUpperCase() + ' en el sistema.\n\n¿Confirmas que está saliendo por portón? Quedará alerta para Operaciones y Gerencia.')) return;
       alertasErp.push('salida_en_taller');
     }
     if (acc === 'salio' && !tieneCl) {
+      var okSinCl = confirm(
+        '🚫 ALTO — UNIDAD SIN CHECKLIST DE SALIDA\n\n' +
+        'La unidad ' + cam + ' NO ha realizado el checklist hoy.\n' +
+        'Pídele al chofer que haga el checklist ANTES de salir.\n\n' +
+        'Si la dejas salir sin checklist, se enviará un aviso automático a Administración indicando que ' + usuarioActual() + ' autorizó la salida.\n\n' +
+        '¿Confirmas que la unidad salió SIN checklist?'
+      );
+      if (!okSinCl) return;
       alertasErp.push('salida_sin_checklist');
     }
 
@@ -1022,6 +1040,22 @@
 
     var res = await guardarFilaPorteria(reg, cam + ' — ' + sub);
     if (res === 'rechazado') return;
+
+    // Excepción de control en portón (2026-12-21): si el vigilante igual dejó salir
+    // una unidad sin checklist, avisar por WhatsApp ESTRICTAMENTE a Administración (Alejandra),
+    // sin enviar copia a socios.
+    if (acc === 'salio' && !tieneCl && typeof sendWA === 'function') {
+      try {
+        var msgSinCl =
+          '🚨 SALIDA SIN CHECKLIST EN PORTERÍA\n\n' +
+          'Unidad: ' + cam + '\n' +
+          'Vigilante que dejó salir: ' + usuarioActual() + '\n' +
+          'Hora: ' + hora +
+          (det ? ('\nObservación: ' + det) : '') +
+          '\n\n⚠️ El sistema advirtió en portón que la unidad no tenía checklist hoy.';
+        sendWA(msgSinCl, ['admin'], false, true);
+      } catch (e) {}
+    }
 
     if (acc === 'taller' || (conFalla && textoFalla)) {
       await sincronizarUnidadConTaller(cam, textoFalla, fotoUrl);

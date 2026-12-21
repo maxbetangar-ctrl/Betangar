@@ -671,7 +671,12 @@ async function avisarComoSalio(): Promise<Response> {
            `No hay confirmación de lectura, así que no se puede afirmar que lo hayan abierto.`;
   }
 
-  await enqueue(destinoAviso.map((n) => ({ telefono: n, mensaje: msg, tipo: "resumen_acuse", estado: "pendiente" })));
+  // Silencio en verde (2026-12-21): si todos los socios salieron bien, no mandar
+  // un segundo WhatsApp de acuse. Solo avisar si alguien falló o no se pudo leer la cola.
+  const silenciado = filas.length > 0 && fallo.length === 0;
+  if (!silenciado) {
+    await enqueue(destinoAviso.map((n) => ({ telefono: n, mensaje: msg, tipo: "resumen_acuse", estado: "pendiente" })));
+  }
 
   // ⛔ Marcar DESPUÉS de encolar, nunca antes: si se marcara primero y el encolado fallara, la
   //    corrida quedaría dada por avisada y el aviso se perdería sin dejar rastro.
@@ -680,7 +685,7 @@ async function avisarComoSalio(): Promise<Response> {
     body: JSON.stringify({ acuse_at: new Date().toISOString() }),
   });
 
-  return json({ ok: true, acuse: true, corrida: c.id, salieron: salio.length, fallaron: fallo.length, mensaje: msg });
+  return json({ ok: true, acuse: true, silenciado, corrida: c.id, salieron: salio.length, fallaron: fallo.length, mensaje: msg });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
