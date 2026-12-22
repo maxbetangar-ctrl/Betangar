@@ -4997,7 +4997,32 @@ function _acCard(lbl,val,sub,color){
 //   3) Radar por Unidad (5 columnas móviles) con excepciones primero.
 //   4) Bloques de investigación (Modo sombra, Tanque propio, L/viaje, Cuadre semanal, Jornadas)
 //      compactados en desplegables <details> de 1 clic.
-var AC_UI = { ambito: 'todo', cam: '', mostrarNormales: false };
+var AC_UI = { ambito: 'todo', cam: '', mostrarNormales: false, abiertos: { plata: true } };
+function _acOnToggle(k, el){
+  if(!AC_UI.abiertos) AC_UI.abiertos={plata:true};
+  AC_UI.abiertos[k]=!!(el&&el.open);
+  var ch=el&&el.querySelector('summary .ac-chev');
+  if(ch) ch.textContent=el.open?'Ocultar ▴':'Abrir ▾';
+}
+function _acMarcarGrupoRevisado(keysCsv){
+  var keys=String(keysCsv||'').split(';;').filter(Boolean);
+  if(!keys.length)return;
+  var m=_acRevLeer();
+  var now=new Date().toISOString().slice(0,10), por=(typeof SESION!=='undefined'&&SESION?SESION.nombre:'')||'';
+  keys.forEach(function(k){ m[k]={at:now,por:por}; });
+  try{ localStorage.setItem(_AC_REV_LS, JSON.stringify(m)); }catch(e){}
+  _acRender();
+}
+function _acTurnoDeCaso(a){
+  var cam=String(a.cam||''), f=String(a.fecha||'').slice(0,10), q=String(a.quien||'').toUpperCase();
+  var js=(typeof AC_JORNADAS!=='undefined'&&AC_JORNADAS?AC_JORNADAS:[]).filter(function(j){return j.cam===cam&&String(j.fecha||'').slice(0,10)===f;});
+  if(js.length===1) return js[0].turno||'diurno';
+  if(js.length>1 && q){
+    var m=js.find(function(j){ return String(j.chofer||'').toUpperCase()===q; });
+    if(m) return m.turno||'diurno';
+  }
+  return 'diurno';
+}
 var _AC_REV_LS = 'mw_ac_revisados_v1';
 function _acRevKey(a){
   return [String(a.cod||a.regla||''), String(a.cam||''), String(a.fecha||'').slice(0,10)].join('|');
@@ -5035,7 +5060,7 @@ function _acAccionBtns(a, esRev){
     btns.push('<button type="button" class="btn btn-s btn-xs" onclick="sp(\'combustible\')">Revisar surtidas</button>');
   }
   if((cod==='R1'||cod==='R8'||cod==='R10') && cam && f && typeof acNoConfiable==='function'){
-    btns.push('<button type="button" class="btn btn-s btn-xs" onclick="acNoConfiable(\''+_mEsc(cam)+'\',\''+_mEsc(f)+'\',\'diurno\')">⛔ Dato falso</button>');
+    btns.push('<button type="button" class="btn btn-s btn-xs" onclick="acNoConfiable(\''+_mEsc(cam)+'\',\''+_mEsc(f)+'\',\''+_mEsc(_acTurnoDeCaso(a))+'\')">⛔ Dato falso</button>');
   }
   btns.push('<button type="button" class="btn btn-s btn-xs" onclick="_acToggleRevisado(\''+_mEsc(key)+'\')">'+(esRev?'↺ Reabrir':'✓ Revisado')+'</button>');
   return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+btns.join('')+'</div>';
@@ -5069,10 +5094,14 @@ function _acRenderListaAgrupada(items, U, esRev){
     var rango=fechas.length?(' ('+formatFecha(fechas[0])+(fechas[fechas.length-1]!==fechas[0]?(' → '+formatFecha(fechas[fechas.length-1])):'')+')'):'';
     var litSum=arr.reduce(function(s,x){return s+Math.abs(_acNum(x.litros)||0);},0);
     var litTxt=(_acGrupoDe(first.cod)==='plata'&&litSum>0)?(' · '+_acFmt(litSum,0)+' L'+(_acUsd(litSum)!=null?(' ≈ $'+_acFmt(_acUsd(litSum),2)):'')):'';
+    var keysCsv=arr.map(function(x){return _acRevKey(x);}).join(';;');
     return '<details style="margin-bottom:6px;border-left:3px solid '+col+';background:var(--bg3);border-radius:0 8px 8px 0;padding:7px 10px">'+
-      '<summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;font-weight:800;color:'+col+'">'+
+      '<summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:11px;font-weight:800;color:'+col+'">'+
         '<span>'+ico+' '+_mEsc(first.titulo)+(first.cam?(' · '+_mEsc(U(first.cam))):'')+' <span style="color:var(--text2);font-weight:700">· '+arr.length+' días'+rango+litTxt+'</span></span>'+
-        '<span style="font-size:10px;color:var(--text3);white-space:nowrap">Ver días ▾</span>'+
+        '<span style="display:flex;gap:6px;align-items:center;white-space:nowrap">'+
+          (!esRev?('<button type="button" class="btn btn-s btn-xs" style="padding:1px 6px;font-size:10px" onclick="event.preventDefault();event.stopPropagation();_acMarcarGrupoRevisado(\''+_mEsc(keysCsv)+'\')">✓ Revisar '+arr.length+'</button>'):'')+
+          '<span style="font-size:10px;color:var(--text3)">Ver días ▾</span>'+
+        '</span>'+
       '</summary>'+
       '<div style="margin-top:8px">'+arr.map(function(x){return _acRenderCaso(x, U, esRev);}).join('')+'</div>'+
     '</details>';
@@ -5215,11 +5244,11 @@ function _acRender(){
       var litG=lista.reduce(function(s,a){return s+Math.abs(_acNum(a.litros)||0);},0);
       var usdG=_acUsd(litG);
       var montoTxt=(gr.k==='plata'&&usdG!=null&&litG>0)?(' · $'+_acFmt(usdG,2)):((gr.k==='sincomp'&&usdG!=null&&litG>0)?(' · hasta $'+_acFmt(usdG,2)):'');
-      var abrirDef=(gr.k==='plata');
-      html+='<details'+(abrirDef?' open':'')+' style="margin-bottom:7px;border:1px solid var(--bg3);border-left:3px solid '+gr.col+';border-radius:0 8px 8px 0;padding:7px 10px;background:rgba(255,255,255,.02)">'+
+      var abrirDef=(AC_UI.abiertos&&AC_UI.abiertos[gr.k]!==undefined)?!!AC_UI.abiertos[gr.k]:(gr.k==='plata');
+      html+='<details'+(abrirDef?' open':'')+' ontoggle="_acOnToggle(\''+gr.k+'\',this)" style="margin-bottom:7px;border:1px solid var(--bg3);border-left:3px solid '+gr.col+';border-radius:0 8px 8px 0;padding:7px 10px;background:rgba(255,255,255,.02)">'+
         '<summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:800;color:'+gr.col+'">'+
           '<span>'+gr.ico+' '+gr.titulo+' <span style="color:var(--text2);font-weight:600">· '+lista.length+(lista.length===1?' caso':' casos')+montoTxt+'</span></span>'+
-          '<span style="font-size:10px;color:var(--text3);white-space:nowrap">'+(abrirDef?'Ocultar ▴':'Abrir ▾')+'</span>'+
+          '<span class="ac-chev" style="font-size:10px;color:var(--text3);white-space:nowrap">'+(abrirDef?'Ocultar ▴':'Abrir ▾')+'</span>'+
         '</summary>'+
         '<div style="font-size:10px;color:var(--text3);margin:6px 0 8px;line-height:1.45">'+gr.que+' <span style="color:var(--lime)">▶ '+gr.accion+'</span></div>'+
         _acRenderListaAgrupada(lista, U, false)+
