@@ -6,7 +6,7 @@
 <title>Betangar — Flota en vivo</title>
 <!--
   ══════════════════════════════════════════════════════════════════════════════
-  PANTALLA DE FLOTA EN VIVO — Betangar
+  PANTALLA DE FLOTA EN VIVO — Inversiones Betangar C.A.
 
   Lee de NUESTRA base (`gps_posiciones`), NUNCA del API del proveedor: ese API es
   HTTP plano con autenticación básica, y desde el navegador la clave quedaría a la
@@ -285,13 +285,48 @@
      cualquier momento del dia por si me piden un reporte».
      En pantalla esto no existe; al imprimir es lo unico que existe junto al
      mapa. ── */
+
+  /* ── Filtros y KPIs fijos arriba de la lista (Mejora #8) ── */
+  #panelFiltros{position:sticky;top:0;z-index:10;background:var(--panel);padding:9px 12px 8px;border-bottom:1px solid var(--linea)}
+  #qBuscar{width:100%;padding:7px 10px;border:1px solid var(--linea);border-radius:8px;background:var(--papel);color:var(--tinta);font-size:12.5px;margin-bottom:7px}
+  #qBuscar:focus{outline:none;border-color:var(--azul)}
+  .kpiBar{display:flex;gap:4px;flex-wrap:wrap}
+  .kpiPill{border:1px solid var(--linea);background:rgba(255,255,255,.03);color:var(--suave);border-radius:20px;padding:3px 8px;font-size:11px;font-weight:650;cursor:pointer;white-space:nowrap;transition:all .15s}
+  .kpiPill:hover{border-color:var(--azul);color:var(--tinta)}
+  .kpiPill.on{background:rgba(90,162,255,.18);color:var(--azul);border-color:rgba(90,162,255,.55)}
+  .kpiPill.k-and.on{background:rgba(43,217,139,.16);color:var(--verde);border-color:rgba(43,217,139,.5)}
+  .kpiPill.k-par.on{background:rgba(255,194,74,.16);color:var(--ambar);border-color:rgba(255,194,74,.5)}
+  .kpiPill.k-mud.on{background:rgba(255,97,87,.16);color:var(--rojo);border-color:rgba(255,97,87,.5)}
+  .u-placa{font-size:10.5px;color:var(--suave);font-family:ui-monospace,monospace;background:rgba(255,255,255,.05);padding:1px 6px;border-radius:5px}
+  .u-vel-alerta{color:#ff5a7a!important;border-color:rgba(255,45,85,.45)!important;background:rgba(255,45,85,.12)!important}
+  .u-ral-alerta{color:var(--ambar)!important;border-color:rgba(255,194,74,.4)!important;background:rgba(255,194,74,.10)!important}
+  .u-btn-rep{display:none;margin-top:7px;width:100%;padding:5px 9px;font-size:11.5px;text-align:center}
+  .u.sel .u-btn-rep{display:block}
+  body.tv #panelFiltros, body.tv .u-btn-rep{display:none!important}
+
+  /* ── Barra flotante de Replay temporal (Mejora #5) ── */
+  #replayBar{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:1150;
+    display:none;flex-direction:column;gap:7px;width:min(640px,calc(100% - 24px));
+    background:rgba(18,23,34,.95);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    border:1px solid rgba(90,162,255,.45);border-radius:14px;padding:10px 14px;
+    box-shadow:0 12px 34px rgba(0,0,0,.6)}
+  #replayBar.activo{display:flex}
+  .repTop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .repInfo{font-size:12px;color:var(--suave);display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .repInfo b{color:var(--tinta);font-variant-numeric:tabular-nums}
+  #repSlider{width:100%;accent-color:var(--azul);cursor:pointer;margin:2px 0}
+  .repDir{font-size:11.5px;color:var(--suave);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  @media (max-width:760px){
+    #replayBar{bottom:54px;padding:8px 10px}
+  }
+
   #repCab,#repPie{display:none}
   @media print{
     @page{size:A4 landscape;margin:8mm}
     /* ⛔ Al imprimir, el fondo del mapa va CLARO aunque en pantalla este
        oscuro: un mapa negro en papel se come el toner y no se lee. */
     html,body{background:#fff!important;color:#111!important;height:auto!important}
-    header,#crono,#panel,#manija,.flotantes,#tapa,.leaflet-control-zoom{display:none!important}
+    header,#crono,#panel,#manija,.flotantes,#replayBar,#tapa,.leaflet-control-zoom{display:none!important}
     #cuerpo{display:block!important;height:auto!important}
     #mapa{height:155mm!important;width:100%!important;border:1px solid #bbb}
 
@@ -353,11 +388,11 @@
      pantalla cambia durante el dia. -->
 <div id="repCab" aria-hidden="true">
   <div class="repTit">
-    <b>Inversiones Betangar C.A.</b>
-    <span>Recolección de desechos sólidos · Municipio Maracaibo</span>
+    <b id="repEmpNom">Inversiones Betangar C.A.</b>
+    <span id="repEmpSub">J-29566107-0 · Recolección de desechos sólidos · Municipio Maracaibo</span>
   </div>
   <div class="repDatos">
-    <div><i>Parroquia</i><b id="repParr">—</b></div>
+    <div><i id="repAlcLbl">Parroquia</i><b id="repParr">—</b></div>
     <div><i>Día</i><b id="repDia">—</b></div>
     <div><i>Generado</i><b id="repHora">—</b></div>
   </div>
@@ -369,8 +404,17 @@
   <div id="manija" role="button" tabindex="0" aria-expanded="false"
        aria-controls="panel"><span id="manijaFlecha">▲</span> <b id="manijaTxt">Unidades</b></div>
   <div id="panel">
+    <div id="panelFiltros">
+      <input type="search" id="qBuscar" placeholder="Buscar unidad, placa o chofer…" autocomplete="off">
+      <div class="kpiBar" id="kpiBar">
+        <button class="kpiPill on" data-fest="todas" id="kpTodas">Todas (0)</button>
+        <button class="kpiPill k-and" data-fest="andando" id="kpAnd">🟢 En marcha (0)</button>
+        <button class="kpiPill k-par" data-fest="parada" id="kpPar">🟡 Paradas (0)</button>
+        <button class="kpiPill k-mud" data-fest="mudo" id="kpMud">🔴 Sin señal (0)</button>
+      </div>
+    </div>
     <div id="avisos"></div>
-    <div class="titpanel">Unidades</div>
+    <div class="titpanel" id="titUnidades">Unidades</div>
     <div id="lista"></div>
     <div class="leyenda">
       <b id="verSello" style="display:block;font-family:ui-monospace,monospace;font-size:10.5px;
@@ -387,10 +431,9 @@
       lo lleva en línea recta para que se entienda hacia dónde va. Por dónde pasó de
       verdad lo dicen los puntos del recorrido, y el kilometraje sale del contador —
       nunca de ese deslizamiento.<br><br>
-      <b>Estos camiones paran a cada rato a recoger</b>, así que ese deslizamiento parejo
-      no muestra las paradas: entre dos reportes hubo varias. Y cuando el camión está
-      detenido, la posición del equipo baila unos metros sola — eso la pantalla no lo
-      anima, para que no parezca que se movió alguien que estaba quieto.<br><br>
+      <span id="leyendaParadas"><b>Paradas y deriva del GPS:</b> cuando la unidad está
+      detenida, la posición del equipo baila unos metros sola — eso la pantalla no lo
+      anima, para que no parezca que se movió alguien que estaba quieto.</span><br><br>
       <b>Cada unidad tiene su color y su tipo de línea</b> —continua, rayada, punteada—
       para que dos recorridos no se confundan aunque los colores se parezcan. Con muchas
       unidades el mapa igual se llena: el botón <b>Recorridos</b> pasa de verlos todos, a
@@ -399,18 +442,17 @@
       movimiento y no se supo dónde. No cuenta el tiempo apagado, ni los ratos en que
       el contador de kilómetros no se movió —ahí el camión estaba detenido, aunque el
       último reporte lo haya agarrado andando.<br><br>
-      <b>⛽ Surtidas.</b> El botón de arriba muestra dónde se cargó combustible: primero
-      solo las que cayeron <b>fuera</b> de una estación marcada, después todas. Cada punto
-      de afuera trae alrededor <b>el círculo de lo que el teléfono admite errar</b> —va de
-      4 a 68 metros según el aparato y el día—. ⛔ Si ese círculo toca la estación, no hay
-      nada que discutir: el instrumento no da para tanto. Se ven las de todos los días, no
-      solo las del que está en pantalla.<br><br>
+      <b>⛽ Surtidas y cruce anti-fraude.</b> El botón de Capas muestra dónde se cargó
+      combustible (del día, alertas o recientes) y cruza la ubicación del celular con la
+      posición real del GPS satelital de la unidad (±15 min). Si la distancia supera 500 m
+      se marca en rojo con una línea de desvío. Cada punto trae el círculo de precisión del
+      teléfono.<br><br>
+      <b>⚡ Velocidad y ralentí.</b> Los tramos por encima de 80 km/h se resaltan en rojo sobre
+      el recorrido y la tarjeta muestra la velocidad máxima y los minutos encendido sin avanzar
+      (ralentí).<br><br>
       <b>Los sitios se marcan por sus ESQUINAS</b> —«📐 Marcar geocerca»—: se toca una
       esquina del terreno, después la siguiente, y con tres o más aparece «Cerrar y
-      guardar». El polígono se cierra solo entre la última esquina y la primera. ⛔ Un
-      círculo casi nunca es el terreno: o deja media cancha afuera, o se traga avenidas
-      que no son el sitio — y de eso depende que una parada cuente como descarga en el
-      vertedero o como recolección en ruta.<br><br>
+      guardar». El polígono se cierra solo entre la última esquina y la primera.<br><br>
       <b>La línea punteada fina es un tramo A CIEGAS</b>: el equipo dejó de reportar y esos
       dos puntos están unidos por una recta porque no hay nada en el medio. ⛔ Por ahí NO
       pasó necesariamente el camión — por eso no se dibuja igual que el resto. Pasá el
@@ -448,23 +490,43 @@
           <b id="brilloTxt">130%</b>
         </span>
         <button class="btn" id="bRec" title="Con muchas unidades los recorridos se tapan entre sí. Acá se elige cuántos se ven.">Recorridos: todos</button>
-        <button class="btn" id="bLimp" title="Dibuja SOLO lo que se recorrió dentro de tus cuatro parroquias. Los viajes al vertedero y el traslado por carretera no se pintan: son kilómetros, no limpieza, y son los que abren el mapa y achican la zona de trabajo.">🧽 Solo lo limpiado</button>
-        <button class="btn" id="bParr" title="Los límites de las parroquias del Municipio Maracaibo. Las cuatro que atiende Betangar van resaltadas y con su nombre; el resto, de fondo.">🗺️ Parroquias</button>
-        <button class="btn" id="bZona" title="La división de ruta por camión: cada parroquia queda dividida en una zona por compactadora, rotulada con el camión que la tiene. Con esto puesto, tocando cualquier punto del mapa se responde a qué camión llamar por esa calle.">🚛 Zonas</button>
-        <button class="btn" id="bSurt" title="Dónde se cargó combustible. Lo que importa son las que caen FUERA de una estación marcada.">⛽ Surtidas</button>
-        <button class="btn on" id="bImau" title="Todas las denuncias y puntos críticos de la Alcaldía (IMAU) en vivo. Rojo: 3+ días · Naranja: 1-2 días · Amarillo: hoy · Verde: atendido por Betangar.">🚨 Denuncias IMAU</button>
-        <button class="btn ocultarTv" id="bFalta" title="Pinta las calles de tus parroquias por las que NO hay registro de paso en los ultimos dias. Sin registro no es lo mismo que no pasaron.">🧹 Sin registro</button>
+        <button class="btn" id="bLimp" style="display:none" title="Dibuja SOLO lo que se recorrió dentro de las parroquias atendidas.">🧽 Solo lo limpiado</button>
+        <button class="btn" id="bParr" style="display:none" title="Los límites de las parroquias atendidas.">🗺️ Parroquias</button>
+        <button class="btn" id="bZona" style="display:none" title="La división de ruta por camión.">🚛 Zonas</button>
+        <button class="btn" id="bEntregas" style="display:none" title="Cruza la ruta programada y las entregas del día con el GPS de la flota.">📦 Ruta / Entregas</button>
+        <button class="btn" id="bSurt" title="Dónde se cargó combustible y cruce contra el GPS del camión (±15 min).">⛽ Surtidas</button>
+        <button class="btn on" id="bImau" style="display:none" title="Denuncias y puntos críticos en vivo.">🚨 Denuncias IMAU</button>
+        <button class="btn ocultarTv" id="bFalta" style="display:none" title="Pinta las calles de las parroquias sin registro de paso reciente.">🧹 Sin registro</button>
       </div>
     </details>
     <details class="flot ocultarTv">
       <summary>🛠️ Herramientas</summary>
       <div class="flotCuerpo">
-        <button class="btn ocultarTv" id="bDen" title="Marcá en el mapa el sitio por el que están reclamando y el sistema contesta qué días se pasó por ahí, con fechas, horas y unidades.">🛡️ ¿Pasamos por aquí?</button>
+        <button class="btn ocultarTv" id="bReplay" title="Reproduce paso a paso el recorrido del día de la unidad seleccionada.">🎬 Replay de ruta</button>
+        <button class="btn ocultarTv" id="bDen" title="Marcá en el mapa un punto o zona y el sistema contesta qué días pasó la flota, con fechas, horas y unidades.">🛡️ ¿Pasamos por aquí?</button>
         <button class="btn ocultarTv" id="bSitio" style="display:none">📐 Marcar geocerca</button>
-        <button class="btn" id="bReporte" title="Arma un reporte imprimible con el mapa como está ahora: sin menús ni panel, encuadrado en la parroquia del día, con la fecha y la hora. Desde el diálogo de impresión se guarda como PDF.">🖨️ Reporte PDF</button>
+        <button class="btn" id="bReporte" title="Arma un reporte imprimible profesional del mapa en PDF.">🖨️ Reporte PDF</button>
         <button class="btn ocultarTv" id="bClave" title="Pegar la clave de Stadia Maps para probar sus fondos">🔑</button>
+        <details id="guiaModuloGps" style="margin-top:4px;border-top:1px solid var(--linea);padding-top:6px;font-size:11.5px;color:var(--suave);max-width:240px">
+          <summary style="cursor:pointer;font-weight:700;color:var(--azul)">📖 Guía del módulo GPS</summary>
+          <div style="padding:5px 4px 2px;line-height:1.45;white-space:normal">
+            <b>Finalidad:</b> Monitoreo en vivo de flota, recorridos diarios, alertas de velocidad/ralentí, verificación de paso y cruce anti-fraude de combustible.<br>
+            <b>Pasos:</b> 1) Filtra por estado o busca unidad/placa/chofer. 2) Selecciona una unidad para ver su recorrido, chofer y abrir <b>🎬 Replay</b>. 3) Usa <b>Capas</b> para surtidas o entregas, y <b>Herramientas</b> para <i>¿Pasamos por aquí?</i> o imprimir PDF.<br>
+            <b>Responsables:</b> Operaciones, Control Interno, Supervisión y Gerencia.
+          </div>
+        </details>
       </div>
     </details>
+  </div>
+  <div id="replayBar" aria-label="Reproductor de recorrido">
+    <div class="repTop">
+      <button class="btn on" id="repPlay" style="padding:5px 11px">▶ Reproducir</button>
+      <button class="btn" id="repVel" style="padding:5px 9px" title="Velocidad de reproducción">5x</button>
+      <div class="repInfo" id="repInfo">Selecciona una unidad con recorrido…</div>
+      <button class="btn" id="repCerrar" style="margin-left:auto;padding:4px 9px" title="Cerrar reproductor">✕</button>
+    </div>
+    <input type="range" id="repSlider" min="0" max="0" value="0">
+    <div class="repDir" id="repDir"></div>
   </div>
 </div>
 
@@ -492,7 +554,19 @@
 // sobre una función que estaba puesta hacía una hora.
 // Con el sello a la vista, la pregunta «¿estás viendo la última?» se contesta mirando,
 // en vez de adivinando. Al tocar este archivo, subir la fecha.
-var VERSION_PANTALLA = '20261029-2200';
+var VERSION_PANTALLA = '20261221-flota-v3-Betangar';
+
+var CFG = {
+  vertical: 'aseo',
+  empresaNombre: 'Inversiones Betangar C.A.',
+  empresaMarca: 'Betangar',
+  empresaRif: 'J-29566107-0',
+  empresaSubtitulo: 'Recolección de desechos sólidos · Municipio Maracaibo',
+  dominio: 'betangar.com'
+};
+var ES_ASEO = (CFG.vertical === 'aseo');
+var VEL_TOPE_KMH = 80;
+var RALENTI_TOPE_MIN = 15;
 
 var SUPA_URL = 'https://hrkjddehqnzcqwlkklqm.supabase.co';
 var SUPA_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imhya2pkZGVocW56Y3F3bGtrbHFtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc2NTk1NzIsImV4cCI6MjA5MzIzNTU3Mn0.kqWKthyZfPZ86toql7shGByF-ZhUpcQUS4Jw4RnG_ko';
@@ -526,7 +600,7 @@ var STADIA='&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a h
  * ⚠️ Esta clave NO es un secreto: viaja en la dirección de cada mosaico y la ve
  * cualquiera que abra el inspector — igual que la clave `anon` de Supabase. Lo
  * que la protege es la RESTRICCIÓN POR DOMINIO en el panel de Stadia. Sin eso,
- * cualquiera la copia y te gasta la cuota. Hay que autorizar `betangar.com`.
+ * cualquiera la copia y te gasta la cuota. Hay que autorizar el dominio de esta instancia.
  */
 var STADIA_KEY = '';
 function claveStadia(){
@@ -565,16 +639,12 @@ Object.assign(FONDOS, {
               capas:[OSM_TILES], atrib:OSM },
 
   // ⚠️ DE ACÁ PARA ABAJO: SOLO PARA EVALUAR, NO PARA DEJAR PUESTOS.
-  // Esri exige licencia paga para uso comercial y Carto exige suscripción — y
-  // Betangar operando su flota ES uso comercial. Se dejan porque estamos
-  // comparando, y quedan marcados para que nadie los deje en un cliente.
+  // Esri exige licencia paga para uso comercial. Se dejan marcados como
+  // evaluación; los dos gratuitos libres de marca de agua son los de OSM arriba.
   oscuroCalles:{ nom:'⚠️ Esri oscuro (solo evaluación)', max:16, brillo:1.30,
               capas:['https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
                      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}'],
               atrib:ESRI },
-  oscuro:   { nom:'⚠️ Carto oscuro (solo evaluación)', max:20, brillo:1.55,
-              capas:['https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'],
-              atrib:CARTO },
   satelite: { nom:'⚠️ Satélite (solo evaluación)', max:19, brillo:1.00,
               capas:['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
               atrib:'Imágenes &copy; Esri, Maxar, Earthstar Geographics' }
@@ -601,7 +671,7 @@ var TRAZOS = [null, '10 7', '2 7', '14 6 2 6'];   // continuo · rayas · puntos
 // los dos puntos conocidos con una recta — y esa recta atraviesa manzanas por donde no
 // hay calle. Dibujada igual que el resto, se lee como «el camión pasó por acá», que es
 // justo lo único que no sabemos de ese tramo.
-// Medido el 29/08: B008 estuvo 23 min sin reportar y recorrió 10,45 km; B005, 27 min y
+// Medido en campo: una unidad estuvo 23 min sin reportar y recorrió 10,45 km; otra, 27 min y
 // 10,29 km. Esos dos tramos salían como línea normal.
 // El umbral: la cadencia típica del equipo es ~1 min y el p90 medido es 3,9 min, así que
 // por encima de 5 min ya no es el pulso normal del aparato — es un silencio.
@@ -652,7 +722,7 @@ var MODO_REC = 'todos';
 // peor que no tener leyenda. El índice sale del NÚMERO de la unidad, que no cambia.
 function idxDe(cam){
   var m = String(cam).match(/(\d+)\s*$/);
-  if(m) return Math.max(0, parseInt(m[1],10) - 1);    // JAC-B003 → 2
+  if(m) return Math.max(0, parseInt(m[1],10) - 1);    // ej. unidad 03 → 2
   var h = 0;                                          // sin número: reparto estable
   for(var i=0;i<cam.length;i++) h = (h*31 + cam.charCodeAt(i)) >>> 0;
   return h % 48;
@@ -716,10 +786,15 @@ function miles(n,dec){
   return Number(n).toLocaleString('es-VE',{minimumFractionDigits:dec||0,maximumFractionDigits:dec||0});
 }
 function hace(min){
+  if(min==null||isNaN(min)) return 'sin reportes';
   if(min<1) return 'hace menos de un minuto';
   if(min<60) return 'hace '+min+' min';
-  var h=Math.floor(min/60), m=min%60;
-  return 'hace '+h+' h'+(m?' '+dosDig(m)+' min':'');
+  if(min<1440){
+    var h=Math.floor(min/60), m=min%60;
+    return 'hace '+h+' h'+(m?' '+dosDig(m)+' min':'');
+  }
+  var d=Math.floor(min/1440), hr=Math.floor((min%1440)/60);
+  return 'hace '+d+(d===1?' día':' días')+(hr?' '+hr+' h':'');
 }
 function esc(s){ return String(s==null?'':s).replace(/[&<>"]/g,function(c){
   return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]; }); }
@@ -872,11 +947,11 @@ function iniciarMapa(){
 // mentir con cara de dato.
 //
 // ⛔ Y LA LÍNEA RECTA NO VALE LO MISMO EN TODOS LOS CLIENTES:
-//   · BETANGAR son camiones de BASURA: paran cada pocos metros a recoger. Entre dos reportes
+//   · En aseo urbano son camiones de recolección: paran cada pocos metros a recoger. Entre dos reportes
 //     hubo varias paradas, así que el deslizamiento parejo muestra un camión que nunca para
 //     — justo lo contrario de lo que hace. Como se mueve poco por minuto, el error en metros
 //     es chico; el error en la IDEA es grande. Por eso lo dice la leyenda.
-//   · FLOTILLA y los clientes nuevos son de recorrido continuo: ahí la recta se parece
+//   · En transporte y distribución son de recorrido continuo: ahí la recta se parece
 //     bastante a la realidad en tramo abierto, pero CORTA LAS CURVAS — a 60 km/h un minuto
 //     son ~1 km de línea que puede pasar por donde no hay calle.
 // En los dos casos la cura es la misma y no es de dibujo: MÁS PUNTOS. Bajar el reporte del
@@ -1193,18 +1268,88 @@ function atrasoDelProveedor(){
   return null;
 }
 
-var crudo=[];
+var crudo=[], ULTIMAS=[], PLACAS_CAM={}, POR_CAM_HOY={};
+var FILTRO_EST='todas', FILTRO_TXT='';
+
+async function cargarUltimas(){
+  try{
+    var r=await sb.rpc('gps_ultimas_posiciones');
+    if(r.error || !r.data) return;
+    ULTIMAS=r.data||[];
+    ULTIMAS.forEach(function(u){ if(u.cam && u.placa) PLACAS_CAM[u.cam]=u.placa; });
+  }catch(e){}
+}
+
+function velExcesoDe(pts){
+  var segs=[], act=[], velMax=0;
+  for(var i=0;i<pts.length;i++){
+    var p=pts[i], v=Number(p.velocidad)||0;
+    if(v>velMax) velMax=v;
+    if(!p.lat||!p.lon){ if(act.length>1) segs.push(act); act=[]; continue; }
+    if(v>VEL_TOPE_KMH){
+      act.push(p);
+    }else{
+      if(act.length>1) segs.push(act);
+      act=[];
+    }
+  }
+  if(act.length>1) segs.push(act);
+  return { velMax: Math.round(velMax), segs: segs };
+}
+
+function ralentiMinDe(pts){
+  var min=0;
+  for(var k=1;k<pts.length;k++){
+    if(pts[k-1].ignicion!==true) continue;
+    var vA=Number(pts[k-1].velocidad)||0, vB=Number(pts[k].velocidad)||0;
+    if(vA<=2 && vB<=2){
+      var dt=(new Date(pts[k].ts)-new Date(pts[k-1].ts))/60000;
+      if(dt>0 && dt<=15) min+=dt;
+    }
+  }
+  return Math.round(min);
+}
+
+function aplicarFiltrosLista(){
+  var q=(FILTRO_TXT||'').trim().toLowerCase();
+  var visibles=0;
+  Array.prototype.forEach.call(document.querySelectorAll('#lista .u[data-cam]'),function(el){
+    var est=el.getAttribute('data-est')||'';
+    var busq=el.getAttribute('data-busq')||'';
+    var okEst=(FILTRO_EST==='todas'||est===FILTRO_EST);
+    var okTxt=(!q||busq.indexOf(q)>=0);
+    var ver=okEst && okTxt;
+    el.style.display=ver?'':'none';
+    if(ver) visibles++;
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('#kpiBar .kpiPill'),function(b){
+    b.classList.toggle('on', b.getAttribute('data-fest')===FILTRO_EST);
+  });
+}
+
 function pintar(){
-  var porCam={};
+  var porCam={}, soloUltimaMap={};
   crudo.forEach(function(f){ (porCam[f.cam]=porCam[f.cam]||[]).push(f); });
-  var cams=Object.keys(porCam).sort();
   var ahora=Date.now(), htm='', bordes=[];
-  // De quien es el atraso: se calcula UNA vez y lo usan la ficha y el aviso.
   var atrasoProv=atrasoDelProveedor();
-  // Un día pasado NO es «en vivo»: no hay «hace X minutos» contra el reloj de ahora,
-  // y marcar «sin señal» a las unidades sería inventar una alarma sobre algo que ya
-  // terminó. Ver un registro y ver la flota andando son dos lecturas distintas.
   var hist=!esHoy();
+
+  // Fix #1: en vista de hoy, ninguna unidad activa en gps_equipos desaparece
+  // aunque lleve horas o días sin reportar. Se pinta en su última posición conocida
+  // marcada explícitamente como «sin señal».
+  if(!hist && ULTIMAS.length){
+    ULTIMAS.forEach(function(u){
+      if(!u.cam) return;
+      if(u.placa) PLACAS_CAM[u.cam]=u.placa;
+      if(!porCam[u.cam]){
+        porCam[u.cam] = (u.ts && u.lat!=null && u.lon!=null) ? [u] : [];
+        soloUltimaMap[u.cam] = true;
+      }
+    });
+  }
+  POR_CAM_HOY = porCam;
+  var cams=Object.keys(porCam).sort();
+  var nAnd=0, nPar=0, nMud=0;
 
   if(!cams.length){
     // ⛔ «Todavía no hay» es una PROMESA, y no se hace sin haberla comprobado.
@@ -1234,17 +1379,37 @@ function pintar(){
 
 
   cams.forEach(function(cam){
-    var pts=porCam[cam], ult=pts[pts.length-1];
+    var pts=porCam[cam]||[];
+    var esSoloUlt=!!soloUltimaMap[cam];
     var i=idxDe(cam);                 // el color/trazo salen del NÚMERO de la unidad
     var color=colorDe(i);
-    var min=Math.round((ahora-new Date(ult.ts).getTime())/60000);
-    var mudo=!hist && min>MUDO_MIN;
+    var placa=PLACAS_CAM[cam]||'';
+    var chObj=CHOFERES[cam];
+    var busqKey=(cam+' '+placa+' '+(chObj&&chObj.nombre?chObj.nombre:'')).toLowerCase();
 
-    // Km del día por el CONTADOR del camión. Medido sobre un tramo real: sumar
-    // distancias entre puntos da 17 % MENOS que el odómetro, y con ese sesgo todos
-    // los choferes parecerían inflar el kilometraje.
-    var ods=pts.map(function(p){return p.odometro;}).filter(function(v){return v!=null&&!isNaN(v);});
+    // Unidad registrada en gps_equipos que nunca ha enviado una sola posición
+    if(!pts.length){
+      nMud++;
+      estado[cam]={ult:null,color:color,mudo:true,paradasRuta:null};
+      htm+='<div class="u'+(seleccion===cam?' sel':'')+'" data-cam="'+esc(cam)+'" data-est="mudo" data-busq="'+esc(busqKey)+'">'
+        +'<div class="u-cab"><span class="punto" style="background:'+color+'"></span>'
+        +muestraLinea(cam)
+        +'<span class="u-nom">'+esc(cam)+'</span>'
+        +(placa?'<span class="u-placa">'+esc(placa)+'</span>':'')
+        +'<span class="u-est e-mud">sin señal</span></div>'
+        +'<div class="u-dir">Sin posiciones registradas todavía en el sistema GPS.</div>'
+        +lineaChofer(cam)+'</div>';
+      return;
+    }
+
+    var ult=pts[pts.length-1];
+    var min=Math.round((ahora-new Date(ult.ts).getTime())/60000);
+    var mudo=!hist && (esSoloUlt || min>MUDO_MIN);
+
+    var ods=esSoloUlt ? [] : pts.map(function(p){return p.odometro;}).filter(function(v){return v!=null&&!isNaN(v);});
     var kmDia=ods.length>1?Math.max(0,Math.max.apply(null,ods)-Math.min.apply(null,ods)):null;
+    var vx=esSoloUlt ? {velMax:0,segs:[]} : velExcesoDe(pts);
+    var ralMin=esSoloUlt ? 0 : ralentiMinDe(pts);
 
     // Hueco del día: SOLO los tramos que empezaron con el motor ENCENDIDO. Parado en
     // la base y apagado, el equipo reporta 1 vez por hora: contar esa noche daba
@@ -1269,11 +1434,13 @@ function pintar(){
     hueco=Math.round(hueco);
 
     var andando=!hist&&!mudo&&ult.ignicion===true&&Number(ult.velocidad)>3;
+    var estKpi=mudo?'mudo':(andando?'andando':'parada');
+    if(estKpi==='andando') nAnd++; else if(estKpi==='mudo') nMud++; else nPar++;
     var clase=hist?'e-par':(mudo?'e-mud':(andando?'e-and':'e-par'));
     var texto=hist
       ? 'último a las '+horaVE(ult.ts)
-      : (mudo?(atrasoProv?'dato atrasado':'sin señal'):(andando?'andando':(ult.ignicion===true?'prendido, parado':'apagado')));
-    estado[cam]={ult:ult,color:color,mudo:mudo};
+      : (mudo?(atrasoProv?'dato atrasado':'sin señal'):(andando?(Math.round(Number(ult.velocidad)||0)+' km/h'):(ult.ignicion===true?'ralentí':'apagado')));
+    estado[cam]={ult:ult,color:color,mudo:mudo,velMax:vx.velMax,ralMin:ralMin,esSoloUlt:esSoloUlt};
 
     var linea=pts.filter(function(p){return p.lat&&p.lon;}).map(function(p){return [p.lat,p.lon];});
     var tramos=partirRecorrido(pts);
@@ -1303,6 +1470,7 @@ function pintar(){
       dibujo[cam].marca.on('click',function(){ elegir(cam); });
       dibujo[cam].paradas=[];
       dibujo[cam].saltos=[];
+      dibujo[cam].excesos=[];
     }else{
       dibujo[cam].linea.setLatLngs(tramos.medidos).setStyle({weight:tv?5:3.5});
       if(dibujo[cam].fuera) dibujo[cam].fuera.setLatLngs(tramos.fuera||[]).setStyle({weight:tv?2:1.5});
@@ -1370,6 +1538,21 @@ function pintar(){
     dibujo[cam].linea.setStyle({opacity: verRec ? (mudo?.35:.8) : 0, dashArray: trazoDe(i)});
     (dibujo[cam].paradas||[]).forEach(function(c){ c.setStyle({opacity: verRec?1:0, fillOpacity: verRec?(c.options.fillColor==='transparent'?0:.55):0}); });
     (dibujo[cam].saltos||[]).forEach(function(c){ c.setStyle({opacity: verRec?.45:0}); });
+    // Segmentos de exceso de velocidad (> VEL_TOPE_KMH) en rojo brillante
+    (dibujo[cam].excesos||[]).forEach(function(c){ mapa.removeLayer(c); });
+    dibujo[cam].excesos=[];
+    vx.segs.forEach(function(sg){
+      var vmaxS=0;
+      sg.forEach(function(p){ var v=Number(p.velocidad)||0; if(v>vmaxS) vmaxS=v; });
+      dibujo[cam].excesos.push(
+        L.polyline(sg.map(function(p){return [p.lat,p.lon];}),{
+          color:'#ff2d55',weight:tv?6:4.5,opacity:verRec?.95:0,interactive:true
+        }).bindTooltip('<b>⚡ '+esc(cam)+' · Exceso de velocidad</b><br>'
+          +'Máx: <b>'+Math.round(vmaxS)+' km/h</b> (tope '+VEL_TOPE_KMH+' km/h)<br>'
+          +horaVE(sg[0].ts)+' a '+horaVE(sg[sg.length-1].ts))
+          .addTo(mapa)
+      );
+    });
     // El encuadre automático solo mira lo que se está viendo: si están todos ocultos menos
     // uno, no tiene sentido abrir el mapa a la ciudad entera.
     if(verRec) linea.forEach(function(c){ bordes.push(c); });
@@ -1378,27 +1561,45 @@ function pintar(){
     // La muestra de línea al lado del nombre ES la leyenda: dice con qué color Y con
     // qué forma está dibujado ese camión en el mapa. El punto de color solo no
     // alcanzaba — dos recorridos encimados se siguen por la forma, no por el tono.
-    htm+='<div class="u'+(seleccion===cam?' sel':'')+'" data-cam="'+esc(cam)+'">'
+    var fechaUlt = esSoloUlt ? (fechaCorta(fechaVE(new Date(ult.ts)))+' ') : '';
+    htm+='<div class="u'+(seleccion===cam?' sel':'')+'" data-cam="'+esc(cam)+'" data-est="'+estKpi+'" data-busq="'+esc(busqKey)+'">'
       +'<div class="u-cab"><span class="punto" style="background:'+color+'"></span>'
       +muestraLinea(cam)
       +'<span class="u-nom">'+esc(cam)+'</span>'
+      +(placa?'<span class="u-placa soloPc">'+esc(placa)+'</span>':'')
       +'<span class="u-est '+clase+'">'+texto+'</span></div>'
       +(ult.ubicacion?'<div class="u-dir">'+esc(ult.ubicacion)+'</div>':'')
       +lineaChofer(cam)
-      +'<div class="u-dat"><span>Último reporte <b>'+horaVE(ult.ts)+'</b>'+(hist?'':' ('+hace(min)+')')+'</span></div>'
+      +'<div class="u-dat"><span>Último reporte <b>'+fechaUlt+horaVE(ult.ts)+'</b>'+(hist?'':' ('+hace(min)+')')+'</span></div>'
       +'<div class="u-dat">'
       +'<span>Km '+(hist?'del día':'de hoy')+' <b>'+(kmDia===null?'—':miles(kmDia,1))+'</b></span>'
+      +(vx.velMax>0?'<span class="soloPc'+(vx.velMax>VEL_TOPE_KMH?' u-vel-alerta':'')+'">Vel. máx. <b>'+vx.velMax+' km/h</b></span>':'')
+      +(ralMin>0?'<span class="soloPc'+(ralMin>=RALENTI_TOPE_MIN?' u-ral-alerta':'')+'" title="Tiempo con motor encendido a ≤ 2 km/h">Ralentí <b>'+ralMin+' min</b></span>':'')
       +'<span class="soloPc">Contador <b>'+miles(ult.odometro,0)+'</b></span>'
-      +'<span class="soloPc">Puntos <b>'+miles(pts.length)+'</b></span>'
-      +'<span class="soloPc" title="Veces que el camión estuvo detenido 2 minutos o más fuera de la base. Las paradas más cortas no se alcanzan a ver con la frecuencia con que reporta el equipo, así que este número siempre se queda corto: nunca dice de más.">Paradas en ruta <b>'+(estado[cam].paradasRuta==null?'—':miles(estado[cam].paradasRuta))+'</b></span>'
-      +(hueco>MUDO_MIN?'<span style="color:var(--ambar)" title="El rato más largo que el camión anduvo sin que supiéramos dónde estaba. No cuenta el tiempo apagado.">Andando sin reportar <b>'+hueco+' min</b></span>':'')
-      +'</div></div>';
+      +'<span class="soloPc">Puntos <b>'+(esSoloUlt?'0 hoy':miles(pts.length))+'</b></span>'
+      +'<span class="soloPc" title="Veces que la unidad estuvo detenida 2 minutos o más fuera de geocercas.">Paradas en ruta <b>'+(estado[cam].paradasRuta==null?'—':miles(estado[cam].paradasRuta))+'</b></span>'
+      +(hueco>MUDO_MIN?'<span style="color:var(--ambar)" title="El rato más largo que la unidad anduvo sin reportar. No cuenta el tiempo apagado.">Andando sin reportar <b>'+hueco+' min</b></span>':'')
+      +'</div>'
+      +(!esSoloUlt && pts.length>=2?'<button class="btn u-btn-rep" data-rep-cam="'+esc(cam)+'">🎬 Ver Replay del recorrido ('+pts.length+' pts)</button>':'')
+      +'</div>';
   });
 
   document.getElementById('lista').innerHTML=htm;
   Array.prototype.forEach.call(document.querySelectorAll('.u[data-cam]'),function(el){
     el.onclick=function(){ elegir(el.getAttribute('data-cam')); };
   });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-rep-cam]'),function(b){
+    b.onclick=function(ev){ ev.stopPropagation(); abrirReplay(b.getAttribute('data-rep-cam')); };
+  });
+  var _kt=document.getElementById('kpTodas'), _ka=document.getElementById('kpAnd'),
+      _kp=document.getElementById('kpPar'), _km=document.getElementById('kpMud'),
+      _mt=document.getElementById('manijaTxt');
+  if(_kt) _kt.textContent='Todas ('+cams.length+')';
+  if(_ka) _ka.textContent='🟢 En marcha ('+nAnd+')';
+  if(_kp) _kp.textContent='🟡 Paradas ('+nPar+')';
+  if(_km) _km.textContent='🔴 Sin señal ('+nMud+')';
+  if(_mt) _mt.textContent=cams.length+' unidades · '+nAnd+' en marcha'+(nMud?' · '+nMud+' sin señal':'');
+  aplicarFiltrosLista();
 
   var mudos=cams.filter(function(c){return estado[c].mudo;});
   if(hist){
@@ -1512,6 +1713,7 @@ async function repaso(){
     // ⛔ ANTES de pintar: `pintar()` decide con esto si lo que muestra es «todavía
     // no llegó» o «el proveedor dejó de entregar», y son dos pantallas distintas.
     await traerEstado();
+    await cargarUltimas();
     crudo=await traer();
     await cargarChoferes();   // se auto-limita: no consulta en cada repaso
     await cargarDescartes();  // idem: un descarte no cambia minuto a minuto
@@ -1532,7 +1734,7 @@ function suscribir(){
       // que entra ahora NO puede meterse en ese recorrido: quedaría un salto de días
       // dibujado como si fuera un viaje.
       if(!esHoy()) return;
-      if(String(m.new.ts).slice(0,10) !== DIA) return;
+      if(fechaVE(new Date(m.new.ts)) !== DIA) return;
       crudo.push(m.new);
       crudo.sort(function(a,b){ return new Date(a.ts)-new Date(b.ts); });
       pintar(); marcarVivo();
@@ -1561,6 +1763,7 @@ function limpiarDibujo(){
     [d.linea,d.fuera,d.halo,d.marca].forEach(function(c){ if(c){ try{ mapa.removeLayer(c); }catch(e){} } });
     (d.paradas||[]).forEach(function(c){ try{ mapa.removeLayer(c); }catch(e){} });
     (d.saltos||[]).forEach(function(c){ try{ mapa.removeLayer(c); }catch(e){} });
+    (d.excesos||[]).forEach(function(c){ try{ mapa.removeLayer(c); }catch(e){} });
   });
   dibujo={}; estado={}; crudo=[]; primeraVez=true; LIM_PARR=null; CAJAS_PARR=null;
   CAJAS_DIA=undefined;   // `undefined` = sin calcular. `null` significa otra cosa.
@@ -1573,6 +1776,7 @@ async function irADia(f){
   DIA=f;
   var inp=document.getElementById('selDia'); if(inp) inp.value=DIA;
   document.getElementById('bHoy').style.display = esHoy() ? 'none' : '';
+  cerrarReplay();
   limpiarDibujo();
   document.getElementById('sello').textContent='cargando…';
   try{
@@ -1586,6 +1790,8 @@ async function irADia(f){
     ZONAS = []; if(VER_ZONA) await cargarZonas();
     pintarZonas();
     pintar();
+    if(MODO_SURT!=='ninguna') pintarSurtidas();
+    if(VER_ENTREGAS) cargarEntregas().then(pintarEntregas);
     if(esHoy()) marcarVivo();
   }catch(e){
     document.getElementById('avisos').innerHTML=
@@ -1636,12 +1842,19 @@ function tictac(){
 // (en la base) solo acepta `base` y `oficina` — desde el 29/08, porque antes aceptaba
 // cualquier sitio activo y marcar un vertedero habilitaba fichar parado en el vertedero.
 // Al agregar un tipo nuevo, pensar primero si desde ahí se debe poder marcar entrada.
-var TIPOS=[
+var TIPOS = ES_ASEO ? [
   {v:'vertedero',n:'🗑️ Vertedero (destino de descarga)',c:'#ffc233'},
   {v:'base',     n:'🏭 Base / patio (acá se ficha)',     c:'#22d37a'},
   {v:'oficina',  n:'🏢 Oficina (acá se ficha)',          c:'#4da3ff'},
   {v:'estacion', n:'⛽ Estación de servicio',            c:'#ff9040'},
   {v:'cliente',  n:'📍 Cliente',                         c:'#c07bff'},
+  {v:'otro',     n:'📌 Otro',                            c:'#8494ab'}
+] : [
+  {v:'base',     n:'🏭 Planta / Base (acá se ficha)',    c:'#22d37a'},
+  {v:'oficina',  n:'🏢 Oficina (acá se ficha)',          c:'#4da3ff'},
+  {v:'estacion', n:'⛽ Estación de servicio',            c:'#ff9040'},
+  {v:'cliente',  n:'🏪 Cliente / Destino',               c:'#c07bff'},
+  {v:'taller',   n:'🔧 Taller',                          c:'#ffc233'},
   {v:'otro',     n:'📌 Otro',                            c:'#8494ab'}
 ];
 function colorTipo(t){ var x=TIPOS.filter(function(o){return o.v===t;})[0]; return x?x.c:'#8494ab'; }
@@ -1831,7 +2044,7 @@ function lineaChofer(cam){
 // ── 🗺️ LAS PARROQUIAS, DE FONDO ─────────────────────────────────────────────
 //
 // Pedido por Máximo: ver los límites de las parroquias, y sobre todo las CUATRO
-// que atiende Betangar — Santa Lucía, Olegario Villalobos, Caracciolo Parra
+// que atiende la flota — Santa Lucía, Olegario Villalobos, Caracciolo Parra
 // Pérez y Venancio Pulgar.
 //
 // ⛔ LOS LÍMITES NO SE DIBUJAN A OJO: son legales, y con ellos se discute qué
@@ -1851,7 +2064,7 @@ function lineaChofer(cam){
 // esconde. Leaflet pinta por paneles, así que el de las parroquias se crea con
 // un z-index menor que el de los recorridos y no hay forma de que los tape,
 // aunque `pintar()` vuelva a dibujar las rutas cien veces.
-var PARROQUIAS=[], capaParr=[], VER_PARR=true;
+var PARROQUIAS=[], capaParr=[], VER_PARR=ES_ASEO;
 // Tonos de acuarela: se distinguen entre sí y NO compiten con los colores de
 // las unidades, que son los que tienen que saltar a la vista.
 // ⚠️ Tonos que leen sobre fondo OSCURO (es como se usa en la oficina) y que no
@@ -1860,6 +2073,7 @@ var PARROQUIAS=[], capaParr=[], VER_PARR=true;
 var COLOR_PARR=['#ffd27f','#9fe0ff','#d7b3ff','#a8f0c6'];
 
 async function cargarParroquias(){
+  if(!ES_ASEO) return;
   if(PARROQUIAS.length) return;
   try{
     var r=await sb.from('parroquias').select('nombre,es_nuestra,poligono,poligono_zona').order('nombre');
@@ -1890,9 +2104,9 @@ async function cargarParroquias(){
 //    mostrar. Acá solo se decide qué se DIBUJA.
 //
 // ⚠️ Y SE RECORTA A LAS CUATRO NUESTRAS, no a la del día: hay unidades que
-//    trabajan en dos parroquias la misma jornada (B008 y B010 lo hicieron el
+//    trabajan en dos parroquias la misma jornada (dos unidades lo hicieron el
 //    22/10). Recortar a la del día borraría limpieza de verdad.
-var SOLO_LIMP = true;   // ⛔ encendido por defecto: es lo que se pidió ver
+var SOLO_LIMP = ES_ASEO;   // solo recorte por parroquia en aseo urbano
 
 /** Caja envolvente de cada parroquia, calculada UNA vez.
  *  ⚠️ Sin esto el recorte no es viable: 4.000 posiciones por 4 polígonos de
@@ -2192,6 +2406,7 @@ var ZONAS=[], capaZona=[], VER_ZONA=false;
 var MODO_REPORTE = false;
 
 async function cargarZonas(){
+  if(!ES_ASEO) return;
   if(ZONAS.length) return;
   try{
     var r=await sb.rpc('zonas_mapa',{p_fecha:DIA});
@@ -2246,7 +2461,7 @@ function pintarZonas(){
     });
     // ── LA CHAPA: EL CAMIÓN ADELANTE ──────────────────────────────────────
     //
-    // ⛔ Decía «Z7 · B012» y Máximo lo corrigió: *«rotulada con la división de
+    // ⛔ Decía «Z7 · unidad» y Máximo lo corrigió: *«rotulada con la división de
     //    ruta por camión»*. Tenía razón y el orden no es un detalle — la
     //    pregunta que esta capa existe para contestar es **de quién es esta
     //    zona**, no cómo la numeramos nosotros. El número de zona es
@@ -2288,10 +2503,13 @@ function pintarZonas(){
 //    pasa a medir la pagina; sin `invalidateSize` el mapa se imprime con el
 //    alto de la pantalla y quedan franjas en blanco donde deberia haber mapa.
 function imprimirReporte(){
-  var hoy = parroquiasDeHoy();
-  document.getElementById('repParr').textContent =
-    hoy.length ? hoy.map(function(x){ return x.replace(/^Parroquia /,''); }).join('  ·  ')
-               : 'Todas las parroquias atendidas';
+  var hoy = ES_ASEO ? parroquiasDeHoy() : [];
+  var lbl = document.getElementById('repAlcLbl');
+  if(lbl) lbl.textContent = ES_ASEO ? 'Parroquia' : 'Flota visible';
+  var nVis = Object.keys(estado||{}).length;
+  document.getElementById('repParr').textContent = ES_ASEO
+    ? (hoy.length ? hoy.map(function(x){ return x.replace(/^Parroquia /,''); }).join('  ·  ') : 'Todas las parroquias atendidas')
+    : (nVis + ' unidad' + (nVis===1?'':'es') + (seleccion ? ' · foco: '+seleccion : ''));
   var d = (document.getElementById('selDia')||{}).value || DIA;
   var pz = String(d).split('-');
   document.getElementById('repDia').textContent =
@@ -2395,7 +2613,7 @@ var CRONO = [];
 
 // ── CUÁNTAS UNIDADES NO SE PUEDEN VER ───────────────────────────────────────
 //
-// ⛔ ESTO ESTUVO ESCRITO A MANO Y MINTIÓ. La franja decía «JAC-B011 y JAC-B012
+// ⛔ ESTO ESTUVO ESCRITO A MANO Y MINTIÓ. La franja decía «dos unidades
 //    no tienen equipo de GPS» con los nombres puestos en el código. El 23/10/2026
 //    el proveedor habilitó esas dos unidades, empezaron a reportar con posición
 //    válida — y la pantalla siguió diciendo que no tenían GPS, porque nadie
@@ -2411,7 +2629,7 @@ var FLOTA = null;        // null = no se pudo leer · {total, sinGps:[cam,…]}
 //
 // ⛔ POR QUÉ ESTÁ ACÁ (23/10/2026). El conector puede estar recibiendo posiciones
 //    y tirándolas, y eso se ve EXACTAMENTE igual que todo en orden. Pasó: el
-//    proveedor habilitó B011 y B012, el sondeo supo desde el primer minuto que
+//    proveedor habilitó dos unidades, el sondeo supo desde el primer minuto que
 //    le llegaban dos placas desconocidas, descartó sus posiciones y no quedó
 //    rastro — no se puede saber cuántos días. Lo encontró Máximo mirando la
 //    pantalla, no el sistema. Ahora se escribe y se muestra acá.
@@ -2460,7 +2678,10 @@ function antiguedad(h){
 
 async function cargarFlota(){
   try{
-    var r = await sb.from('gps_equipos').select('cam,activo').order('cam');
+    var r = await sb.from('gps_equipos').select('cam,placa,activo').order('cam');
+    if(!r.error && r.data){
+      r.data.forEach(function(e){ if(e.cam && e.placa) PLACAS_CAM[e.cam]=e.placa; });
+    }
     if(r.error || !r.data){ FLOTA = null; return; }
     FLOTA = {
       total: r.data.length,
@@ -2470,7 +2691,7 @@ async function cargarFlota(){
   }catch(e){ FLOTA = null; }
 }
 
-/** «B011 y B012», «B011, B012 y B003». */
+/** «unidad A y unidad B», «unidad A, unidad B y unidad C». */
 function listar(xs){
   if(xs.length === 1) return xs[0];
   return xs.slice(0, -1).join(', ') + ' y ' + xs[xs.length - 1];
@@ -2496,6 +2717,7 @@ function salvedadSinGps(comprometidos){
 }
 
 async function cargarCronograma(){
+  if(!ES_ASEO) return;
   try{
     var r = await sb.rpc('cronograma_del_dia', { p_fecha: DIA });
     if(r.error){ CRONO = []; pintarCronograma(r.error.message); return; }
@@ -2581,6 +2803,7 @@ function pintarCronograma(err){
 var FALTAN = [], capaFalta = [], VER_FALTA = false, FALTA_DIAS = 7;
 
 async function cargarFaltantes(){
+  if(!ES_ASEO) return false;
   var c = document.querySelector('#tapa .caja');
   document.getElementById('tapa').style.display='flex';
   c.innerHTML = '<h2>🧹 Por dónde no hay registro</h2><p>Cruzando el recorrido con las calles…</p>';
@@ -2962,92 +3185,346 @@ function cerrarTapaDen(){ quitarTapa(); }   // una sola pieza sabe cómo se cier
 async function cargarSurtidas(){
   if(SURTIDAS.length) return;
   try{
+    // Fix #4: select('*') evita 400 por columnas distintas entre instancias de la vertical
+    // (ej. estacion_nombre no existe en clones FlotaMax) y filtramos anulada !== true.
     var r=await sb.from('surtidas')
-      .select('id,fecha,hora,cam,chofer,litros,tanque,estacion_nombre,lat,lng,precision_gps')
-      .not('lat','is',null).order('fecha',{ascending:false}).limit(2000);
+      .select('*')
+      .not('lat','is',null).order('fecha',{ascending:false}).limit(1500);
     if(r.error){
-      // Sin permiso o sin tabla: se dice. Un mapa sin puntos se lee como «no hay
-      // surtidas raras», que es lo contrario de «no se pudo mirar».
       document.getElementById('avisos').innerHTML+=
         '<div class="aviso mal"><b>No se pudieron leer las surtidas.</b> '+esc(r.error.message)+'</div>';
       return;
     }
-    SURTIDAS=r.data||[];
+    SURTIDAS=(r.data||[]).filter(function(su){ return su.anulada !== true; });
   }catch(e){}
 }
 
-/** ¿Cayó dentro de alguna estación marcada? Solo cuentan las que tienen polígono. */
+/** ¿Cayó dentro de alguna estación marcada? Polígono o círculo. */
 function surtidaEnEstacion(su){
   for(var i=0;i<sitios.length;i++){
     var st=sitios[i];
-    if(st.activo===false || st.tipo!=='estacion' || !st.poligono || st.poligono.length<3) continue;
-    if(dentroPoligono(su.lat, su.lng, st.poligono)) return st.nombre;
+    if(st.activo===false || st.tipo!=='estacion') continue;
+    if(st.poligono && st.poligono.length>=3){
+      if(dentroPoligono(su.lat, su.lng, st.poligono)) return st.nombre;
+      continue;
+    }
+    if(st.lat && st.lng && metrosEntre(su.lat, su.lng, st.lat, st.lng) <= (st.radio_m||120)) return st.nombre;
   }
   return null;
+}
+
+/** Timestamp ms de la surtida (hora VE) para cruzar contra GPS del camión. */
+function tsSurtidaMs(su){
+  var f=String(su.fecha||'').slice(0,10);
+  var h=String(su.hora||'').trim();
+  if(f && /^\d{1,2}:\d{2}/.test(h)){
+    var hm=h.slice(0,5);
+    if(hm.length===4) hm='0'+hm;
+    var t=Date.parse(f+'T'+hm+':00-04:00');
+    if(!isNaN(t)) return t;
+  }
+  if(su.created_at){
+    var tc=Date.parse(su.created_at);
+    if(!isNaN(tc)) return tc;
+  }
+  return null;
+}
+
+/** Mejora #6: Cruza GPS del celular de la surtida vs GPS satelital del camión (±15 min). */
+function cruzarSurtidaGps(su){
+  var f=String(su.fecha||'').slice(0,10);
+  if(f !== DIA) return null;
+  var pts = POR_CAM_HOY[su.cam];
+  if(!pts || !pts.length) return null;
+  var tsS = tsSurtidaMs(su);
+  if(!tsS) return null;
+  var mejor=null, minDt=15*60*1000;
+  for(var i=0;i<pts.length;i++){
+    var p=pts[i]; if(!p.lat||!p.lon||!p.ts) continue;
+    var dt=Math.abs(new Date(p.ts).getTime() - tsS);
+    if(dt <= minDt){ minDt=dt; mejor=p; }
+  }
+  if(!mejor) return null;
+  var distM = Math.round(metrosEntre(su.lat, su.lng, mejor.lat, mejor.lon));
+  return { distM: distM, lat: mejor.lat, lon: mejor.lon, ts: mejor.ts, desvio: distM > 500 };
 }
 
 function pintarSurtidas(){
   capaSurt.forEach(function(c){ try{ mapa.removeLayer(c); }catch(e){} }); capaSurt=[];
   var b=document.getElementById('bSurt');
-  if(b) b.textContent = MODO_SURT==='ninguna' ? '⛽ Surtidas'
-                     : (MODO_SURT==='fuera' ? '⛽ Solo las de afuera' : '⛽ Todas las surtidas');
+  if(b){
+    b.classList.toggle('on', MODO_SURT!=='ninguna');
+    b.textContent = MODO_SURT==='ninguna' ? '⛽ Surtidas'
+                  : (MODO_SURT==='dia' ? '⛽ Surtidas del día'
+                  : (MODO_SURT==='alertas' ? '⛽ Alertas surtidas' : '⛽ Todas (recientes)'));
+  }
   if(MODO_SURT==='ninguna') return;
 
-  // ⛔ SIN GEOCERCAS DE ESTACIÓN, TODA SURTIDA CAE «FUERA» — y eso no sería un hallazgo,
-  // sería el mapa acusando a la flota entera porque no pudo leer los sitios. Un cálculo
-  // que da el peor resultado posible cuando le falta un dato tiene que negarse a correr,
-  // no entregarlo. Es lo mismo que ya costó caro con `(sin filas)` leído como ausencia.
   var hayEstaciones = sitios.filter(function(st){
-    return st.activo!==false && st.tipo==='estacion' && st.poligono && st.poligono.length>=3;
+    return st.activo!==false && st.tipo==='estacion' && ((st.poligono && st.poligono.length>=3) || (st.lat && st.lng));
   }).length;
-  if(!hayEstaciones){
-    document.getElementById('avisos').innerHTML=
-      '<div class="aviso mal"><b>No hay estaciones de servicio marcadas</b> (o no se pudieron leer). '
-      +'Sin ellas no se puede decir qué surtida cayó fuera de una bomba: todas darían «fuera» y '
-      +'sería mentira. Marcá las estaciones con 📐 y volvé a intentar.</div>';
-    return;
-  }
 
-  var afuera=0;
+  var nPintadas=0, nDesvios=0, nAfuera=0;
   SURTIDAS.forEach(function(su){
     if(!su.lat||!su.lng) return;
-    var est=surtidaEnEstacion(su);
-    if(MODO_SURT==='fuera' && est) return;
-    if(!est) afuera++;
-    var col = est ? '#22d37a' : '#ff5a4d';
+    var fSu=String(su.fecha||'').slice(0,10);
+    if(MODO_SURT==='dia' && fSu!==DIA) return;
+    var est = hayEstaciones ? surtidaEnEstacion(su) : null;
+    var cruce = cruzarSurtidaGps(su);
+    var esDesvio = !!(cruce && cruce.desvio);
+    var esFuera = !!(hayEstaciones && !est);
+    if(MODO_SURT==='alertas' && !esDesvio && !esFuera) return;
+
+    nPintadas++;
+    if(esDesvio) nDesvios++;
+    if(esFuera) nAfuera++;
+
+    var col = esDesvio ? '#ff2d55' : (esFuera ? '#ff9040' : '#22d37a');
     var prec = Number(su.precision_gps)||0;
 
-    // El círculo de precisión primero, para que quede DEBAJO del punto.
-    if(prec>0 && !est){
+    if(prec>0 && (esDesvio || esFuera)){
       capaSurt.push(L.circle([su.lat,su.lng],{radius:prec,color:col,weight:1,
         opacity:.5,fillColor:col,fillOpacity:.08,interactive:false}).addTo(mapa));
     }
+    if(esDesvio && cruce){
+      // Línea magenta punteada uniendo donde registró el celular vs donde estaba el camión
+      capaSurt.push(L.polyline([[su.lat,su.lng],[cruce.lat,cruce.lon]],{
+        color:'#ff2d55',weight:2.5,dashArray:'5 5',opacity:.9,interactive:false
+      }).addTo(mapa));
+    }
+    var txtCruce = '';
+    if(cruce){
+      if(cruce.desvio){
+        txtCruce = '<br><b style="color:#ff5a7a">🚨 DESVÍO GPS: el camión estaba a '
+          +(cruce.distM>=1000?(miles(cruce.distM/1000,2)+' km'):(cruce.distM+' m'))
+          +'</b> (GPS '+horaVE(cruce.ts)+')';
+      }else{
+        txtCruce = '<br><span style="color:#2bd98b">✅ Confirmada por GPS del camión (a '+cruce.distM+' m)</span>';
+      }
+    }
+    var txtEst = hayEstaciones
+      ? ('<br>'+(est ? 'Dentro de <b>'+esc(est)+'</b>' : '<b style="color:#ff9040">Fuera de estación marcada</b>'))
+      : '<br><span style="opacity:.75">Sin estaciones marcadas todavía</span>';
+    var nomEst = su.estacion_nombre || su.origen || '';
     capaSurt.push(
-      L.circleMarker([su.lat,su.lng],{radius: est?5:7, color:col, weight:2,
-        fillColor: est?col:'#2a0f0d', fillOpacity: est?.5:.9})
-       .bindTooltip('<b>'+esc(su.cam)+' · '+miles(su.litros,2)+' L</b><br>'
-         +fechaCorta(String(su.fecha).slice(0,10))+(su.hora?' '+esc(su.hora):'')
+      L.circleMarker([su.lat,su.lng],{radius: (esDesvio?8:(esFuera?7:5.5)), color:col, weight:2,
+        fillColor: esDesvio?'#3b0816':col, fillOpacity: esDesvio?.95:.65})
+       .bindTooltip('<b>⛽ '+esc(su.cam)+' · '+miles(su.litros,2)+' L</b><br>'
+         +fechaCorta(fSu)+(su.hora?' '+esc(su.hora):'')
          +(su.chofer?'<br>'+esc(su.chofer):'')
-         +'<br>Tanque declarado: <b>'+esc(su.tanque||'—')+'</b>'
-         +(su.estacion_nombre?'<br>Dice: '+esc(su.estacion_nombre):'')
-         +'<br>'+(est ? 'Dentro de <b>'+esc(est)+'</b>'
-                      : '<b style="color:#ff8a7d">Fuera de toda estación marcada</b>')
-         +(prec?'<br>Precisión del teléfono: ±'+Math.round(prec)+' m':'<br>Sin precisión declarada'))
+         +'<br>Tanque: <b>'+esc(su.tanque||'—')+'</b>'
+         +(nomEst?'<br>Origen: '+esc(nomEst):'')
+         +txtEst+txtCruce
+         +(prec?'<br>Precisión celular: ±'+Math.round(prec)+' m':''))
        .addTo(mapa)
     );
   });
 
-  if(afuera){
+  if(nDesvios){
     document.getElementById('avisos').innerHTML=
-      '<div class="aviso ojo"><b>'+afuera+' surtida'+(afuera>1?'s':'')+' fuera de una estación marcada.</b> '
-      +'El círculo alrededor de cada punto es lo que el teléfono admite errar: si toca la estación, '
-      +'no hay nada que discutir.</div>';
+      '<div class="aviso mal"><b>🚨 '+nDesvios+' surtida'+(nDesvios>1?'s':'')+' con desvío GPS (&gt; 500 m)</b> '
+      +'entre el celular que registró la carga y la posición satelital del camión. Revisá las líneas rojas punteadas.</div>';
+  }else if(nAfuera){
+    document.getElementById('avisos').innerHTML=
+      '<div class="aviso ojo"><b>'+nAfuera+' surtida'+(nAfuera>1?'s':'')+' fuera de estación marcada.</b> '
+      +'El círculo alrededor indica la precisión reportada por el teléfono.</div>';
+  }else if(!nPintadas){
+    document.getElementById('avisos').innerHTML=
+      '<div class="aviso ojo">Sin surtidas con coordenadas para el filtro actual ('+esc(MODO_SURT)+'). '
+      +'Tocá <b>⛽ Surtidas</b> otra vez para ver todas las recientes.</div>';
   }
 }
 
 function ciclarSurtidas(){
-  MODO_SURT = MODO_SURT==='ninguna' ? 'fuera' : (MODO_SURT==='fuera' ? 'todas' : 'ninguna');
+  MODO_SURT = MODO_SURT==='ninguna' ? 'dia'
+            : (MODO_SURT==='dia' ? 'alertas'
+            : (MODO_SURT==='alertas' ? 'todas' : 'ninguna'));
   if(MODO_SURT!=='ninguna'){ cargarSurtidas().then(pintarSurtidas); } else { pintarSurtidas(); }
+}
+
+// ── 🎬 REPLAY TEMPORAL DE RECORRIDO (Mejora #5) ──────────────────────────────
+var REP = { cam:null, pts:[], idx:0, playing:false, vel:5, timer:null, marker:null };
+var REP_VELS = [1, 5, 15, 30];
+
+function abrirReplay(cam){
+  var c = cam || seleccion || Object.keys(POR_CAM_HOY)[0];
+  if(!c || !POR_CAM_HOY[c] || POR_CAM_HOY[c].length < 2){
+    alert('Selecciona primero una unidad con al menos 2 puntos en el día ' + fechaCorta(DIA) + '.');
+    return;
+  }
+  cerrarReplay();
+  if(seleccion !== c) elegir(c);
+  REP.cam = c;
+  REP.pts = POR_CAM_HOY[c].filter(function(p){ return p.lat!=null && p.lon!=null; });
+  if(REP.pts.length < 2){ alert('Esa unidad no tiene suficientes coordenadas válidas hoy.'); return; }
+  REP.idx = 0;
+  var sl = document.getElementById('repSlider');
+  sl.max = String(REP.pts.length - 1);
+  sl.value = '0';
+  document.getElementById('replayBar').classList.add('activo');
+  document.getElementById('bReplay').classList.add('on');
+  pintarPasoReplay(0);
+  iniciarPlayReplay();
+}
+
+function pintarPasoReplay(i){
+  if(!REP.pts.length) return;
+  REP.idx = Math.max(0, Math.min(REP.pts.length - 1, i));
+  var p = REP.pts[REP.idx];
+  var sl = document.getElementById('repSlider');
+  if(sl) sl.value = String(REP.idx);
+  if(!REP.marker){
+    REP.marker = L.circleMarker([p.lat, p.lon], {
+      radius: 9, color: '#ffffff', weight: 3, fillColor: '#00e5ff', fillOpacity: 1
+    }).addTo(mapa);
+  }else{
+    REP.marker.setLatLng([p.lat, p.lon]);
+  }
+  if(!mapa.getBounds().pad(-0.1).contains([p.lat, p.lon])){
+    mapa.panTo([p.lat, p.lon], {animate: true, duration: 0.25});
+  }
+  var vel = Math.round(Number(p.velocidad)||0);
+  var velCol = vel > VEL_TOPE_KMH ? ' style="color:#ff5a7a"' : '';
+  document.getElementById('repInfo').innerHTML =
+    '<b>'+esc(REP.cam)+'</b>'
+    +'<span>🕒 <b>'+horaVE(p.ts)+'</b></span>'
+    +'<span'+velCol+'>⚡ <b>'+vel+' km/h</b></span>'
+    +'<span>🔑 <b>'+(p.ignicion===true?'Encendido':'Apagado')+'</b></span>'
+    +(p.odometro!=null?'<span>🧭 <b>'+miles(p.odometro,1)+' km</b></span>':'')
+    +'<span>('+(REP.idx+1)+'/'+REP.pts.length+')</span>';
+  document.getElementById('repDir').textContent = p.ubicacion || '';
+}
+
+function iniciarPlayReplay(){
+  if(REP.timer) clearInterval(REP.timer);
+  REP.playing = true;
+  document.getElementById('repPlay').textContent = '⏸ Pausar';
+  var ms = Math.max(60, Math.round(1000 / REP.vel));
+  REP.timer = setInterval(function(){
+    if(REP.idx >= REP.pts.length - 1){ pausarReplay(); return; }
+    pintarPasoReplay(REP.idx + 1);
+  }, ms);
+}
+
+function pausarReplay(){
+  if(REP.timer){ clearInterval(REP.timer); REP.timer = null; }
+  REP.playing = false;
+  var bp = document.getElementById('repPlay');
+  if(bp) bp.textContent = '▶ Reproducir';
+}
+
+function cerrarReplay(){
+  pausarReplay();
+  if(REP.marker){ try{ mapa.removeLayer(REP.marker); }catch(e){} REP.marker = null; }
+  REP.cam = null; REP.pts = []; REP.idx = 0;
+  var rb = document.getElementById('replayBar');
+  if(rb) rb.classList.remove('activo');
+  var br = document.getElementById('bReplay');
+  if(br) br.classList.remove('on');
+}
+
+// ── 📦 CAPA RUTA / ENTREGAS DEL DÍA (Mejora #9 · FlotaMax Transporte) ────────
+var VER_ENTREGAS = false, capaEntregas = [], ENT_DATA = { rutas:[], entregas:[], destinos:{} };
+
+async function cargarEntregas(){
+  if(ES_ASEO) return;
+  try{
+    var res = await Promise.all([
+      sb.from('rutas').select('id,fecha,cam,destino_id,orden,entrega,retiro,chofer').eq('fecha', DIA).order('orden'),
+      sb.from('entregas').select('id,cam,chofer,cliente,lat,lng,hora,estado,destino_id,tipo').eq('fecha', DIA),
+      sb.from('destinos').select('id,nombre,lat,lng,direccion,activo').not('lat','is',null)
+    ]);
+    var destMap = {};
+    ((res[2] && res[2].data) || []).forEach(function(d){ destMap[d.id] = d; });
+    ENT_DATA = {
+      rutas: (res[0] && res[0].data) || [],
+      entregas: (res[1] && res[1].data) || [],
+      destinos: destMap
+    };
+  }catch(e){}
+}
+
+function pasoGpsCercaDe(lat, lon, camPreferido){
+  var mejor = null;
+  var cams = (camPreferido && POR_CAM_HOY[camPreferido]) ? [camPreferido] : Object.keys(POR_CAM_HOY);
+  cams.forEach(function(c){
+    (POR_CAM_HOY[c]||[]).forEach(function(p){
+      if(!p.lat||!p.lon) return;
+      var d = metrosEntre(lat, lon, p.lat, p.lon);
+      if(d <= 180 && (!mejor || d < mejor.distM)){
+        mejor = { distM: Math.round(d), ts: p.ts, cam: c };
+      }
+    });
+  });
+  return mejor;
+}
+
+function pintarEntregas(){
+  capaEntregas.forEach(function(c){ try{ mapa.removeLayer(c); }catch(e){} }); capaEntregas = [];
+  var b = document.getElementById('bEntregas');
+  if(b) b.classList.toggle('on', VER_ENTREGAS);
+  if(!VER_ENTREGAS || ES_ASEO) return;
+
+  var entPorDest = {};
+  ENT_DATA.entregas.forEach(function(en){ if(en.destino_id) entPorDest[en.destino_id] = en; });
+  var destPintados = {};
+  var nOk = 0, nPend = 0;
+
+  ENT_DATA.rutas.forEach(function(rt){
+    var d = ENT_DATA.destinos[rt.destino_id];
+    if(!d || d.lat==null || d.lng==null) return;
+    destPintados[d.id] = true;
+    var en = entPorDest[d.id];
+    var paso = en ? null : pasoGpsCercaDe(d.lat, d.lng, rt.cam);
+    var cumplido = !!(en || paso);
+    if(cumplido) nOk++; else nPend++;
+    var col = cumplido ? '#2bd98b' : '#ffc24a';
+    var ic = cumplido ? '✓' : '⏳';
+    capaEntregas.push(
+      L.marker([d.lat, d.lng], {
+        icon: L.divIcon({
+          className: '',
+          html: '<span class="eti" style="border:2px solid '+col+';color:'+col+'">'+ic+' '+esc(d.nombre)+'</span>',
+          iconSize: [24, 20], iconAnchor: [12, 10]
+        })
+      }).bindTooltip(
+        '<b>📦 '+esc(d.nombre)+'</b>'
+        +(rt.orden?' (parada #'+rt.orden+')':'')
+        +(rt.cam?'<br>Unidad asignada: <b>'+esc(rt.cam)+'</b>':'')
+        +(en ? '<br><span style="color:#2bd98b">✅ Entrega registrada'+(en.hora?' '+esc(en.hora):'')+'</span>'
+             : (paso ? '<br><span style="color:#2bd98b">✅ Paso GPS detectado a las '+horaVE(paso.ts)+' (a '+paso.distM+' m · '+esc(paso.cam)+')</span>'
+                     : '<br><span style="color:#ffc24a">⏳ Pendiente de visita</span>'))
+      ).addTo(mapa)
+    );
+  });
+
+  // Entregas ad-hoc del día con coordenadas que no estaban en rutas
+  ENT_DATA.entregas.forEach(function(en){
+    if(en.destino_id && destPintados[en.destino_id]) return;
+    if(en.lat==null || en.lng==null) return;
+    nOk++;
+    capaEntregas.push(
+      L.circleMarker([en.lat, en.lng], {
+        radius: 6, color: '#2bd98b', weight: 2, fillColor: '#2bd98b', fillOpacity: 0.7
+      }).bindTooltip(
+        '<b>📦 Entrega · '+esc(en.cliente||'Sin cliente')+'</b><br>'
+        +esc(en.cam||'')+(en.hora?' · '+esc(en.hora):'')
+        +(en.chofer?'<br>'+esc(en.chofer):'')
+      ).addTo(mapa)
+    );
+  });
+
+  if(b) b.textContent = '📦 Ruta / Entregas ('+nOk+' ✓'+(nPend?' · '+nPend+' ⏳':'')+')';
+}
+
+function ciclarEntregas(){
+  VER_ENTREGAS = !VER_ENTREGAS;
+  if(VER_ENTREGAS){ cargarEntregas().then(pintarEntregas); }
+  else {
+    var b = document.getElementById('bEntregas');
+    if(b) b.textContent = '📦 Ruta / Entregas';
+    pintarEntregas();
+  }
 }
 
 // ── EDITAR UNA GEOCERCA QUE YA EXISTE ────────────────────────────────────────
@@ -3225,10 +3702,10 @@ async function cerrarGeocerca(){
 //  `gps_dia` y `gps_equipos`: le faltaba justo el recorrido. Este archivo es público, así
 //  que quién lo pidió y para quién vive en la bitácora.
 //  Ver `migrations/gps_rrhh_lectura_2026-09-14.sql`.)
-var ROLES_MAPA = ['superadmin','admin','operador','visualizador','directivo','auditor',
-                  'revisor','operativo','mecanico','rrhh'];
-// Quién puede CREAR y EDITAR geocercas. Tiene que espejar la RLS de `sitios_asistencia`.
-var ROLES_SITIOS = ['superadmin'];
+var ROLES_MAPA = ['superadmin','admin','operador','supervisor','visualizador','directivo','auditor',
+                  'revisor','operativo','mecanico','mantenimiento','rrhh'];
+// Quién puede CREAR y EDITAR geocercas. Espeja la RLS de `sitios_asistencia`.
+var ROLES_SITIOS = ES_ASEO ? ['superadmin'] : ['superadmin','admin'];
 
 async function arrancarVista(){
   iniciarMapa();
@@ -3240,12 +3717,56 @@ async function arrancarVista(){
   inp.max   = DIA;                       // no hay recorrido del futuro
   inp.onchange = function(){ irADia(inp.value || DIA); };
   document.getElementById('bHoy').onclick = function(){ irADia(fechaVE(new Date())); };
+  if(ES_ASEO){
+    ['bLimp','bParr','bZona','bImau','bFalta'].forEach(function(id){
+      var el=document.getElementById(id); if(el) el.style.display='';
+    });
+  }else{
+    var be=document.getElementById('bEntregas'); if(be) be.style.display='';
+  }
   document.getElementById('bDen').onclick = modoDenuncia;
   document.getElementById('bParr').onclick = ciclarParroquias;
   document.getElementById('bFalta').onclick = ciclarFaltantes;
   document.getElementById('bZona').onclick = ciclarZonas;
+  var bEnt = document.getElementById('bEntregas');
+  if(bEnt) bEnt.onclick = ciclarEntregas;
+  var bRpl = document.getElementById('bReplay');
+  if(bRpl) bRpl.onclick = function(){ abrirReplay(seleccion); };
   var bRep = document.getElementById('bReporte');
   if(bRep) bRep.onclick = imprimirReporte;
+
+  // Buscador instantáneo y píldoras KPI (Mejora #8)
+  var qb = document.getElementById('qBuscar');
+  if(qb) qb.oninput = function(){ FILTRO_TXT = qb.value || ''; aplicarFiltrosLista(); };
+  Array.prototype.forEach.call(document.querySelectorAll('#kpiBar .kpiPill'), function(b){
+    b.onclick = function(){ FILTRO_EST = b.getAttribute('data-fest') || 'todas'; aplicarFiltrosLista(); };
+  });
+
+  // Controles de la barra Replay (Mejora #5)
+  document.getElementById('repPlay').onclick = function(){
+    if(REP.playing) pausarReplay();
+    else { if(REP.idx >= REP.pts.length - 1) REP.idx = 0; iniciarPlayReplay(); }
+  };
+  document.getElementById('repVel').onclick = function(){
+    var idx = (REP_VELS.indexOf(REP.vel) + 1) % REP_VELS.length;
+    REP.vel = REP_VELS[idx];
+    this.textContent = REP.vel + 'x';
+    if(REP.playing) iniciarPlayReplay();
+  };
+  document.getElementById('repSlider').oninput = function(){
+    pausarReplay();
+    pintarPasoReplay(Number(this.value));
+  };
+  document.getElementById('repCerrar').onclick = cerrarReplay;
+
+  // Persistir estado colapsable de la Guía del Módulo (colapsada por defecto)
+  var gMod = document.getElementById('guiaModuloGps');
+  if(gMod){
+    try{ if(localStorage.getItem('maxware_guia_mapa_gps') === '1') gMod.open = true; }catch(e){}
+    gMod.addEventListener('toggle', function(){
+      try{ localStorage.setItem('maxware_guia_mapa_gps', gMod.open ? '1' : '0'); }catch(e){}
+    });
+  }
   // ── La manija del panel en el teléfono ─────────────────────────────────
   // ⛔ Al abrir o cerrar hay que avisarle a Leaflet que el mapa cambió de
   //    tamaño, o queda dibujado con el alto viejo y aparecen franjas grises.
@@ -3261,11 +3782,11 @@ async function arrancarVista(){
     man.onclick = alternar;
     man.onkeydown = function(e){ if(e.key === 'Enter' || e.key === ' '){ e.preventDefault(); alternar(); } };
   })();
-  try{ VER_PARR = localStorage.getItem('btg_mapa_parr') !== '0'; }catch(e){}
+  try{ if(ES_ASEO) VER_PARR = localStorage.getItem('btg_mapa_parr') !== '0'; }catch(e){}
   // ⛔ Las zonas nacen APAGADAS. Esta pantalla vive en el televisor de la
   //    oficina mostrando los recorridos; dieciocho contornos encima sin que
   //    nadie los haya pedido es ruido. Se prenden y quedan prendidas.
-  try{ VER_ZONA = localStorage.getItem('btg_mapa_zona') === '1'; }catch(e){}
+  try{ if(ES_ASEO) VER_ZONA = localStorage.getItem('btg_mapa_zona') === '1'; }catch(e){}
   if(VER_ZONA) cargarZonas().then(pintarZonas);
   // Tocar el mapa contesta «¿a qué camión llamo?» — sólo con las zonas puestas,
   // para no robarle el clic a todo lo demás.
@@ -3422,7 +3943,7 @@ document.getElementById('bClave').onclick=function(){
   var c=document.querySelector('#tapa .caja');
   c.innerHTML='<h2>Clave de Stadia Maps</h2>'
     +'<p>Pegá acá la clave para probar sus fondos en esta pantalla. Queda guardada solo '
-    +'en este equipo. Acordate de autorizar <b>betangar.com</b> en el panel de Stadia, '
+    +'en este equipo. Acordate de autorizar <b>'+esc(CFG.dominio)+'</b> en el panel de Stadia, '
     +'o los mapas no van a cargar.</p>'
     +'<input id="kIn" type="text" placeholder="api_key de Stadia" value="'+esc(actual)+'">'
     +'<button class="btn" id="kOk" style="width:100%;padding:9px;margin-top:6px">Guardar y recargar</button>'
@@ -3468,7 +3989,7 @@ document.getElementById('bLimp').onclick=ciclarLimpiado;
 document.getElementById('bSurt').onclick=ciclarSurtidas;
 
 // ── CAPA GLOBAL DE DENUNCIAS / PUNTOS CRÍTICOS IMAU (TODAS LAS PARROQUIAS) ──
-var VER_IMAU = true;
+var VER_IMAU = ES_ASEO;
 try{ if(localStorage.getItem('btg_mapa_imau')==='0') VER_IMAU = false; }catch(e){}
 var capaImau = null;
 
@@ -3480,7 +4001,7 @@ function _pintarBtnImau(nPend){
 _pintarBtnImau(null);
 
 async function cargarDenunciasImauMapa(){
-  if(!sb || !mapa) return;
+  if(!ES_ASEO || !sb || !mapa) return;
   if(!capaImau){ capaImau = L.layerGroup(); if(VER_IMAU) capaImau.addTo(mapa); }
   try{
     var r = await sb.from('imau_puntos_criticos')
@@ -3496,7 +4017,7 @@ async function cargarDenunciasImauMapa(){
       if(pt.lat == null || pt.lng == null) return;
       var atend = (pt.estado === 'atendido_betangar');
       var col = atend ? '#2bd98b' : (pt.nivel >= 2 ? '#ff6157' : (pt.nivel === 1 ? '#ff9f43' : '#ffd32a'));
-      var urg = atend ? ('✅ Atendido por '+(pt.atendido_cam||'Betangar')) : (pt.dias_antiguedad >= 1 ? ('Hace '+pt.dias_antiguedad+' día(s)') : 'De hoy');
+      var urg = atend ? ('✅ Atendido por '+(pt.atendido_cam||CFG.empresaMarca)) : (pt.dias_antiguedad >= 1 ? ('Hace '+pt.dias_antiguedad+' día(s)') : 'De hoy');
       var htmlPop = '<div style="min-width:200px;font-size:12px;line-height:1.4">' +
         '<b>'+(atend ? '✅ ' : '🚨 ')+esc(pt.parroquia_nombre||'')+' · #'+esc(pt.imau_id||'')+'</b><br>' +
         '<span style="color:'+col+';font-weight:700">'+esc(urg)+'</span>' +
