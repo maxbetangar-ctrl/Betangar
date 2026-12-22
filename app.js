@@ -4988,290 +4988,390 @@ function _acCard(lbl,val,sub,color){
     (sub?('<div style="font-size:9px;color:var(--text3);line-height:1.3;margin-top:2px">'+sub+'</div>'):'')+'</div>';
 }
 
+// ── BANDEJA EJECUTIVA DE AUDITORÍA DE COMBUSTIBLE ───────────────────────────────────────────
+// Diseñada para separar lo accionable (dinero / faltantes / facturas) del ruido informativo:
+//   1) Cabecera de 4 KPIs cortos + cintillo de 1 línea con confiabilidad y límite de varilla.
+//   2) Bandeja unificada por los 4 AC_GRUPOS reales (solo «Plata» abre por defecto; los demás
+//      nacen cerrados en barras de 1 línea con contador), agrupación anti-ruido por camión+regla,
+//      botones de acción directa respetando permisos y estado «Revisado» persistente.
+//   3) Radar por Unidad (5 columnas móviles) con excepciones primero.
+//   4) Bloques de investigación (Modo sombra, Tanque propio, L/viaje, Cuadre semanal, Jornadas)
+//      compactados en desplegables <details> de 1 clic.
+var AC_UI = { ambito: 'todo', cam: '', mostrarNormales: false };
+var _AC_REV_LS = 'mw_ac_revisados_v1';
+function _acRevKey(a){
+  return [String(a.cod||a.regla||''), String(a.cam||''), String(a.fecha||'').slice(0,10)].join('|');
+}
+function _acRevLeer(){
+  try{ return JSON.parse(localStorage.getItem(_AC_REV_LS)||'{}')||{}; }catch(e){ return {}; }
+}
+function _acToggleRevisado(key){
+  var m=_acRevLeer();
+  if(m[key]) delete m[key];
+  else m[key]={ at:new Date().toISOString().slice(0,10), por:(typeof SESION!=='undefined'&&SESION?SESION.nombre:'')||'' };
+  try{ localStorage.setItem(_AC_REV_LS, JSON.stringify(m)); }catch(e){}
+  _acRender();
+}
+function _acAmbitoDe(cod){
+  var c=String(cod||'');
+  var ofi={R13:1,R14:1,R15:1,R16:1,R9:1,R11:1};
+  return ofi[c]?'oficina':'patio';
+}
+function _acSetFiltro(k,v){
+  AC_UI[k]=v;
+  _acRender();
+}
+function _acAccionBtns(a, esRev){
+  var cod=String(a.cod||a.regla||'');
+  var cam=String(a.cam||''), f=String(a.fecha||'').slice(0,10);
+  var key=_acRevKey(a);
+  var btns=[];
+  var puedeOf=(typeof _surPuedeCorregir==='function')&&_surPuedeCorregir();
+  if((cod==='R13'||cod==='R14') && puedeOf && typeof abrirModalSurtidaOficina==='function'){
+    btns.push('<button type="button" class="btn btn-g btn-xs" onclick="abrirModalSurtidaOficina(\''+_mEsc(cam)+'\',\''+_mEsc(f)+'\')">+ Cargar surtida</button>');
+  } else if(cod==='R16' && typeof sp==='function'){
+    btns.push('<button type="button" class="btn btn-s btn-xs" onclick="sp(\'combustible\')">Ir a Costeo</button>');
+  } else if(cod==='R15' && puedeOf && typeof sp==='function'){
+    btns.push('<button type="button" class="btn btn-s btn-xs" onclick="sp(\'combustible\')">Revisar surtidas</button>');
+  }
+  if((cod==='R1'||cod==='R8'||cod==='R10') && cam && f && typeof acNoConfiable==='function'){
+    btns.push('<button type="button" class="btn btn-s btn-xs" onclick="acNoConfiable(\''+_mEsc(cam)+'\',\''+_mEsc(f)+'\',\'diurno\')">⛔ Dato falso</button>');
+  }
+  btns.push('<button type="button" class="btn btn-s btn-xs" onclick="_acToggleRevisado(\''+_mEsc(key)+'\')">'+(esRev?'↺ Reabrir':'✓ Revisado')+'</button>');
+  return '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+btns.join('')+'</div>';
+}
+function _acRenderCaso(a, U, esRev){
+  var col=a.sev==='alta'?'var(--red)':(a.sev==='media'?'var(--yellow)':'var(--text3)');
+  var ico=a.sev==='alta'?'🔴':(a.sev==='media'?'🟡':'⚪');
+  return '<div style="padding:8px 10px;margin-bottom:6px;border-left:3px solid '+col+';background:var(--bg3);border-radius:0 8px 8px 0">'+
+    '<div style="font-size:11px;font-weight:800;color:'+col+'">'+ico+' '+_mEsc(a.titulo)+
+      (a.cam?(' · '+_mEsc(U(a.cam))):'')+(a.fecha?(' · '+formatFecha(a.fecha)):'')+
+      (a.quien?('<span style="font-weight:600;color:var(--text2)"> · '+_mEsc(a.quien)+'</span>'):'')+'</div>'+
+    '<div style="font-size:11px;color:var(--text2);line-height:1.45;margin-top:3px">'+_mEsc(a.texto)+'</div>'+
+    _acAccionBtns(a, esRev)+
+  '</div>';
+}
+function _acRenderListaAgrupada(items, U, esRev){
+  // Agrupar repeticiones de la misma regla + unidad (ej. 8 días sin medición → 1 sola fila desplegable)
+  var buckets={}, orden=[];
+  items.forEach(function(a){
+    var bk=String(a.cod||a.regla||'')+'|'+String(a.cam||'');
+    if(!buckets[bk]){ buckets[bk]=[]; orden.push(bk); }
+    buckets[bk].push(a);
+  });
+  return orden.map(function(bk){
+    var arr=buckets[bk];
+    if(arr.length===1) return _acRenderCaso(arr[0], U, esRev);
+    var first=arr[0];
+    var col=arr.some(function(x){return x.sev==='alta';})?'var(--red)':(arr.some(function(x){return x.sev==='media';})?'var(--yellow)':'var(--text3)');
+    var ico=col==='var(--red)'?'🔴':(col==='var(--yellow)'?'🟡':'⚪');
+    var fechas=arr.map(function(x){return String(x.fecha||'').slice(0,10);}).filter(Boolean).sort();
+    var rango=fechas.length?(' ('+formatFecha(fechas[0])+(fechas[fechas.length-1]!==fechas[0]?(' → '+formatFecha(fechas[fechas.length-1])):'')+')'):'';
+    var litSum=arr.reduce(function(s,x){return s+Math.abs(_acNum(x.litros)||0);},0);
+    var litTxt=(_acGrupoDe(first.cod)==='plata'&&litSum>0)?(' · '+_acFmt(litSum,0)+' L'+(_acUsd(litSum)!=null?(' ≈ $'+_acFmt(_acUsd(litSum),2)):'')):'';
+    return '<details style="margin-bottom:6px;border-left:3px solid '+col+';background:var(--bg3);border-radius:0 8px 8px 0;padding:7px 10px">'+
+      '<summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px;font-weight:800;color:'+col+'">'+
+        '<span>'+ico+' '+_mEsc(first.titulo)+(first.cam?(' · '+_mEsc(U(first.cam))):'')+' <span style="color:var(--text2);font-weight:700">· '+arr.length+' días'+rango+litTxt+'</span></span>'+
+        '<span style="font-size:10px;color:var(--text3);white-space:nowrap">Ver días ▾</span>'+
+      '</summary>'+
+      '<div style="margin-top:8px">'+arr.map(function(x){return _acRenderCaso(x, U, esRev);}).join('')+'</div>'+
+    '</details>';
+  }).join('');
+}
+
 function _acRender(){
   var cont=g('ac-cuerpo'); if(!cont)return;
   var J=AC_JORNADAS, U=function(c){ return (typeof _lblUnidad==='function')?_lblUnidad(c):c; };
   var cerradas=J.filter(function(j){return j.consumo!=null;});
   var totCons=cerradas.reduce(function(s,j){return s+j.consumo;},0);
-  var totKm=J.reduce(function(s,j){return s+(j.km||0);},0);
-  // El RENDIMIENTO se calcula SOLO con las jornadas que tienen consumo Y km. Si se dividen los km
-  // de todas las jornadas entre el consumo de las pocas que cerraron, sale un número inflado y
-  // falso: daba 11,29 km/L en una flota de aseo que anda por 1 km/L (bug visto en vivo 2026-07-21).
   var cuadr=J.filter(function(j){return j.consumo!=null&&j.consumo>0&&j.km!=null&&j.km>0;});
   var kmC=cuadr.reduce(function(s,j){return s+j.km;},0);
   var consC=cuadr.reduce(function(s,j){return s+j.consumo;},0);
   var rendFlota=(consC>0&&kmC>0)?(kmC/consC):null;
   var costoL=_acCostoL();
   var costoTot=(costoL>0)?(totCons*costoL):null;
-  // ⛔ SE ARMA ACÁ Y SE ANTEPONE AL FINAL. El bloque necesita el costo, que recién se calcula en
-  //    esta línea — pero tiene que LEERSE primero, antes que ningún número. Moverlo arriba
-  //    obligaba a mover el cálculo; anteponer el texto no mueve nada y da el mismo orden.
-  var _decidir=_acParaDecidir(costoTot,(costoL>0&&rendFlota!=null)?(costoL/rendFlota):null);
-  var altas=AC_ANOM.filter(function(a){return a.sev==='alta';});
-  // ── EL CARTEL ROJO SUMABA GASOIL QUE FALTÓ CON GASOIL QUE ENTRÓ ─────────────────────────────
-  // Hasta el 07/09/2026 este número tomaba el `litros` de TODA anomalía grave en valor absoluto y
-  // lo rotulaba «gasoil que ningún registro justifica». Medido en el período del 24/08 al 07/09:
-  // de los 4.340,1 L que mostraba, 4.040,1 eran R13 —combustible que ENTRÓ a los camiones sin que
-  // nadie asentara la compra— y 300 el faltante falso de la B003. O sea que el número que el dueño
-  // lee primero, y que leía como «me faltan $2.946», era casi todo lo contrario: gasoil que llegó.
-  // Y también entraba la R15 en positivo, que no son litros de nada: son litros DISCUTIDOS.
-  // Son dos problemas reales y OPUESTOS, y lo que se hace con cada uno no se parece en nada:
-  //   • lo que FALTA (R1, negativo) se busca en el patio;
-  //   • lo que ENTRÓ sin registrarse (R13, positivo) se busca en las facturas — es gasto que no
-  //     está entrando a la Utilidad Real, no gasoil perdido.
-  // 📌 [[norma-numero-que-el-dueno-no-puede-explicar]] · [[norma-el-resumen-no-nombra-causas-que-no-midio]]
+  var costoKm=(costoL>0&&rendFlota!=null)?(costoL/rendFlota):null;
+
+  var revMap=_acRevLeer();
+  var todasAnom=AC_ANOM||[];
+  var activas=todasAnom.filter(function(a){ return !revMap[_acRevKey(a)]; });
+  var revisadas=todasAnom.filter(function(a){ return !!revMap[_acRevKey(a)]; });
+
+  var altas=activas.filter(function(a){return a.sev==='alta';});
   var litrosFaltan=altas.reduce(function(s,a){return s+((a.litros!=null&&a.litros<0)?Math.abs(a.litros):0);},0);
-  // ⛔ R14 VA ACÁ TAMBIÉN. Al partir R13 en dos (lo que entró de día y lo que entró de noche), los
-  //    litros de la mitad nocturna se cayeron en silencio de este KPI — que es el que el dueño lee
-  //    primero. Partir un código obliga a revisar a TODOS los que lo consumían.
-  //    [[norma-correccion-heredada-toca-todas-las-tablas]]
   var litrosEntraron=altas.reduce(function(s,a){return s+(((a.cod==='R13'||a.cod==='R14')&&a.litros>0)?a.litros:0);},0);
   var g_=AC_META.galpon||{};
-  // Calidad del dato: días con las dos mediciones y km, sobre el total de jornadas.
-  // ⛔ Una jornada con una lectura DECLARADA FALSA no es auditable, aunque tenga las tres cosas
-  //    cargadas. Si contara acá, el indicador de calidad del dato subiría justo con los días que
-  //    sabemos que están mal — que es lo contrario de lo que tiene que medir.
-  // ⛔ …y lo mismo vale para un día cuya CARGA es imposible (R15): tiene las tres cosas cargadas y
-  //    aun así no se puede cuadrar, así que su consumo quedó en null y salió de todos los números.
-  //    Si contara acá, «días auditables» diría 99% mientras el consumo de ese día no existe — el
-  //    indicador de calidad del dato subiendo justo con los días que sabemos que están mal.
   var completas=J.filter(function(j){return j.salida!=null&&j.llegada!=null&&j.km!=null&&!j.noConf&&!j.cargaImposible&&!j.rendImposible;}).length;
-  var nNoConf=J.filter(function(j){return !!j.noConf;}).length;
-  var nCargaMala=J.filter(function(j){return !!j.cargaImposible;}).length;
   var pctAud=J.length?Math.round(completas*100/J.length):0;
-
-  var html='';
-  // ⛔ EL MARGEN VA PEGADO AL NÚMERO, no en una nota al pie. Un número sin su margen se lee como
-  //    exacto, y este sale de leer una varilla en centímetros enteros. [[norma-una-medicion-tiene-hora]]
   var pdK_=_acPisoDeteccion(J);
-
-  // ── ⛔ ¿CUÁNTO SE LE PUEDE CREER HOY? — VA PRIMERO, ANTES QUE NINGÚN NÚMERO ────────────────
-  // Porque su trabajo es decir si los números de abajo sirven para decidir algo. Abajo del todo
-  // no cumple esa función: ya los leíste.
   var sb_=(typeof _acSombraEstado==='function')?_acSombraEstado():{};
   var cf_=_acConfianza({
     pctAud:pctAud, completas:completas, total:J.length,
     piso:pdK_,
     galpon:{mediciones:(AC_META.galpon&&AC_META.galpon.mediciones)||0,
             sinGalpon:!_acHayTanquePropio(), litrosPropios:_acSaldoLibrosGalpon().salidas},
-    r16:(AC_ANOM||[]).filter(function(a){return (a.cod||a.regla)==='R16';}).length,
-    // ⛔ `pend` del modo sombra es un ARRAY, no un número. Pasarlo crudo habría impreso
-    //    «[object Object],[object Object]» en el texto de qué falta.
+    r16:todasAnom.filter(function(a){return (a.cod||a.regla)==='R16';}).length,
     sombra:{examenOk:!!sb_.examenOk, ev:sb_.ev, prec:sb_.prec,
             min:AC_SOMBRA_MIN, prec_min:AC_SOMBRA_PREC,
             pend:(sb_.pend||[]).length}
   });
   var cfVerde_=(cf_.ok===cf_.total);
-  html+='<div class="card" style="margin-bottom:10px;border-left:3px solid '+(cfVerde_?'var(--green)':'var(--yellow)')+'">'+
-    '<div class="st" style="margin-bottom:2px">🎯 ¿Cuánto se le puede creer a estos números hoy?</div>'+
-    '<div style="font-family:var(--m);font-size:20px;font-weight:900;color:'+(cfVerde_?'var(--green)':'var(--yellow)')+'">'+
-      cf_.ok+' de '+cf_.total+'<span style="font-size:12px;font-weight:600;color:var(--text2)"> condiciones cumplidas</span></div>'+
-    '<div style="font-size:10px;color:var(--text3);margin-bottom:8px">No es un puntaje: es una lista de cosas comprobables de a una. '+
-    'Cada una dice su cifra real y qué falta para cerrarla.</div>'+
-    cf_.cond.map(function(x){
-      return '<div style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--bg3)">'+
-        '<div style="font-size:13px;line-height:1.2">'+(x.ok?'✅':'⚠️')+'</div>'+
-        '<div style="flex:1;min-width:0">'+
-          '<div style="font-size:12px;font-weight:700">'+x.titulo+
-            ' <span style="font-family:var(--m);font-weight:900;color:'+(x.ok?'var(--green)':'var(--yellow)')+'">'+x.cifra+'</span></div>'+
-          '<div style="font-size:10px;color:var(--text3)">'+x.detalle+'</div>'+
-          (x.ok?'':('<div style="font-size:11px;color:var(--text2);margin-top:2px">▶️ '+x.falta+'</div>'))+
-        '</div></div>';
-    }).join('')+
-  '</div>';
-  var margen_=(pdK_.margenPeriodo!=null)?(' · margen del método ±'+_acFmt(pdK_.margenPeriodo,0)+' L'):'';
-  // ── KPIs
-  html+='<div class="g4" style="margin-bottom:10px">'+
-    _acCard('Consumo del período',_acFmt(totCons,1)+' L','Gasoil que salió de los tanques, cuadrado con la regla'+margen_)+
-    _acCard('Costo',costoTot!=null?('$'+_acFmt(costoTot,2)):'—',costoL>0?('a $'+_acFmt(costoL,3)+'/L, el costo real vigente'):'falta cargar el costo por litro')+
-    _acCard('Rendimiento de flota',rendFlota!=null?(_acFmt(rendFlota,2)+' km/L'):'—','Km por litro, sobre '+cuadr.length+' de '+J.length+' jornadas (solo las que tienen las dos mediciones y km). Si baja de un período a otro, mirá las anomalías antes de culpar a los camiones')+
-    _acCard('Costo por km',(costoL>0&&rendFlota!=null)?('$'+_acFmt(costoL/rendFlota,3)):'—','Lo que te cuesta en gasoil mover un camión un kilómetro. Sale de las jornadas cuadradas, no de todas')+
-  '</div>';
-  html+='<div class="g4" style="margin-bottom:10px">'+
-    _acCard('Litros que FALTAN',_acFmt(litrosFaltan,1)+' L',
-      (litrosFaltan>0&&costoL>0)
-        ? ('≈ $'+_acFmt(litrosFaltan*costoL,2)+' — gasoil que salió del tanque y ningún registro justifica'+
-           (litrosEntraron>0?('.<br><b>Aparte: entraron '+_acFmt(litrosEntraron,1)+' L sin registrarse'+
-             (costoL>0?(' ≈ $'+_acFmt(litrosEntraron*costoL,2)):'')+'</b> — eso NO es un faltante: es gasoil que LLEGÓ y cuya compra no se asentó. Se busca en las facturas, no en el patio.'):''))
-        : (litrosEntraron>0
-            ? ('No falta gasoil. Pero <b>entraron '+_acFmt(litrosEntraron,1)+' L sin registrarse'+
-               (costoL>0?(' ≈ $'+_acFmt(litrosEntraron*costoL,2)):'')+'</b>: ese gasto no está entrando a la Utilidad Real')
-            : 'De las anomalías graves del período'),
-      litrosFaltan>0?'var(--red)':(litrosEntraron>0?'var(--yellow)':'var(--green)'))+
-    _acCard('Anomalías',String(AC_ANOM.length),altas.length+' graves · '+(AC_ANOM.length-altas.length)+' por revisar',altas.length?'var(--red)':'var(--green)')+
-    _acCard('Días auditables',pctAud+'%',completas+' de '+J.length+' jornadas con salida, llegada y km. Por debajo de 90% el resto de los números queda cojo'+
-      (nNoConf?(' · '+nNoConf+' quedaron fuera porque el dato se declaró falso y no se pudo averiguar el verdadero'):'')+
-      // El motivo ya no es «no cabe en el tanque» —esa afirmación no se podía probar y se quitó—:
-      // ahora un día sale de la cuenta por una carga DUPLICADA o por una más del doble del tanque.
-      (nCargaMala?(' · '+nCargaMala+' quedaron fuera por una carga que no puede ser cierta —duplicada o más del doble del tanque— (ver la anomalía)'):''),
+
+  var html='';
+
+  // ── 1) CABECERA EJECUTIVA: 4 KPIs cortos + 1 cintillo de confiabilidad/límite de varilla ──
+  html+='<div class="g4" style="margin-bottom:8px">'+
+    _acCard('Consumo y costo',
+      costoTot!=null?('$'+_acFmt(costoTot,2)):(_acFmt(totCons,0)+' L'),
+      _acFmt(totCons,0)+' L'+(costoKm!=null?(' · $'+_acFmt(costoKm,3)+'/km'):'')+(rendFlota!=null?(' · '+_acFmt(rendFlota,2)+' km/L'):''))+
+    _acCard('Litros que FALTAN',
+      _acFmt(litrosFaltan,0)+' L',
+      (litrosFaltan>0&&costoL>0)?('≈ $'+_acFmt(litrosFaltan*costoL,2)+' sin justificar'):'Sin faltantes graves activos',
+      litrosFaltan>0?'var(--red)':'var(--green)')+
+    _acCard('Entró sin registrar',
+      _acFmt(litrosEntraron,0)+' L',
+      (litrosEntraron>0&&costoL>0)?('≈ $'+_acFmt(litrosEntraron*costoL,2)+' · falta surtida/factura'):'Todo lo que entró está asentado',
+      litrosEntraron>0?'var(--yellow)':'var(--green)')+
+    _acCard('Cobertura auditable',
+      pctAud+'%',
+      completas+' de '+J.length+' jornadas completas',
       pctAud>=90?'var(--green)':'var(--yellow)')+
-    _acCard('Jornadas analizadas',String(J.length),(AC_META.duplicadas?('se ignoraron '+AC_META.duplicadas+' mediciones repetidas'):'sin mediciones repetidas'))+
   '</div>';
 
-  // ── ⛔ LO QUE ESTA AUDITORÍA NO PUEDE VER ───────────────────────────────────────────────────
-  // Va ARRIBA, pegado a los números, y no abajo en letra chica: su trabajo es impedir que
-  // «0 anomalías» se lea como «no falta nada». Son dos cosas distintas y la diferencia es el
-  // piso de detección. [[norma-falta-de-dato-no-es-un-dato]]
-  var pd_=pdK_;
-  if(pd_.piso!=null){
-    var ciego_=(pd_.pctCiegas!=null&&pd_.pctCiegas>=30);
-    html+='<div class="card" style="margin-bottom:10px;border-left:3px solid '+(ciego_?'var(--yellow)':'var(--green)')+'">'+
-      '<div class="st" style="margin-bottom:6px">⚖️ Hasta dónde ve esta auditoría</div>'+
-      '<div style="font-size:12px;line-height:1.7">'+
-        'La regla dispara cuando la diferencia pasa de <b>'+_acFmt(pd_.piso,1)+' L en una jornada</b>'+
-        (_acUsd(pd_.piso)!=null?(' ≈ $'+_acFmt(_acUsd(pd_.piso),2)):'')+'. '+
-        'Debajo de eso <b>no se ve nada</b>, y no es que no esté: es que la varilla no lo distingue.'+
-        (pd_.consumo!=null?('<br>Un día típico gasta <b>'+_acFmt(pd_.consumo,1)+' L</b>'+
-          (pd_.pctDelDia!=null?(', así que el piso es el <b>'+pd_.pctDelDia+'%</b> de un día entero'):'')+'.'):'')+
-        (pd_.pctCiegas!=null
-          ? ('<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:'+(ciego_?'rgba(251,191,36,.1)':'rgba(163,230,53,.08)')+';border:1px solid '+(ciego_?'var(--yellow)':'var(--green)')+'">'+
-             (ciego_?'⚠️ ':'✅ ')+'En <b>'+pd_.ciegas+' de '+pd_.conAmbos+' jornadas ('+pd_.pctCiegas+'%)</b> el piso es mayor que lo que el camión gastó ese día: '+
-             'ahí <b>no se puede detectar ningún faltante</b>, por grande que sea en proporción.'+
-             '<div style="margin-top:6px;color:var(--text2)">Esto no se arregla con código. El piso baja a la mitad si la regla se lee al <b>medio centímetro</b> '+
-             '— la app del chofer ya acepta décimas, es solo costumbre anotar enteros.</div>'+
-             '</div>')
-          : '')+
-      '</div></div>';
-  }
+  // Cintillo de 1 línea siempre visible (evita falsa sensación de seguridad con 0 alertas, sin muro de texto)
+  var pisoResumen=(pdK_.piso!=null)
+    ? (' · Sensibilidad varilla: >'+_acFmt(pdK_.piso,0)+' L/día'+(pdK_.pctCiegas!=null?(' ('+pdK_.pctCiegas+'% días ciegos)'):''))
+    : '';
+  html+='<details class="card" style="margin-bottom:10px;padding:8px 12px;border-left:3px solid '+(cfVerde_?'var(--green)':'var(--yellow)')+'">'+
+    '<summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px">'+
+      '<span>🎯 <b>Confiabilidad: '+cf_.ok+' de '+cf_.total+' condiciones</b>'+pisoResumen+'</span>'+
+      '<span style="color:var(--text3);white-space:nowrap">Ver método ▾</span>'+
+    '</summary>'+
+    '<div style="margin-top:10px">'+
+      cf_.cond.map(function(x){
+        return '<div style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-top:1px solid var(--bg3)">'+
+          '<div style="font-size:12px">'+(x.ok?'✅':'⚠️')+'</div>'+
+          '<div style="flex:1;min-width:0;font-size:11px"><b>'+x.titulo+'</b> '+
+            '<span style="font-family:var(--m);font-weight:800;color:'+(x.ok?'var(--green)':'var(--yellow)')+'">'+x.cifra+'</span>'+
+            '<div style="font-size:10px;color:var(--text3)">'+x.detalle+(x.ok?'':(' — ▶️ '+x.falta))+'</div>'+
+          '</div></div>';
+      }).join('')+
+      (pdK_.piso!=null
+        ? ('<div style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--bg3);font-size:11px;color:var(--text2);line-height:1.5">'+
+           '⚖️ <b>Límite de detección:</b> debajo de <b>'+_acFmt(pdK_.piso,1)+' L</b> por jornada la varilla en centímetros enteros no distingue diferencias. Leer al medio centímetro reduce este margen a la mitad.</div>')
+        : '')+
+    '</div></details>';
 
-  // ── Cuadre del galpón
-  if(AC_META.modo==='cubicacion'){
-    html+='<div class="card" style="margin-bottom:10px"><div class="st" style="margin-bottom:6px">🛢️ Cuadre del tanque propio</div>';
-    // El galpón es el BACKUP: se usa solo cuando no hay en la estación. Puede estar un mes quieto.
-    // Por eso se cuenta distinto según esté DURMIENDO o EN USO, y no se le reclama una medición
-    // semanal a un tanque que nadie está tocando.
-    if(g_.hay&&g_.reposoEntre){
-      // Reposo: no hay nada que cuadrar, hay que CONFIRMAR que el nivel no se movió.
-      var bajo=(g_.dif<-g_.tol);
-      html+='<div style="font-size:12px;line-height:1.7">'+
-        'El galpón estuvo <b>en reposo</b> entre el '+formatFecha(g_.desde)+' y el '+formatFecha(g_.hasta)+
-        ': no se le compró ni se surtió de ahí.<br>'+
-        'Tenía <b>'+_acFmt(g_.ini,1)+' L</b> y la regla ahora marca <b>'+_acFmt(g_.fin,1)+' L</b>.'+
-        '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:'+(bajo?'rgba(248,113,113,.1)':'rgba(163,230,53,.08)')+';border:1px solid '+(bajo?'var(--red)':'var(--green)')+'">'+
-          (bajo?('⚠️ <b>Bajó '+_acFmt(Math.abs(g_.dif),1)+' L sin que nadie surtiera</b>'+(_acUsd(g_.dif)!=null?(' ≈ $'+_acFmt(_acUsd(g_.dif),2)):'')+'. '+
-                 'Un tanque que nadie tocó tiene que conservar el nivel. Es más de lo que explica la regla (±'+_acFmt(g_.tol,0)+' L): '+
-                 'revisá quién tiene acceso al tanque y confirmá las dos lecturas.')
-               :('✅ El nivel se mantuvo (diferencia de '+_acFmt(g_.dif,1)+' L, dentro del margen de la regla ±'+_acFmt(g_.tol,0)+' L). '+
-                 'Es la prueba más barata que hay: dos lecturas separadas en el tiempo, sin movimientos en el medio.'))+
-        '</div></div>';
-    } else if(g_.hay){
-      var fuera=Math.abs(g_.dif)>g_.tol;
-      html+='<div style="font-size:12px;line-height:1.7">'+
-        'Entre el '+formatFecha(g_.desde)+' y el '+formatFecha(g_.hasta)+':<br>'+
-        'Arrancó con <b>'+_acFmt(g_.ini,1)+' L</b> · entraron <b>'+_acFmt(g_.comprasE,1)+' L</b> de compras · salieron <b>'+_acFmt(g_.despachosE,1)+' L</b> en surtidas.<br>'+
-        'Debería tener <b>'+_acFmt(g_.esperado,1)+' L</b> y la regla marca <b>'+_acFmt(g_.fin,1)+' L</b>.'+
-        '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:'+(fuera?'rgba(248,113,113,.1)':'rgba(163,230,53,.08)')+';border:1px solid '+(fuera?'var(--red)':'var(--green)')+'">'+
-          (fuera?('⚠️ <b>Descuadre de '+_acFmt(g_.dif,1)+' L</b>'+(g_.mov>0?(' ('+_acFmt(Math.abs(g_.dif)*100/g_.mov,1)+'% de lo movido)'):'')+
-                  (_acUsd(g_.dif)!=null?(' ≈ $'+_acFmt(_acUsd(g_.dif),2)):'')+'. '+
-                  (g_.dif<0?'Falta gasoil: salió sin que quedara registrado, o hay una compra anotada de más.':'Sobra gasoil: falta anotar una compra, o se anotó una surtida que no se hizo.')+
-                  ' Tolerancia del método: ±'+_acFmt(g_.tol,0)+' L.')
-                :('✅ Cuadra. Diferencia de '+_acFmt(g_.dif,1)+' L, dentro del margen de la regla (±'+_acFmt(g_.tol,0)+' L).'))+
-        '</div></div>';
-    } else if(g_.reposo){
-      html+='<div style="font-size:12px;color:var(--text2);line-height:1.7">🌙 <b>El tanque propio estuvo en reposo</b>: en este período no se le compró ni se surtió de ahí. '+
-        'Es lo normal — el tanque propio es el respaldo para cuando no se consigue en la estación.<br>'+
-        (g_.mediciones>=1
-          ? 'Hay '+g_.mediciones+' medición física en el período: con una sola no se puede comparar contra nada.'
-          : 'No se pasó la regla ni una vez en el período.')+
-        ' <b>Conviene pasar la regla de vez en cuando aunque no se use</b> (una vez al mes alcanza): '+
-        'dos lecturas con el tanque quieto son la forma más barata de confirmar que no se fue nada mientras dormía.</div>';
-    } else {
-      // ⛔ ESTO ERA TEXTO GRIS, y el gris es el color de «todo normal». Decía la verdad —hacen
-      //    falta 2 lecturas— pero sin una sola cifra, así que un hueco de hasta 4.600 L se leía
-      //    como un detalle de configuración. Ahora lleva el saldo que dicen los papeles y la
-      //    plata expuesta, y se pinta como lo que es: algo que no se puede comprobar.
-      var sl_=_acSaldoLibrosGalpon();
-      html+='<div style="font-size:12px;line-height:1.7">'+
-        'El tanque propio <b>sí movió combustible</b> en este período: entraron '+_acFmt(g_.compras,1)+' L y salieron '+_acFmt(g_.despachos,1)+' L.<br>'+
-        'Tiene <b>'+(g_.mediciones||0)+' lectura(s) de regla</b> en el período y hacen falta 2 para cuadrarlo.'+
-        '<div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:rgba(251,191,36,.1);border:1px solid var(--yellow)">'+
-          '⚠️ <b>Sin dos lecturas no se puede saber si falta gasoil</b> — y no lo damos por bueno ni por malo.'+
-          (sl_.nuncaMedido?('<br>🔴 <b>Estos tanques no se han medido NI UNA VEZ</b> desde que existe el sistema.'):'')+
-          '<br>Los papeles dicen <b>'+_acFmt(sl_.saldo,0)+' L</b> ('+_acFmt(sl_.entradas,0)+' L que entraron − '+_acFmt(sl_.salidas,0)+' L que salieron, desde el primer movimiento).'+
-          (sl_.saldo<0
-            ? ('<br><b>Ese número es negativo y eso no puede pasar</b>: un tanque no entrega más de lo que entró. '+
-               'No es que falte gasoil — falta asentar lo que ya había en el tanque cuando arrancó el registro (al menos '+_acFmt(Math.abs(sl_.saldo),0)+' L).')
-            : '')+
-          (sl_.capacidadConocida
-            ? ('<br>Sin comprobar quedan hasta <b>'+_acFmt(sl_.capacidad,0)+' L</b>'+
-               (_acUsd(sl_.capacidad)!=null?(' ≈ $'+_acFmt(_acUsd(sl_.capacidad),2)):'')+'.')
-            : '<br>⚠️ <b>No se sabe cuánta capacidad tienen</b>: están declarados en la configuración pero no en la tabla de tanques, así que no hay con qué ponerle número al hueco.')+
-          '<div style="margin-top:6px">✅ <b>Cómo se cierra:</b> pasá la regla a los dos tanques <b>dos veces</b> — una ahora, para fijar el punto de partida, '+
-          'y de ahí en más antes y después de cada vez que se surta de ahí. No hace falta nada más.</div>'+
-        '</div></div>';
-    }
-    html+='</div>';
-  }
+  // ── 2) BANDEJA UNIFICADA «PARA DECIDIR Y RESOLVER» (4 AC_GRUPOS reales, cero duplicación) ──
+  var camsConAnom=Array.from(new Set(todasAnom.map(function(a){return a.cam;}).filter(Boolean))).sort();
+  var nOfi=activas.filter(function(a){return _acAmbitoDe(a.cod)==='oficina';}).length;
+  var nPat=activas.filter(function(a){return _acAmbitoDe(a.cod)==='patio';}).length;
+  var filtradas=activas.filter(function(a){
+    if(AC_UI.ambito!=='todo' && _acAmbitoDe(a.cod)!==AC_UI.ambito) return false;
+    if(AC_UI.cam && String(a.cam||'')!==AC_UI.cam) return false;
+    return true;
+  });
 
-  // ── Anomalías
-  html+='<div class="card" style="margin-bottom:10px"><div class="st" style="margin-bottom:4px">🔎 Auditoría — lo que no cuadra</div>'+
-    '<div style="font-size:10px;color:var(--text3);margin-bottom:8px">Que algo aparezca acá no significa robo: significa que hay que preguntar.</div>';
-  if(!AC_ANOM.length){
-    html+='<div style="color:var(--green2);font-size:12px;padding:6px">✅ No se encontraron anomalías en el período.</div>';
+  var pill=function(val, lbl){
+    var on=(AC_UI.ambito===val);
+    return '<button type="button" class="btn '+(on?'btn-g':'btn-s')+' btn-xs" onclick="_acSetFiltro(\'ambito\',\''+val+'\')">'+lbl+'</button>';
+  };
+  html+='<div class="card" style="margin-bottom:10px;border-left:4px solid var(--lime)">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">'+
+      '<div><div class="st" style="margin:0">🎯 Para decidir y resolver</div>'+
+      '<div style="font-size:10px;color:var(--text3)">Solo lo crítico abre arriba; lo informativo y papeleo queda plegado hasta que lo necesites.</div></div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+
+        pill('todo','Todo ('+activas.length+')')+
+        pill('oficina','🏢 Facturas/Surtidas ('+nOfi+')')+
+        pill('patio','🚛 Regla/KM ('+nPat+')')+
+        '<select class="fc" style="width:auto;min-width:115px;padding:3px 6px;font-size:11px;height:28px" onchange="_acSetFiltro(\'cam\',this.value)">'+
+          '<option value="">Todas las unidades</option>'+
+          camsConAnom.map(function(c){return '<option value="'+_mEsc(c)+'"'+(AC_UI.cam===c?' selected':'')+'>'+_mEsc(U(c))+'</option>';}).join('')+
+        '</select>'+
+      '</div>'+
+    '</div>';
+
+  var porGrupo={}, sinClas=[];
+  AC_GRUPOS.forEach(function(gr){ porGrupo[gr.k]=[]; });
+  filtradas.forEach(function(a){
+    var k=_acGrupoDe(a.cod);
+    if(!k) sinClas.push(a);
+    else porGrupo[k].push(a);
+  });
+
+  if(!filtradas.length){
+    html+='<div style="color:var(--green2);font-size:12px;padding:6px">✅ Sin alertas pendientes con este filtro.</div>';
   } else {
-    html+=AC_ANOM.map(function(a){
-      var col=a.sev==='alta'?'var(--red)':(a.sev==='media'?'var(--yellow)':'var(--text3)');
-      var ico=a.sev==='alta'?'🔴':(a.sev==='media'?'🟡':'⚪');
-      return '<div style="padding:8px 10px;margin-bottom:6px;border-left:3px solid '+col+';background:var(--bg3);border-radius:0 8px 8px 0">'+
-        '<div style="font-size:11px;font-weight:800;color:'+col+'">'+ico+' '+_mEsc(a.titulo)+
-          (a.cam?(' · '+_mEsc(U(a.cam))):'')+(a.fecha?(' · '+formatFecha(a.fecha)):'')+
-          (a.quien?('<span style="font-weight:600;color:var(--text2)"> · a cargo: '+_mEsc(a.quien)+'</span>'):'')+'</div>'+
-        '<div style="font-size:11px;color:var(--text2);line-height:1.5;margin-top:3px">'+_mEsc(a.texto)+'</div>'+
-      '</div>';
-    }).join('');
+    AC_GRUPOS.forEach(function(gr){
+      var lista=porGrupo[gr.k]||[];
+      if(!lista.length){
+        if(gr.k==='plata'){
+          html+='<div style="padding:7px 10px;margin-bottom:6px;border-left:3px solid var(--green);background:var(--bg3);border-radius:0 8px 8px 0;font-size:11px;color:var(--green2)">✅ <b>Plata que no se explica:</b> 0 casos pendientes.</div>';
+        }
+        return;
+      }
+      var litG=lista.reduce(function(s,a){return s+Math.abs(_acNum(a.litros)||0);},0);
+      var usdG=_acUsd(litG);
+      var montoTxt=(gr.k==='plata'&&usdG!=null&&litG>0)?(' · $'+_acFmt(usdG,2)):((gr.k==='sincomp'&&usdG!=null&&litG>0)?(' · hasta $'+_acFmt(usdG,2)):'');
+      var abrirDef=(gr.k==='plata');
+      html+='<details'+(abrirDef?' open':'')+' style="margin-bottom:7px;border:1px solid var(--bg3);border-left:3px solid '+gr.col+';border-radius:0 8px 8px 0;padding:7px 10px;background:rgba(255,255,255,.02)">'+
+        '<summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:800;color:'+gr.col+'">'+
+          '<span>'+gr.ico+' '+gr.titulo+' <span style="color:var(--text2);font-weight:600">· '+lista.length+(lista.length===1?' caso':' casos')+montoTxt+'</span></span>'+
+          '<span style="font-size:10px;color:var(--text3);white-space:nowrap">'+(abrirDef?'Ocultar ▴':'Abrir ▾')+'</span>'+
+        '</summary>'+
+        '<div style="font-size:10px;color:var(--text3);margin:6px 0 8px;line-height:1.45">'+gr.que+' <span style="color:var(--lime)">▶ '+gr.accion+'</span></div>'+
+        _acRenderListaAgrupada(lista, U, false)+
+      '</details>';
+    });
+    if(sinClas.length){
+      html+='<details style="margin-bottom:7px;border-left:3px solid var(--yellow);padding:7px 10px;background:var(--bg3);border-radius:0 8px 8px 0">'+
+        '<summary style="cursor:pointer;font-size:11px;font-weight:800;color:var(--yellow)">⚠️ Otros avisos sin clasificar ('+sinClas.length+')</summary>'+
+        '<div style="margin-top:8px">'+_acRenderListaAgrupada(sinClas, U, false)+'</div></details>';
+    }
+  }
+
+  if(revisadas.length){
+    html+='<details style="margin-top:8px;padding:6px 10px;border-radius:8px;background:var(--bg3)">'+
+      '<summary style="cursor:pointer;font-size:11px;color:var(--text3)">✓ Revisados / archivados ('+revisadas.length+') — clic para ver o reabrir</summary>'+
+      '<div style="margin-top:8px">'+revisadas.map(function(a){return _acRenderCaso(a, U, true);}).join('')+'</div>'+
+    '</details>';
   }
   html+='</div>';
 
-  // ── MODO SOMBRA: los faltantes esperando veredicto humano ───────────────────────────────────
-  html+=_acSombraHtml();
+  // ── 3) RADAR POR UNIDAD (5 columnas limpias para celular + excepciones primero) ──
+  var lpvData=_acLitrosPorViaje(J,AC_META.desde||'',AC_META.hasta||'9999-12-31');
+  var lpvPorCam={};
+  ((lpvData&&lpvData.unidades&&lpvData.unidades.filas)||[]).forEach(function(x){ lpvPorCam[x.cam]=x; });
 
-  // ── Por unidad
+  var _semTodos=[];
+  try{ _semTodos=_acCuadreSemanal(J,(AC_META&&AC_META.ref)||{}).filter(function(x){ return x.mide&&x.desvio!=null; }); }catch(e){}
+  var peorSemPorCam={};
+  _semTodos.forEach(function(x){
+    if(!peorSemPorCam[x.cam] || Math.abs(x.desvio)>Math.abs(peorSemPorCam[x.cam].desvio)) peorSemPorCam[x.cam]=x;
+  });
+
   var porU={};
   J.forEach(function(j){
-    var u=j.cam; if(!porU[u])porU[u]={cam:u,dias:0,km:0,cons:0,desp:0,rends:[]};
-    porU[u].dias++; porU[u].km+=(j.km||0); if(j.consumo!=null)porU[u].cons+=j.consumo; porU[u].desp+=(j.desp||0);
-    if(j.rend!=null)porU[u].rends.push(j.rend);
+    var u=j.cam; if(!porU[u])porU[u]={cam:u,dias:0,km:0,cons:0};
+    porU[u].dias++; porU[u].km+=(j.km||0); if(j.consumo!=null)porU[u].cons+=j.consumo;
   });
-  var filas=Object.keys(porU).sort().map(function(u){
+
+  var filasU=Object.keys(porU).map(function(u){
     var r=porU[u], rend=(r.cons>0&&r.km>0)?(r.km/r.cons):null;
     var refU=AC_META.ref&&AC_META.ref[u]?AC_META.ref[u]:null;
-    var senal='—', colS='var(--text3)';
-    if(rend!=null&&refU&&refU.n>=3){
-      var d=(rend-refU.mediana)/refU.mediana;
-      // De dónde salió la vara se DICE: un "rinde por debajo" sin decir por debajo de qué no se
-      // puede discutir con nadie. Si es la mediana propia, se dice con cuántas jornadas se midió.
-      var vs=refU.fija?('lo esperado ('+_acFmt(refU.mediana,1)+' km/L)')
-                      :('su normal ('+_acFmt(refU.mediana,1)+' km/L en '+refU.n+' jornada'+(refU.n===1?'':'s')+')');
-      if(d<-0.25){senal='rinde por debajo de '+vs;colS='var(--red)';}
-      else if(d>0.25){senal='rinde mejor que '+vs;colS='var(--green)';}
-      else {senal='dentro de '+vs;colS='var(--text2)';}
+    var lpv=lpvPorCam[u]||null;
+    var pSem=peorSemPorCam[u]||null;
+    var nAn=activas.filter(function(a){return a.cam===u&&_acGrupoDe(a.cod)==='plata';}).length;
+    var fuera=false, prio=0, senal='Normal', colS='var(--green2)';
+    if(lpv && lpv.confirmado){
+      fuera=true; prio=3;
+      senal=(lpv.dif>0?('Gasta +'+Math.round(lpv.dif*100)+'%'):('Falta surtida ('+Math.round(lpv.dif*100)+'%)'));
+      colS=(lpv.dif>0?'var(--red)':'var(--yellow)');
+    } else if(pSem && Math.abs(pSem.desvio)>pSem.umbral){
+      fuera=true; prio=2;
+      senal=(pSem.desvio>0?'Desvío +':'Falta carga ')+_acFmt(pSem.desvio,0)+' L/sem';
+      colS=(pSem.desvio>0?'var(--red)':'var(--yellow)');
+    } else if(rend!=null&&refU&&refU.n>=3&&((rend-refU.mediana)/refU.mediana)<-0.25){
+      fuera=true; prio=2; senal='Km/L bajo'; colS='var(--red)';
+    } else if(nAn>0){
+      fuera=true; prio=1; senal=nAn+' alerta(s) plata'; colS='var(--red)';
     }
-    var nAn=AC_ANOM.filter(function(a){return a.cam===u;}).length;
-    return '<tr>'+
-      '<td style="font-weight:700;font-size:11px">'+_mEsc(U(u))+'</td>'+
-      '<td style="text-align:right;font-family:var(--m);font-size:11px">'+r.dias+'</td>'+
-      '<td style="text-align:right;font-family:var(--m);font-size:11px">'+_acFmt(r.km)+'</td>'+
-      '<td style="text-align:right;font-family:var(--m);font-size:11px">'+_acFmt(r.cons,1)+'</td>'+
-      '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(costoL>0?('$'+_acFmt(r.cons*costoL,2)):'—')+'</td>'+
-      '<td style="text-align:right;font-family:var(--m);font-size:11px;font-weight:700">'+(rend!=null?_acFmt(rend,2):'—')+'</td>'+
-      '<td style="font-size:10px;color:'+colS+'">'+senal+'</td>'+
-      '<td style="text-align:right;font-size:11px">'+(nAn?('<span style="color:var(--red);font-weight:700">'+nAn+'</span>'):'—')+'</td>'+
-    '</tr>';
-  }).join('');
-  // ⛽ Litros por viaje va ANTES del detalle por unidad: contesta «¿quién se sale de la
-  //    norma?», que es la pregunta con la que se entra a esta parte de la pantalla.
-  // ⛔ EL PERÍODO SALE DE `AC_META`, NO de `desde`/`hasta`: esas viven en `_acAnomalias`,
-  //    no acá. La primera versión las usó y lanzó un ReferenceError que mató la pantalla
-  //    ENTERA — quedó en 41 caracteres. ⚠️ La prueba unitaria no lo vio porque llama a la
-  //    función con los argumentos a mano: lo destapó el navegador.
-  //    [[norma-probar-el-camino-no-la-pieza]]
-  html+=_acLpvHtml(_acLitrosPorViaje(J,AC_META.desde||'',AC_META.hasta||'9999-12-31'));
-  html+='<div class="card" style="margin-bottom:10px"><div class="st" style="margin-bottom:6px">📊 Por unidad</div>'+
-    '<div class="tw"><table><thead><tr><th>Unidad</th><th style="text-align:right">Jornadas</th><th style="text-align:right">Km</th>'+
-    '<th style="text-align:right">Litros</th><th style="text-align:right">Costo</th><th style="text-align:right">Km/L</th><th>Señal</th><th style="text-align:right">Alertas</th>'+
-    '</tr></thead><tbody>'+(filas||'<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:12px">Sin datos en el período</td></tr>')+'</tbody></table></div></div>';
+    return { u:u, rend:rend, lpv:lpv, pSem:pSem, fuera:fuera, prio:prio, senal:senal, colS:colS };
+  }).sort(function(a,b){ return (b.prio-a.prio) || a.u.localeCompare(b.u); });
 
-  // ── Detalle
+  var fueraList=filasU.filter(function(x){return x.fuera;});
+  var normList=filasU.filter(function(x){return !x.fuera;});
+  var pintarFilaU=function(x){
+    var sg=function(v){ return (v>0?'+':'')+_acFmt(v,0)+' L'; };
+    var semTxt=x.pSem?('<span style="color:'+(Math.abs(x.pSem.desvio)>x.pSem.umbral?(x.pSem.desvio>0?'var(--red)':'var(--yellow)'):'var(--text3)')+'">'+sg(x.pSem.desvio)+'</span>'):'—';
+    return '<tr>'+
+      '<td style="font-weight:700;font-size:11px;white-space:nowrap">'+_mEsc(U(x.u))+'</td>'+
+      '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(x.rend!=null?_acFmt(x.rend,2):'—')+'</td>'+
+      '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(x.lpv?_acFmt(x.lpv.lv,1):'—')+'</td>'+
+      '<td style="text-align:right;font-family:var(--m);font-size:11px;white-space:nowrap">'+semTxt+'</td>'+
+      '<td style="font-size:10px;font-weight:700;color:'+x.colS+'">'+x.senal+'</td>'+
+    '</tr>';
+  };
+  var mostrarU=(fueraList.length && !AC_UI.mostrarNormales)?fueraList:filasU;
+  html+='<div class="card" style="margin-bottom:10px">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">'+
+      '<div class="st" style="margin:0">📊 Radar por unidad'+(fueraList.length?(' · <span style="color:var(--yellow)">'+fueraList.length+' fuera de norma</span>'):' · <span style="color:var(--green2)">Todas en norma</span>')+'</div>'+
+      (fueraList.length&&normList.length
+        ? ('<button type="button" class="btn btn-s btn-xs" onclick="_acSetFiltro(\'mostrarNormales\','+(!AC_UI.mostrarNormales)+')">'+(AC_UI.mostrarNormales?('Ocultar '+normList.length+' normales'):('Ver las '+normList.length+' normales'))+'</button>')
+        : '')+
+    '</div>'+
+    '<div class="tw"><table><thead><tr><th>Unidad</th><th style="text-align:right">Km/L</th><th style="text-align:right">L/viaje</th><th style="text-align:right">Peor sem.</th><th>Señal</th></tr></thead><tbody>'+
+      (mostrarU.length?mostrarU.map(pintarFilaU).join(''):'<tr><td colspan="5" style="text-align:center;color:var(--text3);padding:10px">Sin datos en el período</td></tr>')+
+    '</tbody></table></div></div>';
+
+  // ── 4) BLOQUES DE INVESTIGACIÓN (compactados en <details> de 1 clic) ──
+  // 4a) Modo sombra (34 tarjetas hoy → 1 línea con contador, abre al hacer clic)
+  var sombraBody=_acSombraHtml();
+  if(sombraBody){
+    var nPendR1=(sb_.pend||[]).length, nPendR14=(sb_.pendNoche||[]).length;
+    html+='<details class="card" style="margin-bottom:8px;padding:8px 12px">'+
+      '<summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:700">'+
+        '<span>🕶️ Entrenamiento del auditor (Modo sombra) · <span style="color:'+(nPendR1?'var(--yellow)':'var(--text3)')+'">'+nPendR1+' faltante(s) y '+nPendR14+' noche(s) sin confirmar</span></span>'+
+        '<span style="font-size:10px;color:var(--text3);white-space:nowrap">Abrir cola ▾</span>'+
+      '</summary><div style="margin-top:10px">'+sombraBody+'</div></details>';
+  }
+
+  // 4b) Cuadre del tanque propio (auto-abre SOLO si hay descuadre rojo)
+  if(AC_META.modo==='cubicacion'){
+    var galpRojo=(g_.hay && ((g_.reposoEntre && g_.dif<-g_.tol) || (!g_.reposoEntre && Math.abs(g_.dif)>g_.tol)));
+    var galpResumen=g_.hay
+      ? (galpRojo?('⚠️ Descuadre de '+_acFmt(g_.dif,1)+' L'):('✅ Cuadra ('+_acFmt(g_.dif,1)+' L dentro de ±'+_acFmt(g_.tol,0)+' L)'))
+      : (g_.reposo?'🌙 En reposo (sin movimientos)':('⚠️ Sin 2 lecturas ('+(g_.mediciones||0)+' registrada)'));
+    var galpDet='';
+    if(g_.hay&&g_.reposoEntre){
+      galpDet='Reposo entre '+formatFecha(g_.desde)+' y '+formatFecha(g_.hasta)+': '+_acFmt(g_.ini,1)+' L → '+_acFmt(g_.fin,1)+' L (dif. '+_acFmt(g_.dif,1)+' L, tol. ±'+_acFmt(g_.tol,0)+' L).';
+    } else if(g_.hay){
+      galpDet='Entre '+formatFecha(g_.desde)+' y '+formatFecha(g_.hasta)+': inicio '+_acFmt(g_.ini,1)+' L + compras '+_acFmt(g_.comprasE,1)+' L − surtidas '+_acFmt(g_.despachosE,1)+' L = esperado '+_acFmt(g_.esperado,1)+' L vs regla '+_acFmt(g_.fin,1)+' L (dif. '+_acFmt(g_.dif,1)+' L).';
+    } else if(g_.reposo){
+      galpDet='Sin compras ni salidas del galpón en el período ('+(g_.mediciones||0)+' lectura física). Conviene pasar la regla 1 vez al mes para confirmar nivel.';
+    } else {
+      var sl_=_acSaldoLibrosGalpon();
+      galpDet='Movió '+_acFmt(g_.compras,1)+' L entradas y '+_acFmt(g_.despachos,1)+' L salidas, con '+(g_.mediciones||0)+' lectura(s) (faltan 2 para cuadrar). Saldo en libros: '+_acFmt(sl_.saldo,0)+' L.';
+    }
+    html+='<details'+(galpRojo?' open':'')+' class="card" style="margin-bottom:8px;padding:8px 12px;border-left:3px solid '+(galpRojo?'var(--red)':'var(--border)')+'">'+
+      '<summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:700">'+
+        '<span>🛢️ Tanque propio (Galpón) · <span style="color:'+(galpRojo?'var(--red)':'var(--text2)')+'">'+galpResumen+'</span></span>'+
+        '<span style="font-size:10px;color:var(--text3);white-space:nowrap">Detalle ▾</span>'+
+      '</summary><div style="margin-top:8px;font-size:11px;color:var(--text2);line-height:1.5">'+galpDet+'</div></details>';
+  }
+
+  // 4c) Detalle Litros por viaje (unidad y chofer)
+  html+='<details class="card" style="margin-bottom:8px;padding:8px 12px">'+
+    '<summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:700">'+
+      '<span>⛽ Litros por viaje (detalle por unidad y chofer)</span>'+
+      '<span style="font-size:10px;color:var(--text3);white-space:nowrap">Ver tabla ▾</span>'+
+    '</summary><div style="margin-top:8px">'+_acLpvHtml(lpvData)+'</div></details>';
+
+  // 4d) Cuadre semanal detallado (lunes → domingo)
+  var _malas=_semTodos.filter(function(x){ return Math.abs(x.desvio)>x.umbral; })
+                      .sort(function(a,b){ return Math.abs(b.desvio)-Math.abs(a.desvio); });
+  if(_semTodos.length){
+    html+='<details class="card" style="margin-bottom:8px;padding:8px 12px">'+
+      '<summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:700">'+
+        '<span>🗓️ Cuadre semanal detallado · <span style="color:'+(_malas.length?'var(--yellow)':'var(--green2)')+'">'+_malas.length+' de '+_semTodos.length+' semanas con desvío</span></span>'+
+        '<span style="font-size:10px;color:var(--text3);white-space:nowrap">Ver semanas ▾</span>'+
+      '</summary>'+
+      '<div style="overflow-x:auto;margin-top:8px"><table style="width:100%;border-collapse:collapse;font-size:11px">'+
+      '<thead><tr style="color:var(--text3);text-align:left"><th>SEMANA</th><th>UNIDAD</th><th style="text-align:right">KM</th><th style="text-align:right">CONSUMO</th><th style="text-align:right">ESPERADO</th><th style="text-align:right">DESVÍO</th><th style="text-align:right">DÍAS</th><th style="text-align:right">NOCHES</th></tr></thead><tbody>'+
+      (_malas.length?_malas.slice(0,20):_semTodos.slice(0,10)).map(function(x){
+        var sg=function(v){ return (v>0?'+':'')+_acFmt(v,0); };
+        return '<tr><td style="font-family:var(--m);font-size:10px;white-space:nowrap">'+formatFecha(x.semana)+'</td>'+
+          '<td style="font-weight:700">'+_mEsc(U(x.cam))+'</td>'+
+          '<td style="text-align:right;font-family:var(--m)">'+_acFmt(x.km,0)+'</td>'+
+          '<td style="text-align:right;font-family:var(--m)">'+_acFmt(x.consumo,1)+' L</td>'+
+          '<td style="text-align:right;font-family:var(--m);color:var(--text3)">'+_acFmt(x.espera,0)+' L</td>'+
+          '<td style="text-align:right;font-family:var(--m);font-weight:700;color:'+(x.desvio<0?'var(--yellow)':'var(--red)')+'">'+sg(x.desvio)+' L</td>'+
+          '<td style="text-align:right;font-family:var(--m);color:var(--text2)">'+sg(x.porDias)+'</td>'+
+          '<td style="text-align:right;font-family:var(--m);color:var(--text2)">'+sg(-x.porNoches)+'</td></tr>';
+      }).join('')+'</tbody></table></div></details>';
+  }
+
+  // 4e) Detalle día por día (cerrado por defecto)
   var det=J.slice().sort(function(a,b){return String(b.fecha).localeCompare(String(a.fecha));}).map(function(j){
     return '<tr>'+
       '<td style="font-size:11px;white-space:nowrap">'+formatFecha(j.fecha)+'</td>'+
@@ -5280,90 +5380,31 @@ function _acRender(){
       '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(j.salidaCm!=null?(_acFmt(j.salidaCm,1)+' cm'):'—')+'</td>'+
       '<td style="text-align:right;font-family:var(--m);font-size:11px">'+_acFmt(j.salida,1)+'</td>'+
       '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(j.desp>0?_acFmt(j.desp,1):'—')+
-        (j.devuelto>0?'<div style="font-size:9px;color:var(--teal);font-weight:700" title="Combustible extraído de la unidad hacia el tanque del galpón (no quemado)">↘ −'+_acFmt(j.devuelto,1)+' L a tanque</div>':'')+
-        (j.trasvaseNeto?'<div style="font-size:9px;color:var(--amber);font-weight:700" title="Trasvase entre unidades">⇄ '+(j.trasvaseNeto>0?'+':'')+_acFmt(j.trasvaseNeto,1)+' L trasv.</div>':'')+
+        (j.devuelto>0?'<div style="font-size:9px;color:var(--teal);font-weight:700">↘ −'+_acFmt(j.devuelto,1)+' L a tanque</div>':'')+
+        (j.trasvaseNeto?'<div style="font-size:9px;color:var(--amber);font-weight:700">⇄ '+(j.trasvaseNeto>0?'+':'')+_acFmt(j.trasvaseNeto,1)+' L trasv.</div>':'')+
       '</td>'+
       '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(j.llegadaCm!=null?(_acFmt(j.llegadaCm,1)+' cm'):'—')+'</td>'+
       '<td style="text-align:right;font-family:var(--m);font-size:11px">'+_acFmt(j.llegada,1)+'</td>'+
-      // El consumo de una jornada declarada falsa NO se muestra como un guion cualquiera: se dice
-      // que está descartado. Un '—' se lee como «faltó cargarlo», que es otra cosa.
-      '<td style="text-align:right;font-family:var(--m);font-size:11px;font-weight:700">'+
-        (j.noConf?'<span style="color:var(--red)" title="Descartado: el dato es falso">descartado</span>':_acFmt(j.consumo,1))+'</td>'+
+      '<td style="text-align:right;font-family:var(--m);font-size:11px;font-weight:700">'+(j.noConf?'<span style="color:var(--red)">descartado</span>':_acFmt(j.consumo,1))+'</td>'+
       '<td style="text-align:right;font-family:var(--m);font-size:11px">'+_acFmt(j.km)+'</td>'+
       '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(j.rend!=null?_acFmt(j.rend,2):'—')+'</td>'+
-      '<td style="font-size:10px;white-space:nowrap">'+
-        (j.noConf
-          ? ('<span style="color:var(--red);font-weight:700" title="'+_mEsc((j.noConf.motivo||'')+(j.noConf.por?(' — lo declaró '+j.noConf.por):''))+'">⛔ dato falso</span>'+
-             ' <a href="#" onclick="acNoConfiableQuitar(\''+_mEsc(j.cam)+'\',\''+j.fecha+'\',\''+_mEsc(j.noConf.momento||'salida')+'\',\''+_mEsc(j.turno||'diurno')+'\');return false;" style="color:var(--text3)">deshacer</a>')
-          : ('<a href="#" onclick="acNoConfiable(\''+_mEsc(j.cam)+'\',\''+j.fecha+'\',\''+_mEsc(j.turno||'diurno')+'\');return false;" style="color:var(--text3)" title="El dato es falso y no se puede saber el verdadero">marcar dato falso</a>'))+
-      '</td>'+
-    '</tr>';
+      '<td style="font-size:10px;white-space:nowrap">'+(j.noConf
+        ? ('<span style="color:var(--red);font-weight:700">⛔ falso</span> <a href="#" onclick="acNoConfiableQuitar(\''+_mEsc(j.cam)+'\',\''+j.fecha+'\',\''+_mEsc(j.noConf.momento||'salida')+'\',\''+_mEsc(j.turno||'diurno')+'\');return false;" style="color:var(--text3)">deshacer</a>')
+        : ('<a href="#" onclick="acNoConfiable(\''+_mEsc(j.cam)+'\',\''+j.fecha+'\',\''+_mEsc(j.turno||'diurno')+'\');return false;" style="color:var(--text3)">marcar falso</a>'))+
+      '</td></tr>';
   }).join('');
-  // ══ CUADRE SEMANAL POR UNIDAD (lunes → domingo) ══════════════════════════════════════════
-  // ⛔ POR QUÉ ESTÁ ACÁ Y NO ES UNA ALARMA MÁS. Medido: el umbral de una jornada (2·TOL ≈ 68 L)
-  //    es el 113% de lo que el camión gasta en todo el día, y en el 56% de las jornadas supera
-  //    al consumo entero — ahí el módulo no puede ver nada. Sobre la semana el umbral cae al
-  //    19% del consumo: el MISMO dato, ~6 veces más sensible, porque la tolerancia depende solo
-  //    de las dos lecturas de los extremos y no de cuántos días pasen.
-  //    📌 Pero NO acusa: las señales de la semana resultaron ser, casi todas, cargas que nadie
-  //      asentó — que es lo que ya dice R13. Lo que agrega es DE DÓNDE viene el agujero.
-  try{
-    // ⛔ `ref` NO EXISTE ACÁ: vive dentro de `_acAnomalias`. En `_acRender` el mapa de referencia
-    //    es `AC_META.ref` — es el mismo que usa la tabla «Por unidad» unas líneas más arriba.
-    //    Casi mando otro `ReferenceError`, que es EXACTAMENTE el bug que acabo de arreglar en la
-    //    pantalla de «dónde se cargó» y que `node --check` no ve. [[norma-probar-el-camino-no-la-pieza]]
-    var _sem=_acCuadreSemanal(J,(AC_META&&AC_META.ref)||{}).filter(function(x){ return x.mide&&x.desvio!=null; });
-    var _malas=_sem.filter(function(x){ return Math.abs(x.desvio)>x.umbral; })
-                   .sort(function(a,b){ return Math.abs(b.desvio)-Math.abs(a.desvio); });
-    if(_sem.length){
-      html+='<div class="card" style="margin-bottom:10px"><div class="st" style="margin-bottom:6px">🗓️ Cuadre semanal por unidad (lunes → domingo)</div>'+
-        '<div style="font-size:10px;color:var(--text3);margin-bottom:6px">'+
-        'La semana se cuadra con DOS lecturas —la primera salida y la última llegada— más lo que se cargó en el medio. '+
-        'Por eso el margen de error es el mismo que el de un día pero el consumo es siete veces mayor: '+
-        '<b>lo que en una jornada se pierde en el ruido, acá se ve</b>. '+
-        'El desvío se abre en sus causas, y las cuatro SUMAN exacto.</div>'+
-        '<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:11px">'+
-        '<thead><tr style="color:var(--text3);text-align:left">'+
-        '<th>SEMANA</th><th>UNIDAD</th><th style="text-align:right">KM</th><th style="text-align:right">CONSUMO</th>'+
-        '<th style="text-align:right">ESPERADO</th><th style="text-align:right">DESVÍO</th>'+
-        '<th style="text-align:right">por los DÍAS</th><th style="text-align:right">por las NOCHES</th>'+
-        '<th style="text-align:right">cargas corridas</th><th style="text-align:right">días sin cuadrar</th></tr></thead><tbody>'+
-        (_malas.length?_malas.slice(0,20):[]).map(function(x){
-          var sg=function(v){ return (v>0?'+':'')+_acFmt(v,0); };
-          return '<tr>'+
-            '<td style="font-family:var(--m);font-size:10px;white-space:nowrap">'+formatFecha(x.semana)+'</td>'+
-            '<td style="font-weight:700">'+_mEsc(U(x.cam))+'</td>'+
-            '<td style="text-align:right;font-family:var(--m)">'+_acFmt(x.km,0)+'</td>'+
-            '<td style="text-align:right;font-family:var(--m)">'+_acFmt(x.consumo,1)+' L</td>'+
-            '<td style="text-align:right;font-family:var(--m);color:var(--text3)">'+_acFmt(x.espera,0)+' L</td>'+
-            '<td style="text-align:right;font-family:var(--m);font-weight:700;color:'+(x.desvio<0?'var(--amari)':'var(--red)')+'">'+sg(x.desvio)+' L</td>'+
-            '<td style="text-align:right;font-family:var(--m);color:var(--text2)">'+sg(x.porDias)+'</td>'+
-            // El signo se invierte a propósito: la identidad RESTA las noches, y mostrarlas con
-            // su signo crudo haría que las cuatro columnas no sumen a la vista.
-            '<td style="text-align:right;font-family:var(--m);color:var(--text2)">'+sg(-x.porNoches)+'</td>'+
-            '<td style="text-align:right;font-family:var(--m);color:var(--text2)">'+(x.cargasCorridas?sg(x.cargasCorridas):'—')+'</td>'+
-            '<td style="text-align:right;font-family:var(--m);color:var(--text3)">'+(x.diasSinCuadrar?x.diasSinCuadrar+' ('+sg(x.resto)+')':'—')+'</td>'+
-          '</tr>';
-        }).join('')+'</tbody></table></div>'+
-        '<div style="font-size:10px;color:var(--text3);margin-top:6px">'+
-        (_malas.length
-          ? ('<b>'+_malas.length+'</b> de <b>'+_sem.length+'</b> semanas-unidad no cuadran fuera del margen de la regla'+
-             (_malas.length>20?' (se muestran las 20 mayores)':'')+'. '+
-             'Un desvío NEGATIVO grande casi siempre significa <b>carga que no se asentó</b>, no que el camión gastara menos.')
-          : ('Las <b>'+_sem.length+'</b> semanas-unidad cuadran dentro del margen de la regla.'))+
-        '</div></div>';
-    }
-  }catch(e){ console.log('cuadre semanal: '+(e&&e.message)); }
-
-  html+='<div class="card"><div class="st" style="margin-bottom:6px">📋 Detalle por jornada</div>'+
-    '<div style="font-size:10px;color:var(--text3);margin-bottom:6px">Consumo = lo que tenía al salir + lo que le despacharon − lo que le quedó al llegar.</div>'+
-    '<div class="tw"><table><thead><tr><th>Fecha</th><th>Unidad</th><th>Chofer</th>'+
+  html+='<details class="card" style="padding:8px 12px">'+
+    '<summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:700">'+
+      '<span>📋 Detalle día por día ('+J.length+' jornadas)</span>'+
+      '<span style="font-size:10px;color:var(--text3);white-space:nowrap">Ver tabla ▾</span>'+
+    '</summary>'+
+    '<div class="tw" style="margin-top:8px"><table><thead><tr><th>Fecha</th><th>Unidad</th><th>Chofer</th>'+
     '<th style="text-align:right">Regla sal.</th><th style="text-align:right">L salida</th><th style="text-align:right">Despacho</th>'+
     '<th style="text-align:right">Regla lleg.</th><th style="text-align:right">L llegada</th>'+
     '<th style="text-align:right">Consumo</th><th style="text-align:right">Km</th><th style="text-align:right">Km/L</th><th></th>'+
-    '</tr></thead><tbody>'+(det||'<tr><td colspan="12" style="text-align:center;color:var(--text3);padding:12px">Sin jornadas en el período</td></tr>')+'</tbody></table></div></div>';
+    '</tr></thead><tbody>'+(det||'<tr><td colspan="12" style="text-align:center;color:var(--text3);padding:12px">Sin jornadas en el período</td></tr>')+'</tbody></table></div></details>';
 
-  cont.innerHTML=_decidir+html;
+  cont.innerHTML=html;
 }
 
 async function acExcel(){
@@ -20648,20 +20689,20 @@ function _perPend(){          // surtidas de estación pendientes dentro del ran
 // ⚠️ NO LLEVA GPS, y eso es un dato y no una falta: nadie de la oficina estaba en la bomba. Queda
 //    con `origen='oficina'` y `ubicacion_como='manual'`, distinta para siempre de una que cargó
 //    un chofer y distinta también de una que el GPS no pudo ubicar.
-function abrirModalSurtidaOficina(){
+function abrirModalSurtidaOficina(camPre, fechaPre){
   // Se reusa el guardia que YA existe para el mismo permiso, en vez de escribir otro: dos
   // comprobaciones del mismo candado se desincronizan. [[norma-dos-listas-a-mano-se-desincronizan]]
   if(!_surPuedeCorregir()){ mostrarToast('Esto lo hace administración.','error'); return; }
-  var hoy=fechaVE();
+  var hoy=(fechaPre&&/^\d{4}-\d{2}-\d{2}/.test(String(fechaPre)))?String(fechaPre).slice(0,10):fechaVE();
   var cams=Array.from(new Set((typeof UNIDADES!=='undefined'&&UNIDADES?UNIDADES.map(function(u){return u.cam;}):[])
-            .concat((SURT_ADMIN||[]).map(function(s){return s.cam;})).filter(Boolean))).sort();
+            .concat((SURT_ADMIN||[]).map(function(s){return s.cam;})).concat(camPre?[camPre]:[]).filter(Boolean))).sort();
   var body=''
     +'<div style="font-size:11px;color:var(--text3);margin-bottom:8px">Para cuando el chofer surtió y no lo registró. '
     +'Queda marcada como cargada por la oficina y con el motivo escrito — no se confunde nunca con una del chofer.</div>'
     +'<div class="fr2">'
       +'<div class="fg"><label>Fecha de la surtida</label><input class="fc" id="so-fecha" type="date" value="'+hoy+'" onchange="_soSugerir()"></div>'
       +'<div class="fg"><label>Unidad</label><select class="fc" id="so-cam" onchange="_soSugerir()"><option value="">Elegí…</option>'
-        +cams.map(function(c){return '<option value="'+_surEscC(c)+'">'+_surEsc(c)+'</option>';}).join('')+'</select></div>'
+        +cams.map(function(c){return '<option value="'+_surEscC(c)+'"'+(camPre&&c===camPre?' selected':'')+'>'+_surEsc(c)+'</option>';}).join('')+'</select></div>'
     +'</div>'
     +'<div class="fr2">'
       +'<div class="fg"><label>Litros</label><input class="fc" id="so-lit" type="number" step="0.01" placeholder="250"></div>'
