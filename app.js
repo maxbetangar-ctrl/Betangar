@@ -2529,7 +2529,7 @@ async function acCargar(desde,hasta){
     supabase.from('combustible_tanques_config').select('*'),
     _acPaginar(function(){ return supabase.from('combustible_mediciones').select('*').gte('fecha',desdeExt).lte('fecha',hasta).order('id'); }),
     _acPaginar(function(){ return supabase.from('gasoil').select('*').gte('f',desdeExt).lte('f',hasta).order('id'); }),
-    _acPaginar(function(){ return supabase.from('checklist').select('fecha,cam,turno,conductor,km_salida,km_entrada').gte('fecha',desdeExt).lte('fecha',hasta).order('fecha').order('cam'); }),
+    _acPaginar(function(){ return supabase.from('checklist').select('id,fecha,cam,turno,conductor,km_salida,km_entrada,observaciones').gte('fecha',desdeExt).lte('fecha',hasta).order('fecha').order('cam'); }),
     supabase.from('configuracion').select('valor').eq('clave','tanque_costo').maybeSingle(),
     supabase.from('configuracion').select('valor').eq('clave','aud_comb_rend_ref').maybeSingle(),
     supabase.from('unidad_config').select('cam,modelo,marca'),
@@ -4867,6 +4867,9 @@ function _acAnomalias(todas,desde,hasta,ref){
       'Esto no es un tema del chofer: es que la carga no se está asentando, y mientras no se asiente ese gasto no entra a la Utilidad Real ni al costo por camión, '+
       'y ninguna revisión de faltantes puede sostenerse — no se puede decir que falta combustible cuando tampoco se sabe cuánto entró.',
       '','',totL,'');
+    out[out.length-1].casos=_entrDia.slice().sort(function(a,b){ return String(b.fecha||'').localeCompare(String(a.fecha||'')); }).map(function(x){
+      return { tipo:'dia', cam:x.cam, fecha:x.fecha, litros:Math.round((x.litros||0)*10)/10 };
+    });
   }
 
   // R14 — AMANECIÓ CON MÁS. Aparte de R13 porque es OTRA pregunta: ahí el camión andaba y alguien
@@ -4892,6 +4895,9 @@ function _acAnomalias(todas,desde,hasta,ref){
       'si cargaron —en estación o del galpón— hay que asentar la surtida, y si no cargó nadie hay que volver a pasar la regla a ese tanque. '+
       'No señala a ningún chofer: de noche el custodio es el patio. Mientras no se cierre, el consumo del día siguiente sale mal.',
       '','',totN,'');
+    out[out.length-1].casos=_entrNoche.slice().sort(function(a,b){ return String(b.noche||'').localeCompare(String(a.noche||'')); }).map(function(x){
+      return { tipo:'noche', cam:x.cam, fecha:x.noche, fechaManana:x.fecha, antes:x.antes, ahora:x.ahora, litros:Math.round((x.litros||0)*10)/10 };
+    });
   }
   if(AC_META.duplicadas>0){
     add('media','R0','Mediciones repetidas',
@@ -5046,14 +5052,22 @@ function _acSetFiltro(k,v){
   AC_UI[k]=v;
   _acRender();
 }
+function _acPuedeCerrarKm(){
+  if(typeof _surPuedeCorregir==='function' && _surPuedeCorregir()) return true;
+  var r=String((typeof SESION!=='undefined'&&SESION&&SESION.rol)||'').toLowerCase();
+  return r==='superadmin'||r==='admin'||r==='operador'||r==='operativo'||r==='mecanico';
+}
 function _acAccionBtns(a, esRev){
   var cod=String(a.cod||a.regla||'');
   var cam=String(a.cam||''), f=String(a.fecha||'').slice(0,10);
   var key=_acRevKey(a);
   var btns=[];
   var puedeOf=(typeof _surPuedeCorregir==='function')&&_surPuedeCorregir();
-  if((cod==='R13'||cod==='R14') && puedeOf && typeof abrirModalSurtidaOficina==='function'){
+  var tieneCasos=Array.isArray(a.casos)&&a.casos.length>0;
+  if(!tieneCasos && (cod==='R13'||cod==='R14') && puedeOf && typeof abrirModalSurtidaOficina==='function'){
     btns.push('<button type="button" class="btn btn-g btn-xs" onclick="abrirModalSurtidaOficina(\''+_mEsc(cam)+'\',\''+_mEsc(f)+'\')">+ Cargar surtida</button>');
+  } else if(cod==='R12' && cam && f && _acPuedeCerrarKm()){
+    btns.push('<button type="button" class="btn btn-g btn-xs" onclick="acAbrirCerrarChecklist(\''+_mEsc(cam)+'\',\''+_mEsc(f)+'\')">✏️ Cerrar KM faltante</button>');
   } else if(cod==='R16' && typeof sp==='function'){
     btns.push('<button type="button" class="btn btn-s btn-xs" onclick="sp(\'combustible\')">Ir a Costeo</button>');
   } else if(cod==='R15' && puedeOf && typeof sp==='function'){
@@ -5068,13 +5082,223 @@ function _acAccionBtns(a, esRev){
 function _acRenderCaso(a, U, esRev){
   var col=a.sev==='alta'?'var(--red)':(a.sev==='media'?'var(--yellow)':'var(--text3)');
   var ico=a.sev==='alta'?'🔴':(a.sev==='media'?'🟡':'⚪');
+  var puedeOf=(typeof _surPuedeCorregir==='function')&&_surPuedeCorregir();
+  var cuerpoHtml='';
+  if(Array.isArray(a.casos)&&a.casos.length){
+    var totL=a.casos.reduce(function(s,x){return s+(parseFloat(x.litros)||0);},0);
+    var usdT=_acUsd(totL);
+    var intro=(a.cod==='R14')
+      ? ('En <b>'+a.casos.length+' noche(s)</b> subió el nivel en patio sin surtida asentada ('+_acFmt(totL,0)+' L'+(usdT!=null?(' ≈ $'+_acFmt(usdT,2)):'')+'). Asienta la surtida de cada unidad o verifica la regla:')
+      : ('En <b>'+a.casos.length+' ocasión(es)</b> subió el nivel en ruta sin surtida asentada ('+_acFmt(totL,0)+' L'+(usdT!=null?(' ≈ $'+_acFmt(usdT,2)):'')+').');
+    var filasC=a.casos.map(function(x){
+      var fStr=x.fecha?formatFecha(x.fecha):'—';
+      var detNivel=(x.tipo==='noche'&&x.antes!=null&&x.ahora!=null)
+        ? (_acFmt(x.antes,0)+' L → '+_acFmt(x.ahora,0)+' L')
+        : 'Subió en jornada';
+      var btnC=(puedeOf && typeof abrirModalSurtidaOficina==='function')
+        ? '<button type="button" class="btn btn-g btn-xs" style="padding:2px 7px;font-size:10px;white-space:nowrap" onclick="abrirModalSurtidaOficina(\''+_mEsc(x.cam)+'\',\''+_mEsc(x.fecha)+'\')">+ Cargar surtida</button>'
+        : '';
+      return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 8px;margin-top:4px;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:6px">'+
+        '<div style="font-size:11px;line-height:1.35"><b>'+_mEsc(U(x.cam))+'</b> · <span style="color:var(--text2)">'+(x.tipo==='noche'?'Noche ':'')+fStr+'</span>'+
+          '<div style="font-size:10px;color:var(--text3)">'+detNivel+' · <b style="color:var(--yellow)">+'+_acFmt(x.litros,0)+' L</b>'+(_acUsd(x.litros)!=null?(' (≈ $'+_acFmt(_acUsd(x.litros),2)+')'):'')+'</div></div>'+
+        btnC+
+      '</div>';
+    }).join('');
+    cuerpoHtml='<div style="font-size:11px;color:var(--text2);line-height:1.45;margin-top:4px">'+intro+'</div>'+filasC;
+  } else {
+    cuerpoHtml='<div style="font-size:11px;color:var(--text2);line-height:1.45;margin-top:3px">'+_mEsc(a.texto)+'</div>';
+  }
   return '<div style="padding:8px 10px;margin-bottom:6px;border-left:3px solid '+col+';background:var(--bg3);border-radius:0 8px 8px 0">'+
     '<div style="font-size:11px;font-weight:800;color:'+col+'">'+ico+' '+_mEsc(a.titulo)+
       (a.cam?(' · '+_mEsc(U(a.cam))):'')+(a.fecha?(' · '+formatFecha(a.fecha)):'')+
       (a.quien?('<span style="font-weight:600;color:var(--text2)"> · '+_mEsc(a.quien)+'</span>'):'')+'</div>'+
-    '<div style="font-size:11px;color:var(--text2);line-height:1.45;margin-top:3px">'+_mEsc(a.texto)+'</div>'+
+    cuerpoHtml+
     _acAccionBtns(a, esRev)+
   '</div>';
+}
+
+// ── R12: COMPLETAR KM DE LLEGADA EN CHECKLIST SIN CERRAR (con referencia del turno siguiente) ──
+var _AC_CK_EDIT=null;
+function acAbrirCerrarChecklist(cam, fecha){
+  if(!_acPuedeCerrarKm()){ mostrarToast('Sin permiso para cerrar checklist.','error'); return; }
+  var cks=(typeof AC_CK!=='undefined'&&AC_CK?AC_CK:[]).filter(function(c){
+    return String(c.cam)===String(cam) && String(c.fecha||'').slice(0,10)===String(fecha);
+  });
+  var ck=cks.find(function(c){ return !(_acNum(c.km_entrada)>0); }) || cks[0] || null;
+  var kmS=ck?_acNum(ck.km_salida):null;
+  // Buscar el próximo km_salida posterior de esa misma unidad como techo de referencia
+  var sig=(typeof AC_CK!=='undefined'&&AC_CK?AC_CK:[]).filter(function(c){
+    return String(c.cam)===String(cam) && String(c.fecha||'').slice(0,10)>String(fecha) && _acNum(c.km_salida)>0;
+  }).sort(function(a,b){ return String(a.fecha).localeCompare(String(b.fecha)); })[0] || null;
+  var kmSig=sig?_acNum(sig.km_salida):null;
+  _AC_CK_EDIT={ id:ck?ck.id:null, cam:cam, fecha:fecha, turno:(ck&&ck.turno)||'diurno', kmS:kmS, kmSig:kmSig, obsAnt:(ck&&ck.observaciones)||'' };
+  var U=function(c){ return (typeof _lblUnidad==='function')?_lblUnidad(c):c; };
+  var refTxt='KM salida registrado: <b>'+(kmS!=null?_acFmt(kmS,0)+' km':'—')+'</b>'
+    +(kmSig!=null?(' · Próxima salida ('+formatFecha(sig.fecha)+'): <b>'+_acFmt(kmSig,0)+' km</b>'):'');
+  openModal('✏️ Cerrar KM faltante — '+U(cam),
+    '<div style="font-size:11px;color:var(--text2);margin-bottom:8px">Fecha: <b>'+formatFecha(fecha)+'</b>'+(ck&&ck.conductor?(' · Chofer: <b>'+_mEsc(ck.conductor)+'</b>'):'')+'</div>'+
+    '<div style="padding:7px 9px;border-radius:8px;background:var(--bg3);font-size:11px;margin-bottom:10px">'+refTxt+'</div>'+
+    '<div class="fg"><label>Kilometraje de entrada (llegada real)</label>'+
+      '<input class="fc" id="ac-ck-kme" type="number" step="1" min="'+(kmS||1)+'" placeholder="'+(kmSig!=null?('ej. '+kmSig):'Kilometraje al llegar')+'" value=""></div>'+
+    '<div class="fg"><label>Motivo / fuente del dato (obligatorio)</label>'+
+      '<input class="fc" id="ac-ck-mot" placeholder="Ej: Confirmado por GPS / odómetro del turno siguiente / chofer"></div>'+
+    '<div style="font-size:10px;color:var(--text3);margin-bottom:10px">ℹ️ Esto completa únicamente el kilometraje faltante para destrabar el cuadre. No inventa lectura de varilla.</div>'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end">'+
+      '<button type="button" class="btn btn-s" onclick="closeModal()">Cancelar</button>'+
+      '<button type="button" class="btn btn-g" onclick="acGuardarCerrarChecklist()">💾 Guardar y recalcular</button>'+
+    '</div>');
+}
+async function acGuardarCerrarChecklist(){
+  var ed=_AC_CK_EDIT; if(!ed)return;
+  var kmE=_acNum(gv('ac-ck-kme'));
+  var mot=String(gv('ac-ck-mot')||'').trim();
+  if(!(kmE>0)){ alert('Indique un kilometraje de entrada válido.'); return; }
+  if(ed.kmS!=null && kmE<ed.kmS){ alert('El kilometraje de entrada ('+_acFmt(kmE,0)+') no puede ser menor al de salida ('+_acFmt(ed.kmS,0)+').'); return; }
+  if(ed.kmS!=null && (kmE-ed.kmS)>1000){ alert('La diferencia ('+_acFmt(kmE-ed.kmS,0)+' km) supera 1.000 km en una sola jornada. Verifique el número.'); return; }
+  if(ed.kmSig!=null && kmE>ed.kmSig && !confirm('⚠️ El KM ingresado ('+_acFmt(kmE,0)+') supera la próxima salida registrada ('+_acFmt(ed.kmSig,0)+'). ¿Continuar igual?')) return;
+  if(mot.length<5){ alert('Indique brevemente de dónde salió el kilometraje (mínimo 5 caracteres).'); return; }
+  if(!(DB_READY&&supabase)){ mostrarToast('Sin conexión a la base de datos.','error'); return; }
+  var quien=(typeof SESION!=='undefined'&&SESION&&(SESION.nombre||SESION.usuario))||'Oficina';
+  var obsNueva=(ed.obsAnt?(ed.obsAnt+' | '):'')+'[Cierre KM oficina · '+quien+': '+mot+']';
+  var qUp=supabase.from('checklist').update({ km_entrada:kmE, observaciones:obsNueva });
+  if(ed.id) qUp=qUp.eq('id',ed.id);
+  else qUp=qUp.eq('cam',ed.cam).eq('fecha',ed.fecha);
+  var res=await qUp.select();
+  if(res.error){ mostrarToast('No se pudo cerrar el checklist: '+res.error.message,'error'); return; }
+  try{ audit('Cerrar KM checklist (auditoria)', ed.cam+' '+ed.fecha+' km_entrada='+kmE+' · '+mot); }catch(e){}
+  closeModal();
+  mostrarToast('✅ Kilometraje guardado — recalculando auditoría…','exito');
+  try{ await acBuscar(); }catch(e){}
+}
+
+// ── SURTIDAS INDIVIDUALES DE UNA JORNADA (para desplegar múltiples cargas en 1 clic) ──
+function _acSurtidasDeJornada(j){
+  var corte=AC_META.corteSurtidas||'', out=[];
+  var tLle=_acTs(j.llegadaAt);
+  (AC_SURTIDAS||[]).forEach(function(s){
+    if(s.anulada || s.validado_estado==='rechazado')return;
+    if(String(s.cam)!==String(j.cam))return;
+    var f=String(s.fecha||'').slice(0,10);
+    if(corte&&f<corte)return;
+    if(f!==String(j.fecha).slice(0,10))return;
+    if(j.turno && s.turno && String(s.turno)!==String(j.turno))return;
+    var esPost=false;
+    if(j.cargaPostFuera && tLle!=null){
+      var v=_acEntroDespuesDe(s, tLle+15*60*1000);
+      if(v==='si') esPost=true;
+      else if(v==null){ var tsS=_acTs(s.created_at); if(tsS!=null && tsS>tLle+15*60*1000) esPost=true; }
+    }
+    var orig=s.estacion_nombre||((typeof _surLbl==='function')?_surLbl(s.tanque):(s.tanque||'Surtida'));
+    out.push({ hora:s.hora||'', origen:orig, litros:_acNum(s.litros)||0, chofer:s.chofer||'', foto_url:s.foto_url||'', esPost:esPost });
+  });
+  if(!out.length){
+    (AC_GASOIL||[]).forEach(function(g){
+      if(String(g.cam)!==String(j.cam) || String(g.tipo_operacion||'')==='compra')return;
+      var f=String(g.f||'').slice(0,10);
+      if(corte&&f>=corte)return;
+      if(f!==String(j.fecha).slice(0,10))return;
+      out.push({ hora:'', origen:g.src||'Gasoil', litros:_acNum(g.lit)||0, chofer:'', foto_url:'', esPost:false });
+    });
+  }
+  return out;
+}
+
+// ── DIAGNÓSTICO EN ESPAÑOL LLANO PARA CADA FILA DEL CUADRE SEMANAL ──
+function _acDiagnosticoSemanal(x){
+  if(Math.abs(x.desvio)<=x.umbral) return '<span style="color:var(--green2)">✅ Dentro del margen</span>';
+  if(x.desvio<0){
+    var noc=-x.porNoches;
+    var pDia=x.porDias;
+    var partes=[];
+    if(noc<-30) partes.push('noches ('+_acFmt(noc,0)+' L)');
+    if(pDia<-30) partes.push('ruta ('+_acFmt(pDia,0)+' L)');
+    if(x.cargasCorridas<-30) partes.push('cargas corridas');
+    return '<span style="color:var(--yellow);font-weight:700">🟡 Faltan surtidas'+(partes.length?(': '+partes.join(' + ')):' por asentar')+'</span>';
+  }
+  return '<span style="color:var(--red);font-weight:700">🔴 Gastó +'+_acFmt(x.desvio,0)+' L sobre sus km — revisar</span>';
+}
+
+// ── FILTROS EN VIVO PARA DETALLE DÍA POR DÍA (sin cerrar el <details>) ──
+var AC_DET_FIL={ desde:'', hasta:'', cam:'', chofer:'', soloNov:false };
+function _acRenderDetalleFila(j, U){
+  var surs=_acSurtidasDeJornada(j);
+  var despHtml='—';
+  if(j.desp>0){
+    if(surs.length>=2 || (surs.length===1 && (surs[0].foto_url || surs[0].esPost))){
+      var subS=surs.map(function(s){
+        var fBtn=s.foto_url?' <button type="button" class="btn btn-s btn-xs" style="padding:0 4px;font-size:9px" data-u="'+_mEsc(s.foto_url)+'" onclick="verFotoPrivada(\'entregas\',this.getAttribute(\'data-u\'))">📷</button>':'';
+        return '<div style="font-size:9px;color:var(--text2);padding:2px 0;border-top:1px solid var(--bg3);text-align:left;white-space:nowrap">'+
+          (s.hora?('<b>'+_mEsc(s.hora)+'</b> · '):'')+_mEsc(s.origen)+' · <b>'+_acFmt(s.litros,1)+' L</b>'+
+          (s.esPost?' <span style="color:var(--amber)">(post-llegada)</span>':'')+fBtn+'</div>';
+      }).join('');
+      despHtml='<details style="display:inline-block;text-align:right">'+
+        '<summary style="cursor:pointer;list-style:none;color:var(--teal);font-weight:700;white-space:nowrap" title="Clic para desplegar surtidas">'+
+          _acFmt(j.desp,1)+(surs.length>1?(' ('+surs.length+')'):'')+' ▾</summary>'+
+        '<div style="margin-top:4px;padding:4px 6px;background:var(--bg2);border:1px solid var(--border);border-radius:6px">'+subS+'</div></details>';
+    } else {
+      despHtml=_acFmt(j.desp,1);
+    }
+  }
+  return '<tr>'+
+    '<td style="font-size:11px;white-space:nowrap">'+formatFecha(j.fecha)+(j.turno==='nocturno'?' <span style="font-size:9px;color:var(--amber)">🌙</span>':'')+'</td>'+
+    '<td style="font-size:11px;font-weight:700;white-space:nowrap">'+_mEsc(U(j.cam))+'</td>'+
+    '<td style="font-size:10px;color:var(--text2)">'+_mEsc(j.chofer||'—')+'</td>'+
+    '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(j.salidaCm!=null?(_acFmt(j.salidaCm,1)+' cm'):'—')+'</td>'+
+    '<td style="text-align:right;font-family:var(--m);font-size:11px">'+_acFmt(j.salida,1)+'</td>'+
+    '<td style="text-align:right;font-family:var(--m);font-size:11px">'+despHtml+
+      (j.devuelto>0?'<div style="font-size:9px;color:var(--teal);font-weight:700">↘ −'+_acFmt(j.devuelto,1)+' L a tanque</div>':'')+
+      (j.trasvaseNeto?'<div style="font-size:9px;color:var(--amber);font-weight:700">⇄ '+(j.trasvaseNeto>0?'+':'')+_acFmt(j.trasvaseNeto,1)+' L trasv.</div>':'')+
+    '</td>'+
+    '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(j.llegadaCm!=null?(_acFmt(j.llegadaCm,1)+' cm'):'—')+'</td>'+
+    '<td style="text-align:right;font-family:var(--m);font-size:11px">'+_acFmt(j.llegada,1)+'</td>'+
+    '<td style="text-align:right;font-family:var(--m);font-size:11px;font-weight:700">'+(j.noConf?'<span style="color:var(--red)">descartado</span>':_acFmt(j.consumo,1))+'</td>'+
+    '<td style="text-align:right;font-family:var(--m);font-size:11px">'+_acFmt(j.km)+'</td>'+
+    '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(j.rend!=null?_acFmt(j.rend,2):'—')+'</td>'+
+    '<td style="font-size:10px;white-space:nowrap">'+(j.noConf
+      ? ('<span style="color:var(--red);font-weight:700">⛔ falso</span> <a href="#" onclick="acNoConfiableQuitar(\''+_mEsc(j.cam)+'\',\''+j.fecha+'\',\''+_mEsc(j.noConf.momento||'salida')+'\',\''+_mEsc(j.turno||'diurno')+'\');return false;" style="color:var(--text3)">deshacer</a>')
+      : ('<a href="#" onclick="acNoConfiable(\''+_mEsc(j.cam)+'\',\''+j.fecha+'\',\''+_mEsc(j.turno||'diurno')+'\');return false;" style="color:var(--text3)">marcar falso</a>'))+
+    '</td></tr>';
+}
+function acFiltrarDetalle(limpiar){
+  if(limpiar){
+    AC_DET_FIL={ desde:'', hasta:'', cam:'', chofer:'', soloNov:false };
+    ['ac-df-des','ac-df-hta','ac-df-cam','ac-df-cho'].forEach(function(id){ var el=g(id); if(el)el.value=''; });
+    var chk=g('ac-df-nov'); if(chk)chk.checked=false;
+  } else {
+    AC_DET_FIL.desde=gv('ac-df-des')||'';
+    AC_DET_FIL.hasta=gv('ac-df-hta')||'';
+    AC_DET_FIL.cam=gv('ac-df-cam')||'';
+    AC_DET_FIL.chofer=gv('ac-df-cho')||'';
+    var chk2=g('ac-df-nov'); AC_DET_FIL.soloNov=!!(chk2&&chk2.checked);
+  }
+  var U=function(c){ return (typeof _lblUnidad==='function')?_lblUnidad(c):c; };
+  var all=(typeof AC_JORNADAS!=='undefined'&&AC_JORNADAS?AC_JORNADAS:[]).slice().sort(function(a,b){return String(b.fecha).localeCompare(String(a.fecha));});
+  var fil=all.filter(function(j){
+    var f=String(j.fecha||'').slice(0,10);
+    if(AC_DET_FIL.desde && f<AC_DET_FIL.desde)return false;
+    if(AC_DET_FIL.hasta && f>AC_DET_FIL.hasta)return false;
+    if(AC_DET_FIL.cam && String(j.cam)!==AC_DET_FIL.cam)return false;
+    if(AC_DET_FIL.chofer && String(j.chofer||'')!==AC_DET_FIL.chofer)return false;
+    if(AC_DET_FIL.soloNov){
+      var incomp=(j.salida==null||j.llegada==null||j.km==null||j.noConf||j.cargaImposible||j.rendImposible||(j.consumo!=null&&j.consumo<0));
+      if(!incomp)return false;
+    }
+    return true;
+  });
+  var sumKm=fil.reduce(function(s,j){return s+(j.km||0);},0);
+  var sumDesp=fil.reduce(function(s,j){return s+(j.desp||0);},0);
+  var cuad=fil.filter(function(j){return j.consumo!=null&&j.consumo>0&&j.km!=null&&j.km>0;});
+  var sumCons=fil.reduce(function(s,j){return s+(j.consumo!=null&&j.consumo>0?j.consumo:0);},0);
+  var kmC=cuad.reduce(function(s,j){return s+j.km;},0), consC=cuad.reduce(function(s,j){return s+j.consumo;},0);
+  var rProm=(kmC>0&&consC>0)?(kmC/consC):null;
+  var resEl=g('ac-det-resumen');
+  if(resEl){
+    resEl.innerHTML='Mostrando <b>'+fil.length+'</b> de '+all.length+' jornadas · Km: <b>'+_acFmt(sumKm,0)+'</b> · Surtido: <b>'+_acFmt(sumDesp,1)+' L</b> · Consumo: <b>'+_acFmt(sumCons,1)+' L</b>'+(rProm!=null?(' · Promedio: <b>'+_acFmt(rProm,2)+' km/L</b>'):'');
+  }
+  var tb=g('ac-det-tbody');
+  if(tb){
+    tb.innerHTML=fil.length?fil.map(function(j){return _acRenderDetalleFila(j,U);}).join(''):'<tr><td colspan="12" style="text-align:center;color:var(--text3);padding:12px">Sin jornadas con ese filtro.</td></tr>';
+  }
 }
 function _acRenderListaAgrupada(items, U, esRev){
   // Agrupar repeticiones de la misma regla + unidad (ej. 8 días sin medición → 1 sola fila desplegable)
@@ -5378,7 +5602,7 @@ function _acRender(){
       '<span style="font-size:10px;color:var(--text3);white-space:nowrap">Ver tabla ▾</span>'+
     '</summary><div style="margin-top:8px">'+_acLpvHtml(lpvData)+'</div></details>';
 
-  // 4d) Cuadre semanal detallado (lunes → domingo)
+  // 4d) Cuadre semanal detallado (lunes → domingo) con instructivo, 4 columnas que suman exacto y Diagnóstico
   var _malas=_semTodos.filter(function(x){ return Math.abs(x.desvio)>x.umbral; })
                       .sort(function(a,b){ return Math.abs(b.desvio)-Math.abs(a.desvio); });
   if(_semTodos.length){
@@ -5387,53 +5611,57 @@ function _acRender(){
         '<span>🗓️ Cuadre semanal detallado · <span style="color:'+(_malas.length?'var(--yellow)':'var(--green2)')+'">'+_malas.length+' de '+_semTodos.length+' semanas con desvío</span></span>'+
         '<span style="font-size:10px;color:var(--text3);white-space:nowrap">Ver semanas ▾</span>'+
       '</summary>'+
+      '<div style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--bg3);font-size:10px;color:var(--text2);line-height:1.5">'+
+        '<b>Cómo leer este cuadro:</b> compara el consumo real de la semana contra lo esperado por los km recorridos.<br>'+
+        '🟡 <b>Desvío negativo</b> (ej. −287 L) = faltan surtidas por registrar (mira si fue en <b>Días</b>=ruta o <b>Noches</b>=patio). '+
+        '🔴 <b>Desvío positivo</b> (ej. +120 L) = gastó más de lo esperado para sus km (revisar unidad o merma). '+
+        'Las 4 columnas (Días + Noches + Cargas corr. + Sin cuadrar) suman exacto el Desvío.</div>'+
       '<div style="overflow-x:auto;margin-top:8px"><table style="width:100%;border-collapse:collapse;font-size:11px">'+
-      '<thead><tr style="color:var(--text3);text-align:left"><th>SEMANA</th><th>UNIDAD</th><th style="text-align:right">KM</th><th style="text-align:right">CONSUMO</th><th style="text-align:right">ESPERADO</th><th style="text-align:right">DESVÍO</th><th style="text-align:right">DÍAS</th><th style="text-align:right">NOCHES</th></tr></thead><tbody>'+
+      '<thead><tr style="color:var(--text3);text-align:left"><th>SEMANA</th><th>UNIDAD</th><th style="text-align:right">KM</th><th style="text-align:right">CONSUMO</th><th style="text-align:right">ESPERADO</th><th style="text-align:right">DESVÍO</th><th style="text-align:right">DÍAS</th><th style="text-align:right">NOCHES</th><th style="text-align:right">CARGAS CORR.</th><th style="text-align:right">SIN CUADRAR</th><th>DIAGNÓSTICO</th></tr></thead><tbody>'+
       (_malas.length?_malas.slice(0,20):_semTodos.slice(0,10)).map(function(x){
         var sg=function(v){ return (v>0?'+':'')+_acFmt(v,0); };
         return '<tr><td style="font-family:var(--m);font-size:10px;white-space:nowrap">'+formatFecha(x.semana)+'</td>'+
-          '<td style="font-weight:700">'+_mEsc(U(x.cam))+'</td>'+
+          '<td style="font-weight:700;white-space:nowrap">'+_mEsc(U(x.cam))+'</td>'+
           '<td style="text-align:right;font-family:var(--m)">'+_acFmt(x.km,0)+'</td>'+
           '<td style="text-align:right;font-family:var(--m)">'+_acFmt(x.consumo,1)+' L</td>'+
           '<td style="text-align:right;font-family:var(--m);color:var(--text3)">'+_acFmt(x.espera,0)+' L</td>'+
           '<td style="text-align:right;font-family:var(--m);font-weight:700;color:'+(x.desvio<0?'var(--yellow)':'var(--red)')+'">'+sg(x.desvio)+' L</td>'+
           '<td style="text-align:right;font-family:var(--m);color:var(--text2)">'+sg(x.porDias)+'</td>'+
-          '<td style="text-align:right;font-family:var(--m);color:var(--text2)">'+sg(-x.porNoches)+'</td></tr>';
+          '<td style="text-align:right;font-family:var(--m);color:var(--text2)">'+sg(-x.porNoches)+'</td>'+
+          '<td style="text-align:right;font-family:var(--m);color:var(--text2)">'+(x.cargasCorridas?sg(x.cargasCorridas):'—')+'</td>'+
+          '<td style="text-align:right;font-family:var(--m);color:var(--text3)">'+(x.diasSinCuadrar?(x.diasSinCuadrar+'d ('+sg(x.resto)+')'):'—')+'</td>'+
+          '<td style="font-size:10px;white-space:nowrap">'+_acDiagnosticoSemanal(x)+'</td></tr>';
       }).join('')+'</tbody></table></div></details>';
   }
 
-  // 4e) Detalle día por día (cerrado por defecto)
-  var det=J.slice().sort(function(a,b){return String(b.fecha).localeCompare(String(a.fecha));}).map(function(j){
-    return '<tr>'+
-      '<td style="font-size:11px;white-space:nowrap">'+formatFecha(j.fecha)+'</td>'+
-      '<td style="font-size:11px;font-weight:700">'+_mEsc(U(j.cam))+'</td>'+
-      '<td style="font-size:10px;color:var(--text2)">'+_mEsc(j.chofer||'—')+'</td>'+
-      '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(j.salidaCm!=null?(_acFmt(j.salidaCm,1)+' cm'):'—')+'</td>'+
-      '<td style="text-align:right;font-family:var(--m);font-size:11px">'+_acFmt(j.salida,1)+'</td>'+
-      '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(j.desp>0?_acFmt(j.desp,1):'—')+
-        (j.devuelto>0?'<div style="font-size:9px;color:var(--teal);font-weight:700">↘ −'+_acFmt(j.devuelto,1)+' L a tanque</div>':'')+
-        (j.trasvaseNeto?'<div style="font-size:9px;color:var(--amber);font-weight:700">⇄ '+(j.trasvaseNeto>0?'+':'')+_acFmt(j.trasvaseNeto,1)+' L trasv.</div>':'')+
-      '</td>'+
-      '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(j.llegadaCm!=null?(_acFmt(j.llegadaCm,1)+' cm'):'—')+'</td>'+
-      '<td style="text-align:right;font-family:var(--m);font-size:11px">'+_acFmt(j.llegada,1)+'</td>'+
-      '<td style="text-align:right;font-family:var(--m);font-size:11px;font-weight:700">'+(j.noConf?'<span style="color:var(--red)">descartado</span>':_acFmt(j.consumo,1))+'</td>'+
-      '<td style="text-align:right;font-family:var(--m);font-size:11px">'+_acFmt(j.km)+'</td>'+
-      '<td style="text-align:right;font-family:var(--m);font-size:11px">'+(j.rend!=null?_acFmt(j.rend,2):'—')+'</td>'+
-      '<td style="font-size:10px;white-space:nowrap">'+(j.noConf
-        ? ('<span style="color:var(--red);font-weight:700">⛔ falso</span> <a href="#" onclick="acNoConfiableQuitar(\''+_mEsc(j.cam)+'\',\''+j.fecha+'\',\''+_mEsc(j.noConf.momento||'salida')+'\',\''+_mEsc(j.turno||'diurno')+'\');return false;" style="color:var(--text3)">deshacer</a>')
-        : ('<a href="#" onclick="acNoConfiable(\''+_mEsc(j.cam)+'\',\''+j.fecha+'\',\''+_mEsc(j.turno||'diurno')+'\');return false;" style="color:var(--text3)">marcar falso</a>'))+
-      '</td></tr>';
-  }).join('');
+  // 4e) Detalle día por día con filtros (Fecha, Unidad, Chofer, Solo novedades) + subtotales vivos + surtidas desplegables
+  var camsDet=Array.from(new Set(J.map(function(j){return j.cam;}).filter(Boolean))).sort();
+  var chofDet=Array.from(new Set(J.map(function(j){return j.chofer;}).filter(Boolean))).sort();
+  var detIni=J.slice().sort(function(a,b){return String(b.fecha).localeCompare(String(a.fecha));});
+  var sumKm0=detIni.reduce(function(s,j){return s+(j.km||0);},0);
+  var sumDesp0=detIni.reduce(function(s,j){return s+(j.desp||0);},0);
+  var sumCons0=detIni.reduce(function(s,j){return s+(j.consumo!=null&&j.consumo>0?j.consumo:0);},0);
   html+='<details class="card" style="padding:8px 12px">'+
     '<summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:700">'+
-      '<span>📋 Detalle día por día ('+J.length+' jornadas)</span>'+
+      '<span>📋 Detalle día por día ('+J.length+' jornadas · filtros por fecha, unidad y chofer)</span>'+
       '<span style="font-size:10px;color:var(--text3);white-space:nowrap">Ver tabla ▾</span>'+
     '</summary>'+
-    '<div class="tw" style="margin-top:8px"><table><thead><tr><th>Fecha</th><th>Unidad</th><th>Chofer</th>'+
+    '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px;padding:7px 8px;background:var(--bg3);border-radius:8px">'+
+      '<input type="date" id="ac-df-des" class="fc" style="width:auto;padding:3px 6px;font-size:11px;height:28px" value="'+_mEsc(AC_DET_FIL.desde||'')+'" onchange="acFiltrarDetalle()" title="Desde">'+
+      '<input type="date" id="ac-df-hta" class="fc" style="width:auto;padding:3px 6px;font-size:11px;height:28px" value="'+_mEsc(AC_DET_FIL.hasta||'')+'" onchange="acFiltrarDetalle()" title="Hasta">'+
+      '<select id="ac-df-cam" class="fc" style="width:auto;min-width:110px;padding:3px 6px;font-size:11px;height:28px" onchange="acFiltrarDetalle()">'+
+        '<option value="">Todas las unidades</option>'+camsDet.map(function(c){return '<option value="'+_mEsc(c)+'"'+(AC_DET_FIL.cam===c?' selected':'')+'>'+_mEsc(U(c))+'</option>';}).join('')+'</select>'+
+      '<select id="ac-df-cho" class="fc" style="width:auto;min-width:120px;padding:3px 6px;font-size:11px;height:28px" onchange="acFiltrarDetalle()">'+
+        '<option value="">Todos los choferes</option>'+chofDet.map(function(c){return '<option value="'+_mEsc(c)+'"'+(AC_DET_FIL.chofer===c?' selected':'')+'>'+_mEsc(c)+'</option>';}).join('')+'</select>'+
+      '<label style="display:flex;align-items:center;gap:4px;font-size:11px;color:var(--text2);cursor:pointer"><input type="checkbox" id="ac-df-nov"'+(AC_DET_FIL.soloNov?' checked':'')+' onchange="acFiltrarDetalle()"> Solo con novedad</label>'+
+      '<button type="button" class="btn btn-s btn-xs" onclick="acFiltrarDetalle(true)">Limpiar</button>'+
+    '</div>'+
+    '<div id="ac-det-resumen" style="font-size:11px;color:var(--text2);margin:6px 0">Mostrando <b>'+detIni.length+'</b> de '+detIni.length+' jornadas · Km: <b>'+_acFmt(sumKm0,0)+'</b> · Surtido: <b>'+_acFmt(sumDesp0,1)+' L</b> · Consumo: <b>'+_acFmt(sumCons0,1)+' L</b>'+(rendFlota!=null?(' · Promedio: <b>'+_acFmt(rendFlota,2)+' km/L</b>'):'')+'</div>'+
+    '<div class="tw"><table><thead><tr><th>Fecha</th><th>Unidad</th><th>Chofer</th>'+
     '<th style="text-align:right">Regla sal.</th><th style="text-align:right">L salida</th><th style="text-align:right">Despacho</th>'+
     '<th style="text-align:right">Regla lleg.</th><th style="text-align:right">L llegada</th>'+
     '<th style="text-align:right">Consumo</th><th style="text-align:right">Km</th><th style="text-align:right">Km/L</th><th></th>'+
-    '</tr></thead><tbody>'+(det||'<tr><td colspan="12" style="text-align:center;color:var(--text3);padding:12px">Sin jornadas en el período</td></tr>')+'</tbody></table></div></details>';
+    '</tr></thead><tbody id="ac-det-tbody">'+(detIni.length?detIni.map(function(j){return _acRenderDetalleFila(j,U);}).join(''):'<tr><td colspan="12" style="text-align:center;color:var(--text3);padding:12px">Sin jornadas en el período</td></tr>')+'</tbody></table></div></details>';
 
   cont.innerHTML=html;
 }

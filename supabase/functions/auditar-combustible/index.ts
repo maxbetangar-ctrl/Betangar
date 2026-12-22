@@ -103,7 +103,7 @@ Deno.serve(async (req) => {
     sb.from('combustible_tanques_config').select('*'),
     sb.from('combustible_mediciones').select('*').gte('fecha', desdeVent).lte('fecha', fecha),
     sb.from('gasoil').select('*').gte('f', desdeVent).lte('f', fecha),
-    sb.from('checklist').select('fecha,cam,conductor,km_salida,km_entrada').gte('fecha', desdeVent).lte('fecha', fecha),
+    sb.from('checklist').select('fecha,cam,turno,conductor,km_salida,km_entrada').gte('fecha', desdeVent).lte('fecha', fecha),
     sb.from('empleados').select('nombre,whatsapp,tel,activo,cargo'),
     sb.from('configuracion').select('valor').eq('clave', 'whatsapp').maybeSingle(),
     sb.from('alertas_log').select('alert_key').like('alert_key', 'comb_%'),
@@ -291,7 +291,7 @@ Deno.serve(async (req) => {
     });
     return [...new Set([...delRoster, ...delCargo])].filter(Boolean);
   };
-  const jefes = [...new Set([...telsRol(['mecanica', 'operativo', 'socios'])])];
+  const jefes = [...new Set([...telsRol(['admin', 'mecanica', 'operativo'])])];
 
   // ── A QUIÉN LE LLEGA LA PREGUNTA DE LA MAÑANA (R14) ────────────────────────────────────────────
   // Máximo (06/11/2026): «en el caso de betangar le avisas a gladys y alejandra, pero en las otras
@@ -445,14 +445,15 @@ Deno.serve(async (req) => {
 
   const AVISAR_SUSTRACCION = aforoOk && examenOk && interruptor && !dosFalsas;
 
-  // ── DEDUPE: una sola medición por unidad+fecha+momento, la ÚLTIMA por created_at ──
-  // Si el chofer volvió a cargar es porque está corrigiendo. Antes se colapsaban solo las idénticas
-  // y dos alturas distintas quedaban las dos, ensuciando el cuadre del día siguiente.
+  // ── DEDUPE: una sola medición por unidad+fecha+momento+turno, la ÚLTIMA por created_at ──
+  // Incluir `turno` evita que un día de doble turno (diurno + nocturno) se marque falsamente como
+  // «medición duplicada/corregida» y permite auditar el relevo diurno → nocturno del mismo día.
+  const turnoDe = (m: any): string => (String(m?.turno || 'diurno').toLowerCase() === 'nocturno' ? 'nocturno' : 'diurno');
   const porMomento: Record<string, any[]> = {};
   (med.data || []).slice()
     .sort((a: any, b: any) => String(a.created_at || '').localeCompare(String(b.created_at || '')))
     .forEach((m: any) => {
-      const k = [m.vehiculo_id, String(m.fecha).slice(0, 10), m.momento].join('|');
+      const k = [m.vehiculo_id, String(m.fecha).slice(0, 10), m.momento, turnoDe(m)].join('|');
       (porMomento[k] = porMomento[k] || []).push(m);
     });
   const medUnica: any[] = [];
@@ -713,24 +714,27 @@ Deno.serve(async (req) => {
 
 
   for (const u of unidades.concat(ckDia.map((c: any) => String(c.cam)).filter((x) => !unidades.includes(x)))) {
-    const ms = delDia.filter((m: any) => String(m.vehiculo_id) === u);
-    const sal = ms.find((m: any) => String(m.momento) === 'salida');
-    const lle = ms.find((m: any) => String(m.momento) === 'llegada');
-    const c = ckDia.find((x: any) => String(x.cam) === u);
-    const chofer = String(c?.conductor || sal?.registrado_por || lle?.registrado_por || '').trim();
-    const kmS = km(c?.km_salida), kmE = km(c?.km_entrada);
-    const trabajo = kmS != null && kmE != null && kmE > kmS;
+    const msU = delDia.filter((m: any) => String(m.vehiculo_id) === u);
+    const ckU = ckDia.filter((x: any) => String(x.cam) === u);
+    const turnosSet = new Set<string>();
+    msU.forEach((m: any) => turnosSet.add(turnoDe(m)));
+    ckU.forEach((c: any) => turnosSet.add(turnoDe(c)));
+    const turnosU = [...turnosSet].sort((a, b) => (a === 'diurno' ? -1 : b === 'diurno' ? 1 : 0));
+    if (!turnosU.length) turnosU.push('diurno');
 
-    // ⛔ EL DUPLICADO NO ES CULPA DEL CHOFER Y ÉL NO PUEDE ARREGLARLO (2026-07-31).
-    // Iba en `errores`, o sea que se le mandaba por WhatsApp "tu medición quedó cargada N veces"
-    // todos los días. Pero él no puede borrar una fila, y sobre todo: las filas repetidas las hacía
-    // la app (insert sin upsert + dos pasadas simultáneas de la cola; JAC-B002 llegó a meter tres
-    // filas en 211 milésimas de segundo). Se arregló en la base con un UNIQUE y en la PWA con
-    // upsert. Esto queda como HALLAZGO para los jefes: si vuelve a aparecer, es la app otra vez.
     if (dupPorUnidad[u]) {
       const det = Object.keys(dupPorUnidad[u]).map((mo) => `${dupPorUnidad[u][mo]} de ${mo}`).join(' y ');
       hallazgos.push({ u, tipo: 'R14', txt: `quedaron ${det} — la misma medición cargada más de una vez. Se usa la última; no hay que reclamarle nada al chofer, es la app repitiendo el envío.` });
     }
+
+    for (const turno of turnosU) {
+    const ms = msU.filter((m: any) => turnoDe(m) === turno);
+    const sal = ms.find((m: any) => String(m.momento) === 'salida');
+    const lle = ms.find((m: any) => String(m.momento) === 'llegada');
+    const c = ckU.find((x: any) => turnoDe(x) === turno) || (turno === 'diurno' ? ckU.find((x: any) => !x.turno) : undefined);
+    const chofer = String(c?.conductor || sal?.registrado_por || lle?.registrado_por || '').trim();
+    const kmS = km(c?.km_salida), kmE = km(c?.km_entrada);
+    const trabajo = kmS != null && kmE != null && kmE > kmS;
     // ── R15 · LA SURTIDA NO CABE EN EL TANQUE ───────────────────────────────────────────────────
     // Pedido de Máximo (2026-08-18) después del caso de Samuel: "¿hay un motor que haga esa misma
     // evaluación con cada surtida?". La evaluación que él hizo a mano fue litros surtidos contra el
@@ -848,17 +852,24 @@ Deno.serve(async (req) => {
     // Para poder hablar de FALTANTE tienen que ser verdad TODAS: días consecutivos · el odómetro
     // dice que no rodó · las dos lecturas válidas y sin corrección encima · sin despacho · fuera
     // de 2·TOL. Si el odómetro avanzó, no se habla de merma: se avisa que rodó sin registrarse.
-    // La ULTIMA llegada anterior dentro de la ventana. Con dias consecutivos da lo mismo que
-    // antes; con un fin de semana de por medio es la unica forma de ver el tramo.
-    const lleAyer = medUnica
+    // La ULTIMA llegada anterior dentro de la ventana: si es turno nocturno, primero mira la llegada
+    // DIURNA del mismo día (relevo entre turnos); si no, la última llegada de días previos.
+    const lleMismoDiaDiurno = (turno === 'nocturno')
+      ? medUnica.find((m: any) => String(m.vehiculo_id) === u && String(m.momento) === 'llegada'
+          && String(m.fecha).slice(0, 10) === fecha && turnoDe(m) === 'diurno')
+      : undefined;
+    const lleAyer = lleMismoDiaDiurno || medUnica
       .filter((m: any) => String(m.vehiculo_id) === u && String(m.momento) === 'llegada'
                        && String(m.fecha).slice(0, 10) < fecha && String(m.fecha).slice(0, 10) >= desdeVent)
-      .sort((x: any, y: any) => String(x.fecha).localeCompare(String(y.fecha)))
+      .sort((x: any, y: any) => String(x.fecha).localeCompare(String(y.fecha))
+        || (turnoDe(x) === 'diurno' ? -1 : 1)
+        || String(x.created_at || '').localeCompare(String(y.created_at || '')))
       .pop();
-    // ⚠️ El km y las cargas se leen del DIA DE ESA LLEGADA, no de `previo`: con un hueco de
-    //    varios dias, mirar `previo` seria mirar un dia en el que no paso nada.
     const previoN = lleAyer ? String(lleAyer.fecha).slice(0, 10) : previo;
-    const kmEayer = km((ck.data || []).find((x: any) => String(x.cam) === u && String(x.fecha).slice(0, 10) === previoN)?.km_entrada);
+    const prevTurno = lleAyer ? turnoDe(lleAyer) : 'diurno';
+    const ckPrevMatch = (ck.data || []).find((x: any) => String(x.cam) === u && String(x.fecha).slice(0, 10) === previoN && turnoDe(x) === prevTurno)
+      || (ck.data || []).find((x: any) => String(x.cam) === u && String(x.fecha).slice(0, 10) === previoN);
+    const kmEayer = km(ckPrevMatch?.km_entrada);
 
     // ⛔ EL PISO SALE DE LOS DATOS, NO DE UN NÚMERO REDONDO. Estaba en 1 km y reportaba al jefe
     //    movimientos de patio: el 06/11 salió «una unidad: son 10 km hechos sin planilla ni checklist»,
@@ -889,9 +900,10 @@ Deno.serve(async (req) => {
     const _saltoImposible = (kmEayer != null && kmS != null && (kmS - kmEayer) > KM_DIA_IMPOSIBLE);
     const _diasHueco = lleAyer
       ? Math.round((new Date(fecha + 'T12:00:00Z').getTime() - new Date(previoN + 'T12:00:00Z').getTime()) / 86400000) : 0;
-    if (!_saltoImposible && sal && lleAyer && _diasHueco >= 1 && _diasHueco <= NOCHE_DIAS_MAX && kmEayer != null && kmS != null
+    const _esRelevoMismoDia = (_diasHueco === 0 && turno === 'nocturno' && prevTurno === 'diurno');
+    if (!_saltoImposible && sal && lleAyer && ((_diasHueco >= 1 && _diasHueco <= NOCHE_DIAS_MAX) || _esRelevoMismoDia) && kmEayer != null && kmS != null
                && alturaOk(tqDe(sal), sal.altura_cm) && alturaOk(tqDe(lleAyer), lleAyer.altura_cm)
-               && !corregidas.has([u, fecha, 'salida'].join('|')) && !corregidas.has([u, previoN, 'llegada'].join('|'))) {
+               && !corregidas.has([u, fecha, 'salida', turno].join('|')) && !corregidas.has([u, previoN, 'llegada', prevTurno].join('|'))) {
       const a = cubicar(tqDe(sal), sal.altura_cm), b = cubicar(tqDe(lleAyer), lleAyer.altura_cm);
       // ── LA CARGA DE «ESA NOCHE» NO SE PUEDE SABER, Y HABÍA QUE DEJAR DE FINGIR QUE SÍ ──────
       // Una surtida declara una FECHA, no una hora. Antes esto restaba la carga ubicándola con
@@ -950,13 +962,13 @@ Deno.serve(async (req) => {
         // la noche, los dos litrajes y la tolerancia porque R14 PREGUNTA, y una pregunta sin el
         // dato concreto no se puede contestar. 23 noches así quedaron sin respuesta cuando esto
         // salía nada más como un total sumado (medido 06/11/2026: 3.339 L).
-        else if (d > umbralSobra) entraron.push({ u, litros: d, noche: previoN, manana: fecha, tol: umbralSobra, antes: b, ahora: a });
+        else if (d > umbralSobra) entraron.push({ u, litros: d, noche: previoN, manana: fecha, turnoSal: turno, relevo: _esRelevoMismoDia, tol: umbralSobra, antes: b, ahora: a });
       }
     }
 
     // Llegó con MÁS de lo que salió: cargó durante el día y no quedó asentado.
     if (sal && lle && alturaOk(tqDe(sal), sal.altura_cm) && alturaOk(tqDe(lle), lle.altura_cm)
-        && !corregidas.has([u, fecha, 'salida'].join('|')) && !corregidas.has([u, fecha, 'llegada'].join('|'))) {
+        && !corregidas.has([u, fecha, 'salida', turno].join('|')) && !corregidas.has([u, fecha, 'llegada', turno].join('|'))) {
       const s2 = cubicar(tqDe(sal), sal.altura_cm), l2 = cubicar(tqDe(lle), lle.altura_cm);
       const desp2Total = entradas(u, fecha, fecha, true);   // por la FECHA declarada, no por el sello
       // Lo asentado DESPUÉS de la llegada sale del cuadre del día (ver `despDelCuadre`). 15 min de
@@ -971,6 +983,7 @@ Deno.serve(async (req) => {
         if (consumo < -2 * tol(tqDe(sal), sal.altura_cm, lle.altura_cm, desp2)) entraron.push({ u, litros: Math.abs(consumo), dia: fecha });
       }
     }
+    } // fin for turno
   }
 
   // Lo que entró MIENTRAS EL CAMIÓN ANDABA se dice UNA vez y junto: el problema no es cada camión,
@@ -1052,37 +1065,38 @@ Deno.serve(async (req) => {
   //    que su R14 habla de la noche de ANTEAYER: si también preguntara, cada mañana saldrían DOS
   //    preguntas y una de las dos sería un día vieja. La corrida normal sí ANOTA en sombra (arriba),
   //    que es la red por si una salida se registra tarde y la pregunta de las 8 no la alcanzó.
-  const keyNoche = `comb_noche_${fecha}`;
-  if (soloNoche && entraronNoche.length && !yaEnviado.has(keyNoche) && avisoManana.length) {
-    const totN = entraronNoche.reduce((s: number, x: any) => s + (x.litros || 0), 0);
-    const lista = entraronNoche
-      .map((x: any) => `• ${x.u}: quedó con ${fmt(x.antes)} L y amaneció con ${fmt(x.ahora)} L — entraron ${fmt(x.litros)} L`)
+  // Sellar R14 POR UNIDAD + TRAMO (no una llave global del día): permite correr un segundo barrido
+  // a media mañana (10:35 AM VE) para atrapar camiones que salieron después de las 08:07 AM sin
+  // repetir nunca a las unidades ya notificadas.
+  const keyNocheGlobal = `comb_noche_${fecha}`;
+  const keyNocheDe = (x: any) => `comb_noche_${fecha}_${x.u}_${x.turnoSal || 'diurno'}`;
+  const pendNocheEnv = entraronNoche.filter((x: any) => !yaEnviado.has(keyNocheGlobal) && !yaEnviado.has(keyNocheDe(x)));
+  if (soloNoche && pendNocheEnv.length && avisoManana.length) {
+    const totN = pendNocheEnv.reduce((s: number, x: any) => s + (x.litros || 0), 0);
+    const lista = pendNocheEnv
+      .map((x: any) => `• ${x.u}${x.relevo ? ' (relevo de turno)' : ''}: quedó con ${fmt(x.antes)} L y amaneció con ${fmt(x.ahora)} L — entraron ${fmt(x.litros)} L`)
       .join('\n');
-    const unaOVarias = entraronNoche.length === 1 ? 'una unidad amaneció' : `${entraronNoche.length} unidades amanecieron`;
-    // ⛔ "Anoche" solo si la mañana auditada ES hoy. Corrido sobre un día viejo (?fecha=) decir
-    //    "anoche" manda a buscar en la noche equivocada, y el que contesta no tiene cómo saberlo.
+    const unaOVarias = pendNocheEnv.length === 1 ? 'una unidad amaneció' : `${pendNocheEnv.length} unidades amanecieron`;
     const esHoy = fecha === hoyVE;
-    const cuando = esHoy ? 'Anoche' : `La noche del ${fmtFecha(entraronNoche[0].noche)}`;
+    const cuando = esHoy ? 'Anoche' : `La noche del ${fmtFecha(pendNocheEnv[0].noche)}`;
     const salioEl = esHoy ? 'la salida de hoy' : `la salida del ${fmtFecha(fecha)}`;
     const saludo = esHoy ? 'Buenos días. ' : '';
     const msg = `⛽ ${saludo}${cuando} ${unaOVarias} con más combustible del que dejó\n\n` +
       `${lista}\n\n` +
-      `Son unos ${fmt(totN)} L que entraron entre la llegada del ${fmtFecha(entraronNoche[0].noche)} y ${salioEl}, ` +
-      `y en el sistema no figura ninguna carga asentada esa noche. La diferencia pasa lo que puede explicar la lectura de la regla.\n\n` +
-      `¿Se le cargó a ${entraronNoche.length === 1 ? 'esa unidad' : 'alguna de esas unidades'} anoche? ` +
+      `Son unos ${fmt(totN)} L que entraron entre la llegada del ${fmtFecha(pendNocheEnv[0].noche)} y ${salioEl}, ` +
+      `y en el sistema no figura ninguna carga asentada. La diferencia pasa lo que puede explicar la lectura de la regla.\n\n` +
+      `¿Se le cargó a ${pendNocheEnv.length === 1 ? 'esa unidad' : 'alguna de esas unidades'}? ` +
       `Si fue en estación o del galpón, hay que asentar la surtida: sin eso el consumo del día siguiente sale mal ` +
       `y ese gasto no entra en la Utilidad Real. Si no se le cargó a ninguna, conviene volver a pasar la regla a esos tanques.\n\n` +
       `No es un reclamo a nadie: de noche el camión está en el patio. Es un registro que falta.\n` +
       `Queda anotado en Combustible → Auditoría → Modo sombra para marcarlo cuando se sepa.`;
     avisoManana.forEach((t) => filas.push({ telefono: t, mensaje: msg, tipo: 'auditoria', programado_para: aLasOchoDeSuManana(t) }));
-    marcar.push(keyNoche);
+    pendNocheEnv.forEach((x: any) => marcar.push(keyNocheDe(x)));
   }
-  // La respuesta dice por qué NO salió, que es la mitad que se necesita cuando no sale: sin esto,
-  // "0 avisos" se lee igual con 0 noches que con 0 destinatarios cargados.
   if (soloNoche) {
     const motivo = entraronNoche.length === 0 ? 'ninguna unidad amaneció con más'
                  : !avisoManana.length ? '⛔ hay noches para preguntar pero NO hay destinatarios: cargá la clave `aud_comb_aviso_manana` o el rol operativo/mecanica en el roster'
-                 : yaEnviado.has(keyNoche) ? 'ya se preguntó hoy' : null;
+                 : !pendNocheEnv.length ? 'todas las unidades ya fueron notificadas hoy' : null;
     if (dry || !filas.length) return json({ ok: true, modo: 'manana', dry, fecha, amanecio_con_mas: entraronNoche.length,
       aviso_manana_a: avisoManana.length, encolaria: filas.length, motivo, muestra: filas, detalle: { entraronNoche } });
     const insN = await sb.from('cola_mensajes').insert(filas);
