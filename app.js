@@ -5119,11 +5119,37 @@ function _acRender(){
 
   var html='';
 
-  // ── 1) CABECERA EJECUTIVA: 4 KPIs cortos + 1 cintillo de confiabilidad/límite de varilla ──
-  html+='<div class="g4" style="margin-bottom:8px">'+
-    _acCard('Consumo y costo',
+  // ── 1) CINTILLO DE CONFIABILIDAD (1 línea arriba de los KPIs, desplegable bajo demanda) ──
+  var margen_=(pdK_.margenPeriodo!=null)?(' · margen del método ±'+_acFmt(pdK_.margenPeriodo,0)+' L'):'';
+  var pisoResumen=(pdK_.piso!=null)
+    ? (' · Sensibilidad varilla: >'+_acFmt(pdK_.piso,0)+' L/día'+(pdK_.pctCiegas!=null?(' ('+pdK_.pctCiegas+'% días ciegos)'):''))
+    : '';
+  html+='<details class="card" style="margin-bottom:8px;padding:8px 12px;border-left:3px solid '+(cfVerde_?'var(--green)':'var(--yellow)')+'">'+
+    '<summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px">'+
+      '<span>🎯 <b>¿Cuánto se le puede creer a estos números hoy? '+cf_.ok+' de '+cf_.total+'</b>'+pisoResumen+'</span>'+
+      '<span style="color:var(--text3);white-space:nowrap">Ver método ▾</span>'+
+    '</summary>'+
+    '<div style="margin-top:8px">'+
+      '<div style="font-size:10px;color:var(--text3);margin-bottom:6px">No es un puntaje: es una lista de cosas comprobables de a una.</div>'+
+      cf_.cond.map(function(x){
+        return '<div style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-top:1px solid var(--bg3)">'+
+          '<div style="font-size:12px">'+(x.ok?'✅':'⚠️')+'</div>'+
+          '<div style="flex:1;min-width:0;font-size:11px"><b>'+x.titulo+'</b> '+
+            '<span style="font-family:var(--m);font-weight:800;color:'+(x.ok?'var(--green)':'var(--yellow)')+'">'+x.cifra+'</span>'+
+            '<div style="font-size:10px;color:var(--text3)">'+x.detalle+(x.ok?'':(' — ▶️ '+x.falta))+'</div>'+
+          '</div></div>';
+      }).join('')+
+      (pdK_.piso!=null
+        ? ('<div style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--bg3);font-size:11px;color:var(--text2);line-height:1.5">'+
+           '⚖️ <b>Hasta dónde ve esta auditoría:</b> debajo de <b>'+_acFmt(pdK_.piso,1)+' L</b> por jornada <b>no se ve nada</b>, porque la varilla en centímetros enteros no lo distingue. Leer al medio centímetro reduce este piso a la mitad.</div>')
+        : '')+
+    '</div></details>';
+
+  // ── 2) 4 KPIs EJECUTIVOS CORTOS ──
+  html+='<div class="g4" style="margin-bottom:10px">'+
+    _acCard('Consumo del período',
       costoTot!=null?('$'+_acFmt(costoTot,2)):(_acFmt(totCons,0)+' L'),
-      _acFmt(totCons,0)+' L'+(costoKm!=null?(' · $'+_acFmt(costoKm,3)+'/km'):'')+(rendFlota!=null?(' · '+_acFmt(rendFlota,2)+' km/L'):''))+
+      _acFmt(totCons,0)+' L'+margen_+(costoKm!=null?(' · $'+_acFmt(costoKm,3)+'/km'):'')+(rendFlota!=null?(' · '+_acFmt(rendFlota,2)+' km/L'):''))+
     _acCard('Litros que FALTAN',
       _acFmt(litrosFaltan,0)+' L',
       (litrosFaltan>0&&costoL>0)?('≈ $'+_acFmt(litrosFaltan*costoL,2)+' sin justificar'):'Sin faltantes graves activos',
@@ -5137,30 +5163,6 @@ function _acRender(){
       completas+' de '+J.length+' jornadas completas',
       pctAud>=90?'var(--green)':'var(--yellow)')+
   '</div>';
-
-  // Cintillo de 1 línea siempre visible (evita falsa sensación de seguridad con 0 alertas, sin muro de texto)
-  var pisoResumen=(pdK_.piso!=null)
-    ? (' · Sensibilidad varilla: >'+_acFmt(pdK_.piso,0)+' L/día'+(pdK_.pctCiegas!=null?(' ('+pdK_.pctCiegas+'% días ciegos)'):''))
-    : '';
-  html+='<details class="card" style="margin-bottom:10px;padding:8px 12px;border-left:3px solid '+(cfVerde_?'var(--green)':'var(--yellow)')+'">'+
-    '<summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:11px">'+
-      '<span>🎯 <b>Confiabilidad: '+cf_.ok+' de '+cf_.total+' condiciones</b>'+pisoResumen+'</span>'+
-      '<span style="color:var(--text3);white-space:nowrap">Ver método ▾</span>'+
-    '</summary>'+
-    '<div style="margin-top:10px">'+
-      cf_.cond.map(function(x){
-        return '<div style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-top:1px solid var(--bg3)">'+
-          '<div style="font-size:12px">'+(x.ok?'✅':'⚠️')+'</div>'+
-          '<div style="flex:1;min-width:0;font-size:11px"><b>'+x.titulo+'</b> '+
-            '<span style="font-family:var(--m);font-weight:800;color:'+(x.ok?'var(--green)':'var(--yellow)')+'">'+x.cifra+'</span>'+
-            '<div style="font-size:10px;color:var(--text3)">'+x.detalle+(x.ok?'':(' — ▶️ '+x.falta))+'</div>'+
-          '</div></div>';
-      }).join('')+
-      (pdK_.piso!=null
-        ? ('<div style="margin-top:8px;padding:7px 9px;border-radius:8px;background:var(--bg3);font-size:11px;color:var(--text2);line-height:1.5">'+
-           '⚖️ <b>Límite de detección:</b> debajo de <b>'+_acFmt(pdK_.piso,1)+' L</b> por jornada la varilla en centímetros enteros no distingue diferencias. Leer al medio centímetro reduce este margen a la mitad.</div>')
-        : '')+
-    '</div></details>';
 
   // ── 2) BANDEJA UNIFICADA «PARA DECIDIR Y RESOLVER» (4 AC_GRUPOS reales, cero duplicación) ──
   var camsConAnom=Array.from(new Set(todasAnom.map(function(a){return a.cam;}).filter(Boolean))).sort();
