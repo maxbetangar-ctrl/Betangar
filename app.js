@@ -38941,11 +38941,17 @@ function _relRango(){
   return { des: gv('rel-des') || gv('alc-des'), hta: gv('rel-hta') || gv('alc-hta') };
 }
 
-function genRelacionCamiones(){
+async function genRelacionCamiones(){
   var el = document.getElementById('rel-cam-area'); if(!el) return;
   var _r = _relRango(), des = _r.des, hta = _r.hta;
   var pf = REGS.filter(function(r){ if(des && r.f<des) return false; if(hta && r.f>hta) return false; return true; });
   if(!pf.length){ el.innerHTML = '<div data-vacio="1" style="text-align:center;color:var(--text3);padding:40px;font-size:13px">Sin planillas en ese rango.</div>'; return; }
+
+  var selloImg = '';
+  try{
+    if(typeof retTraerSello === 'function') selloImg = (await retTraerSello()) || '';
+  }catch(e){ selloImg = ''; }
+  var selloAttr = selloImg ? String(selloImg).replace(/"/g, '&quot;') : '';
 
   var sem = agruparPorSemanas(pf), lunes = Object.keys(sem).sort();
   var esc = (typeof _escHtml==='function') ? _escHtml : function(x){ return String(x==null?'':x); };
@@ -39071,10 +39077,11 @@ function genRelacionCamiones(){
             ? '<div class="rel-cam-inactivas" style="margin-top:5px;padding:3px 8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:4px;font-size:8px;color:#475569"><b>Unidades sin actividad en la semana:</b> '+esc(S.inactivas.join(', '))+' (0 viajes)</div>'
             : '')
 
-      // ── Firma / Sello Autorizado ──────────────────────────────────────────
-      +   '<div style="margin-top:18px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 10px">'
+      // ── Firma / Sello Autorizado (con sello húmedo + firma oficial Betangar) ──
+      +   '<div style="margin-top:'+(selloAttr?'56px':'18px')+';display:flex;justify-content:space-between;align-items:flex-end;padding:0 10px">'
       +     '<div style="font-size:8.5px;color:#5b6472">'+brandNom()+' · RIF '+brandRif()+' · '+brandCiudad()+'<br>Generado: '+gen+'</div>'
-      +     '<div style="text-align:center;min-width:250px">'
+      +     '<div style="position:relative;text-align:center;min-width:250px">'
+      +       (selloAttr ? '<img src="'+selloAttr+'" alt="Sello y Firma Autorizada" style="position:absolute;left:50%;bottom:20px;transform:translateX(-50%);height:62px;width:auto;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact">' : '')
       +       '<div style="border-top:1px solid #0f2544;padding-top:4px;font-size:9.5px;font-weight:700;color:#0f2544">Firma / Sello Autorizado</div>'
       +       '<div style="font-size:8px;color:#5b6472">'+brandNomUp()+'</div>'
       +     '</div>'
