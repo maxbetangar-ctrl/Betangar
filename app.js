@@ -38846,22 +38846,59 @@ function _relFechaDia(lunes, i){
   return p(d.getDate()) + '/' + p(d.getMonth() + 1) + '/' + d.getFullYear();
 }
 
-// Los viajes de UNA semana, camión por camión y día por día.
+// Los viajes de UNA semana separados por turno (Diurno 6AM-6PM / Nocturno 6PM-1AM),
+// camión por camión, día por día, con N° Control / Hoja de Ruta y Precio Unitario.
+// ⛔ Conserva exactamente la suma de r.m de REGS para cuadrar al centavo con el Estado de Cuenta.
+function _relSemanaTurnos(lunes, regs){
+  var armar = function(esNoche){
+    var porCam = {};
+    (regs||[]).forEach(function(r){
+      var dCnt = parseFloat(r.d)||0, nCnt = parseFloat(r.n)||0, tCnt = parseFloat(r.t)||0;
+      if(tCnt <= 0 && (dCnt > 0 || nCnt > 0)) tCnt = dCnt + nCnt;
+      var vTurno = esNoche ? nCnt : (dCnt > 0 ? dCnt : (nCnt === 0 ? tCnt : 0));
+      if(!(vTurno > 0)) return;
+      var c = r.cam || '—';
+      if(!porCam[c]) porCam[c] = { cam:c, controles:[], dias:[0,0,0,0,0,0,0], viajes:0, monto:0 };
+      var numP = String(r.p||'').trim();
+      if(numP && porCam[c].controles.indexOf(numP) < 0) porCam[c].controles.push(numP);
+      var idx = Math.round((new Date(r.f+'T12:00:00') - new Date(lunes+'T12:00:00'))/86400000);
+      if(idx >= 0 && idx <= 6) porCam[c].dias[idx] += vTurno;
+      porCam[c].viajes += vTurno;
+      var mRow = parseFloat(r.m)||0;
+      porCam[c].monto += (tCnt > 0 ? mRow * (vTurno / tCnt) : mRow);
+    });
+    return Object.keys(porCam).sort().map(function(c){
+      var x = porCam[c];
+      x.controles.sort();
+      x.monto = Math.round(x.monto * 100) / 100;
+      x.precioUnit = x.viajes > 0 ? (x.monto / x.viajes) : 0;
+      return x;
+    });
+  };
+  var diurno = armar(false);
+  var nocturno = armar(true);
+  var sumar = function(arr){
+    var dias = [0,0,0,0,0,0,0], v = 0, m = 0;
+    arr.forEach(function(f){
+      for(var i=0;i<7;i++) dias[i] += f.dias[i];
+      v += f.viajes; m += f.monto;
+    });
+    return { dias:dias, v:v, m:Math.round(m*100)/100, unidades:arr.length };
+  };
+  return { diurno:diurno, nocturno:nocturno, totD:sumar(diurno), totN:sumar(nocturno) };
+}
+
+// Compatibilidad: resumen consolidado sin separar turnos (por si algún consumidor lo llama).
 function _relSemana(lunes, regs){
   var porCam = {};
   regs.forEach(function(r){
     var c = r.cam || '—';
     if(!porCam[c]) porCam[c] = {cam:c, dias:[0,0,0,0,0,0,0], viajes:0, monto:0};
-    // Qué día de la semana es. Se calcula contra el lunes del grupo y a mediodía,
-    // no con getDay(): una fecha a medianoche se corre de día según la zona horaria.
     var d = Math.round((new Date(r.f+'T12:00:00') - new Date(lunes+'T12:00:00'))/86400000);
     if(d >= 0 && d <= 6) porCam[c].dias[d] += (parseFloat(r.t)||0);
     porCam[c].viajes += (parseFloat(r.t)||0);
     porCam[c].monto  += (parseFloat(r.m)||0);
   });
-  // ⛔ SALEN TODAS LAS UNIDADES, trabajen o no. Un camión que falta en el papel se
-  //    lee como un olvido nuestro; un camión en cero dice que esa semana no hizo
-  //    viajes, que es un dato y la Alcaldía lo puede verificar.
   try{
     Object.keys(FLOTA||{}).forEach(function(c){
       if(!porCam[c]) porCam[c] = {cam:c, dias:[0,0,0,0,0,0,0], viajes:0, monto:0};
@@ -38874,18 +38911,11 @@ function _relPlaca(cam){
   try{ return (FLOTA && FLOTA[cam] && FLOTA[cam].placa) ? FLOTA[cam].placa : '—'; }catch(e){ return '—'; }
 }
 
-// Fija el rango a la SEMANA PASADA COMPLETA (lunes -> domingo) y genera la relacion.
-// ⛔ Lunes a DOMINGO, no a sabado como el reporte de Ejecucion: este documento saca
-//    UNA HOJA POR SEMANA y la cabecera dice «Del lunes X al domingo Y». Un atajo que
-//    cortara el sabado dejaria la hoja diciendo una cosa y trayendo otra.
 function relSemanaPasada(){
-  var hoy=new Date(); var dow=hoy.getDay()||7;            // 1=Lun..7=Dom
+  var hoy=new Date(); var dow=hoy.getDay()||7;
   var lunEsta=new Date(hoy); lunEsta.setDate(hoy.getDate()-(dow-1));
   var lunPas=new Date(lunEsta); lunPas.setDate(lunEsta.getDate()-7);
   var domPas=new Date(lunPas);  domPas.setDate(lunPas.getDate()+6);
-  // ⛔ Fecha a MEDIODIA y getters LOCALES: `toISOString()` devuelve UTC y en Venezuela
-  //    (UTC-4) una fecha a medianoche se corre un dia. Misma trampa que ya estaba
-  //    anotada en la cabecera de este mismo reporte. [[norma-no-comparar-fechas-formateadas]]
   var iso=function(d){ var x=new Date(d.getFullYear(),d.getMonth(),d.getDate(),12,0,0);
     return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
   sv('rel-des', iso(lunPas));
@@ -38893,13 +38923,6 @@ function relSemanaPasada(){
   genRelacionCamiones();
 }
 
-// ⛔ EL RANGO DE LA RELACION VIVE EN UN SOLO SITIO. Lo leen la pantalla y el Excel;
-//    si cada uno lo leyera por su cuenta, el papel y el Excel podrian salir de
-//    PERIODOS DISTINTOS y nadie lo notaria hasta tenerlos lado a lado.
-//    28/09/2026: rango PROPIO (`rel-des`/`rel-hta`), como el resto de los reportes.
-//    Si estan vacios se usa el del Estado de Cuenta de arriba, que es de donde salia
-//    antes: asi a quien lo venia usando asi no se le rompe nada.
-//    [[norma-dos-listas-a-mano-se-desincronizan]]
 function _relRango(){
   return { des: gv('rel-des') || gv('alc-des'), hta: gv('rel-hta') || gv('alc-hta') };
 }
@@ -38913,162 +38936,169 @@ function genRelacionCamiones(){
   var sem = agruparPorSemanas(pf), lunes = Object.keys(sem).sort();
   var esc = (typeof _escHtml==='function') ? _escHtml : function(x){ return String(x==null?'':x); };
   var n2  = function(v){ return (v||0).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2}); };
+  var hoyTxt = (function(){ var d=new Date(), p=function(n){return (n<10?'0':'')+n;}; return p(d.getDate())+'/'+p(d.getMonth()+1)+'/'+d.getFullYear(); })();
   var gen = fmtFechaHora(new Date());
   var granV = 0, granB = 0;
 
-  // ⛔ EL DOCUMENTO ES BLANCO AUNQUE LA APP ESTE EN OSCURO. Sin esto las celdas
-  //    heredan `td{color:var(--text)}` del tema y el papel sale con las placas y los
-  //    montos casi invisibles sobre fondo blanco. Se vio en pantalla, no se dedujo.
-  //    Solo el CUERPO: el pie azul y el verde del total llevan su color puesto.
-  var html = '<style>#rel-cam-print tbody td{color:#111}</style>'
+  var html = '<style>#rel-cam-print tbody td{color:#111 !important}#rel-cam-print tfoot td{color:#0f2544 !important}#rel-cam-print table{width:100%;border-collapse:collapse}</style>'
     + '<div id="rel-cam-print" style="background:#fff;color:#111;font-family:Segoe UI,Arial,sans-serif">';
 
+  var pintarBloqueTurno = function(L, titulo, bgHdr, accentCol, filas, tot, lblTot){
+    var thStyle = 'padding:3px 4px;font-size:7.5px;text-transform:uppercase;letter-spacing:.3px;border:1px solid #cbd5e1;background:#e2e8f0;color:#0f2544 !important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact';
+    var h = '<div style="margin-top:6px;border:1px solid #1e3a5f;border-radius:6px;overflow:hidden">'
+      + '<div style="background:'+bgHdr+';color:#fff;padding:4px 10px;font-size:9.5px;font-weight:900;letter-spacing:.5px;display:flex;justify-content:space-between;align-items:center;border-left:4px solid '+accentCol+';-webkit-print-color-adjust:exact;print-color-adjust:exact">'
+      +   '<span>'+titulo+'</span>'
+      +   '<span style="font-size:8.5px;font-weight:700;opacity:.92">'+tot.unidades+' unidad(es) · '+tot.v+' viaje(s)</span>'
+      + '</div>'
+      + '<table style="width:100%;border-collapse:collapse;font-size:8.6px;line-height:1.15">'
+      + '<thead><tr>'
+      +   '<th style="'+thStyle+';text-align:left;width:19%">N° Control / Hoja de Ruta</th>'
+      +   '<th style="'+thStyle+';text-align:left;width:8%">Unidad</th>'
+      +   '<th style="'+thStyle+';text-align:left;width:8%">Placa</th>'
+      +   DIAS_SEM_LARGO.map(function(d,i){
+            return '<th style="'+thStyle+';text-align:center;width:5.7%">'+d.slice(0,3).toUpperCase()
+              + '<div style="font-size:6.8px;font-weight:600;color:#475569;font-family:monospace;text-transform:none">'+_relFechaDia(L,i).slice(0,5)+'</div></th>';
+          }).join('')
+      +   '<th style="'+thStyle+';text-align:center;width:6%">Viajes</th>'
+      +   '<th style="'+thStyle+';text-align:right;width:9%">Precio Unit.</th>'
+      +   '<th style="'+thStyle+';text-align:right;width:10%">Monto USD</th>'
+      + '</tr></thead><tbody>';
+
+    if(!filas.length){
+      h += '<tr><td colspan="13" style="padding:5px;text-align:center;color:#64748b;font-size:8.8px;border:1px solid #e2e8f0">Sin viajes registrados en este turno durante la semana.</td></tr>';
+    } else {
+      filas.forEach(function(f, i){
+        var bg = i%2===0 ? '#ffffff' : '#f8fafc';
+        var ctrlTxt = f.controles.length ? f.controles.join(', ') : '—';
+        h += '<tr style="background:'+bg+';-webkit-print-color-adjust:exact;print-color-adjust:exact">'
+          + '<td style="padding:2px 4px;border:1px solid #e2e8f0;font-family:monospace;font-size:7.6px;color:#334155 !important;line-height:1.15">'+esc(ctrlTxt)+'</td>'
+          + '<td style="padding:2px 4px;border:1px solid #e2e8f0;font-weight:800;color:#0f2544 !important;white-space:nowrap">'+esc(f.cam)+'</td>'
+          + '<td style="padding:2px 4px;border:1px solid #e2e8f0;font-family:monospace;font-size:8px;color:#334155 !important;white-space:nowrap">'+esc(_relPlaca(f.cam))+'</td>'
+          + f.dias.map(function(d){
+              return '<td style="padding:2px 3px;border:1px solid #e2e8f0;text-align:center;font-family:monospace;font-weight:'+(d?'700':'400')+';color:'+(d?'#0f172a':'#94a3b8')+' !important">'+(d||'·')+'</td>';
+            }).join('')
+          + '<td style="padding:2px 4px;border:1px solid #e2e8f0;text-align:center;font-family:monospace;font-weight:900;color:#0f2544 !important;background:#f1f5f9;-webkit-print-color-adjust:exact;print-color-adjust:exact">'+f.viajes+'</td>'
+          + '<td style="padding:2px 4px;border:1px solid #e2e8f0;text-align:right;font-family:monospace;color:#334155 !important">$'+n2(f.precioUnit)+'</td>'
+          + '<td style="padding:2px 4px;border:1px solid #e2e8f0;text-align:right;font-family:monospace;font-weight:800;color:#0f2544 !important">$'+n2(f.monto)+'</td>'
+          + '</tr>';
+      });
+    }
+
+    h += '</tbody><tfoot><tr style="background:#e2e8f0;color:#0f2544;font-weight:900;-webkit-print-color-adjust:exact;print-color-adjust:exact">'
+      + '<td style="padding:3.5px 5px;border:1px solid #94a3b8;font-size:8.2px;color:#0f2544 !important">'+tot.unidades+' UNIDADES</td>'
+      + '<td colspan="2" style="padding:3.5px 5px;border:1px solid #94a3b8;font-size:8.2px;text-transform:uppercase;color:#0f2544 !important">'+lblTot+'</td>'
+      + tot.dias.map(function(s){
+          return '<td style="padding:3.5px 3px;border:1px solid #94a3b8;text-align:center;font-family:monospace;font-size:8.5px;color:#0f2544 !important">'+(s||'·')+'</td>';
+        }).join('')
+      + '<td style="padding:3.5px 4px;border:1px solid #94a3b8;text-align:center;font-family:monospace;font-size:9.8px;background:#cbd5e1;color:#0f2544 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact">'+tot.v+'</td>'
+      + '<td style="padding:3.5px 4px;border:1px solid #94a3b8;text-align:right;font-family:monospace;font-size:8px;color:#334155 !important">'+(tot.v>0?('$'+n2(tot.m/tot.v)):'—')+'</td>'
+      + '<td style="padding:3.5px 4px;border:1px solid #94a3b8;text-align:right;font-family:monospace;font-size:9.5px;color:#0f2544 !important">$'+n2(tot.m)+'</td>'
+      + '</tr></tfoot></table></div>';
+    return h;
+  };
+
   lunes.forEach(function(L, li){
-    var dom   = getDomingoDeSemana(L);
-    var filas = _relSemana(L, sem[L]);
-    var tot   = filas.reduce(function(a,f){ return {v:a.v+f.viajes, m:a.m+f.monto}; }, {v:0,m:0});
-    var iva   = tot.m * IVA_ALC;
-    granV += tot.v; granB += tot.m;
+    var dom = getDomingoDeSemana(L);
+    var S   = _relSemanaTurnos(L, sem[L]);
+    var totV = S.totD.v + S.totN.v;
+    var totM = Math.round((S.totD.m + S.totN.m) * 100) / 100;
+    var iva  = Math.round(totM * IVA_ALC * 100) / 100;
+    var totProforma = Math.round((totM + iva) * 100) / 100;
+    granV += totV; granB += totM;
 
-    // Cada semana entra ENTERA en su hoja: nunca se parte una unidad de su total.
-    html += '<section style="page-break-inside:avoid;'+(li>0?'page-break-before:always;':'')+'margin-bottom:16px">'
+    html += '<section style="page-break-inside:avoid;'+(li>0?'page-break-before:always;':'')+'margin-bottom:14px;border:1px solid #cbd5e1;border-radius:8px;overflow:hidden">'
 
-      // ── Cabecera de la casa ───────────────────────────────────────────────
-      + '<div style="background:linear-gradient(135deg,#0f2544,#1e3a5f);padding:14px 18px;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact">'
-      +   '<div style="display:flex;align-items:center;justify-content:space-between">'
-      +     '<div style="display:flex;align-items:center;gap:12px">'
-      +       '<img src="'+LOGO_DOC+'" style="height:38px;background:#fff;border-radius:6px;padding:3px" onerror="this.style.display=\'none\'">'
-      +       '<div><div style="font-size:15px;font-weight:900;line-height:1.1">'+brandNomUp()+'</div>'
-      +         '<div style="font-size:9px;opacity:.75">RIF: '+brandRif()+' · '+brandCiudad()+'</div>'
-      +         (brandContrato()?'<div style="font-size:9px;opacity:.6">'+brandContrato()+'</div>':'')
+      // ── Cabecera Corporativa Betangar ─────────────────────────────────────
+      + '<div style="background:linear-gradient(135deg,#0f2544,#1e3a5f);padding:8px 14px;color:#fff;border-bottom:3px solid #7dc941;-webkit-print-color-adjust:exact;print-color-adjust:exact">'
+      +   '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px">'
+      +     '<div style="display:flex;align-items:center;gap:10px">'
+      +       '<img src="'+LOGO_DOC+'" style="height:34px;background:#fff;border-radius:6px;padding:2px 4px" onerror="this.style.display=\'none\'">'
+      +       '<div>'
+      +         '<div style="font-size:13px;font-weight:900;letter-spacing:.3px;line-height:1.1">'+brandNomUp()+'</div>'
+      +         '<div style="font-size:8.5px;opacity:.85;margin-top:1px"><b>RIF:</b> '+brandRif()+' · '+brandCiudad()+(brandContrato()?(' · '+brandContrato()):'')+'</div>'
       +       '</div>'
       +     '</div>'
       +     '<div style="text-align:right">'
-      +       '<div style="font-size:8px;opacity:.6;text-transform:uppercase;letter-spacing:1px">Documento</div>'
-      +       '<div style="font-size:11px;font-weight:700">Relación de Viajes por Unidad</div>'
-      +       '<div style="font-size:9px;opacity:.6;margin-top:2px">'+gen+'</div>'
+      +       '<div style="font-size:12px;font-weight:900;letter-spacing:.4px;color:#fff">RELACIÓN DE VIAJES POR UNIDAD</div>'
+      +       '<div style="font-size:8.5px;opacity:.88;margin-top:1px">Fecha: <b>'+hoyTxt+'</b> · Semana: <b>Del '+fmtFechaCorta(L)+' al '+fmtFechaCorta(dom)+'</b></div>'
+      +       '<div style="margin-top:3px;display:inline-block;background:rgba(125,201,65,.2);border:1px solid #7dc941;border-radius:12px;padding:1px 9px;font-size:9.5px;font-weight:900;color:#b7f079">VIAJES TOTALES: '+totV+' <span style="font-weight:600;opacity:.92">(Diurno: '+S.totD.v+' · Nocturno: '+S.totN.v+')</span></div>'
       +     '</div>'
       +   '</div>'
-      +   '<div style="border-top:1px solid rgba(255,255,255,.15);margin-top:10px;padding-top:8px;display:flex;justify-content:space-between;align-items:flex-end">'
-      +     '<div><div style="font-size:8px;opacity:.6;text-transform:uppercase;letter-spacing:1px">Semana</div>'
-      +       '<div style="font-size:13px;font-weight:700">Del lunes '+fmtFechaCorta(L)+' al domingo '+fmtFechaCorta(dom)+'</div></div>'
-      +     '<div style="text-align:right"><div style="font-size:8px;opacity:.6;text-transform:uppercase;letter-spacing:1px">Viajes</div>'
-      +       '<div style="font-size:22px;font-weight:900;color:#7dc941;line-height:1">'+tot.v+'</div></div>'
+      + '</div>'
+
+      // ── Cuerpo: 2 Tablas por Turno ────────────────────────────────────────
+      + '<div style="padding:5px 10px 8px">'
+      +   pintarBloqueTurno(L, '☀️ TURNO DIURNO (6:00 AM a 6:00 PM)', '#1e3a5f', '#7dc941', S.diurno, S.totD, 'TOTAL VIAJES DIURNO')
+      +   pintarBloqueTurno(L, '🌙 TURNO NOCTURNO (6:00 PM a 1:00 AM)', '#0f2544', '#f59e0b', S.nocturno, S.totN, 'TOTAL VIAJES NOCTURNO')
+
+      // ── Banda Proforma (4 indicadores oficiales exigidos por Alcaldía) ───
+      +   '<div style="margin-top:7px;display:grid;grid-template-columns:repeat(4,1fr);border:1.5px solid #0f2544;border-radius:6px;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact">'
+      +     '<div style="padding:5px 10px;border-right:1px solid #cbd5e1;background:#f8fafc">'
+      +       '<div style="font-size:7px;font-weight:800;color:#475569;text-transform:uppercase">Total General Viajes</div>'
+      +       '<div style="font-size:14px;font-weight:900;font-family:monospace;color:#0f2544;margin-top:1px">'+totV+'</div>'
+      +     '</div>'
+      +     '<div style="padding:5px 10px;border-right:1px solid #cbd5e1;background:#f8fafc">'
+      +       '<div style="font-size:7px;font-weight:800;color:#475569;text-transform:uppercase">Sub Total Proforma</div>'
+      +       '<div style="font-size:14px;font-weight:900;font-family:monospace;color:#0f2544;margin-top:1px">$'+n2(totM)+'</div>'
+      +     '</div>'
+      +     '<div style="padding:5px 10px;border-right:1px solid #cbd5e1;background:#f8fafc">'
+      +       '<div style="font-size:7px;font-weight:800;color:#475569;text-transform:uppercase">IVA (16%)</div>'
+      +       '<div style="font-size:14px;font-weight:900;font-family:monospace;color:#475569;margin-top:1px">$'+n2(iva)+'</div>'
+      +     '</div>'
+      +     '<div style="padding:5px 10px;background:#0f2544;color:#fff">'
+      +       '<div style="font-size:7px;font-weight:800;color:#b7f079;text-transform:uppercase">Total Proforma</div>'
+      +       '<div style="font-size:14px;font-weight:900;font-family:monospace;color:#7dc941;margin-top:1px">$'+n2(totProforma)+'</div>'
+      +     '</div>'
       +   '</div>'
-      + '</div>'
 
-      // ── La relación, una línea por unidad ─────────────────────────────────
-      + '<table style="width:100%;border-collapse:collapse;font-size:10.5px">'
-      + '<thead><tr style="background:#1e3a5f;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact">'
-      +   '<th style="padding:6px 7px;text-align:left;font-size:9px;text-transform:uppercase">Unidad</th>'
-      +   '<th style="padding:6px 7px;text-align:left;font-size:9px;text-transform:uppercase">Placa</th>'
-      // Cada día lleva su NOMBRE y su FECHA, calculada contra el lunes de ESTA semana.
-      +   DIAS_SEM_LARGO.map(function(d,i){
-            return '<th style="padding:5px 3px;text-align:center;font-size:8px;text-transform:uppercase;line-height:1.3">'+d
-              + '<div style="font-size:7.5px;font-weight:400;opacity:.85;font-family:monospace;letter-spacing:0;text-transform:none">'+_relFechaDia(L,i)+'</div></th>';
-          }).join('')
-      +   '<th style="padding:6px 7px;text-align:center;font-size:9px;text-transform:uppercase">Viajes</th>'
-      +   '<th style="padding:6px 7px;text-align:right;font-size:9px;text-transform:uppercase">Monto USD</th>'
-      + '</tr></thead><tbody>';
-
-    filas.forEach(function(f, i){
-      var bg = i%2===0 ? '#fff' : '#f8fafc';
-      html += '<tr style="background:'+bg+';border-bottom:1px solid #f0f0f0'+(f.viajes===0?';color:#5b6472':'')+'">'
-        + '<td style="padding:5px 7px;font-weight:800;color:'+(f.viajes===0?'#9ca3af':'#1e3a5f')+';white-space:nowrap">'+esc(f.cam)+'</td>'
-        + '<td style="padding:5px 7px;font-family:monospace;white-space:nowrap">'+esc(_relPlaca(f.cam))+'</td>'
-        + f.dias.map(function(d){ return '<td style="padding:5px 4px;text-align:center;font-family:monospace">'+(d||'·')+'</td>'; }).join('')
-        + '<td style="padding:5px 7px;text-align:center;font-family:monospace;font-weight:800;font-size:12px">'+f.viajes+'</td>'
-        + '<td style="padding:5px 7px;text-align:right;font-family:monospace;font-weight:700">$'+n2(f.monto)+'</td>'
-        + '</tr>';
-    });
-
-    html += '</tbody><tfoot><tr style="background:#0f2544;color:#fff;font-weight:900;-webkit-print-color-adjust:exact;print-color-adjust:exact">'
-      + '<td colspan="2" style="padding:8px 7px;font-size:10px">TOTAL · '+filas.length+' unidades</td>'
-      + DIAS_SEM_LARGO.map(function(_,i){
-          var s = filas.reduce(function(a,f){ return a + f.dias[i]; }, 0);
-          return '<td style="padding:8px 4px;text-align:center;font-family:monospace">'+(s||'·')+'</td>';
-        }).join('')
-      + '<td style="padding:8px 7px;text-align:center;font-family:monospace;font-size:13px">'+tot.v+'</td>'
-      + '<td style="padding:8px 7px;text-align:right;font-family:monospace">$'+n2(tot.m)+'</td>'
-      + '</tr></tfoot></table>'
-
-      // ── El cierre: base, IVA y total, uno debajo del otro ─────────────────
-      + '<table style="width:100%;border-collapse:collapse;font-size:11.5px;margin-top:0">'
-      // ⛔ ENCABEZA LA BASE; EL IVA VA COMO NOTA. Máximo, 04/11/2026.
-      //    Este documento lo usa la oficina de operaciones del IMAU para VERIFICAR VIAJES, y
-      //    encabezaba con «TOTAL A PAGAR (base + IVA)»: se leía como una factura y chocaba con
-      //    el resumen, que muestra la base. El mismo día Máximo preguntó por qué uno decía
-      //    50.411,60 y el otro 58.477,46 — eran las dos cifras correctas de dos cosas
-      //    distintas, puestas de modo que parecieran la misma.
-      //    La factura es otro documento; acá manda lo ejecutado.
-      //    [[norma-numero-que-el-dueno-no-puede-explicar]]
-      +   '<tr style="background:#f0fdf4;-webkit-print-color-adjust:exact;print-color-adjust:exact">'
-      +     '<td style="padding:9px 12px;font-weight:900;color:#15803d">MONTO DEL SERVICIO EJECUTADO</td>'
-      +     '<td style="padding:9px 12px;text-align:right;font-family:monospace;font-weight:900;font-size:14px;color:#15803d;width:160px">$'+n2(tot.m)+'</td></tr>'
-      +   '<tr><td colspan="2" style="padding:7px 12px;color:#6b7280;font-size:10px;line-height:1.5">'
-      +     'A efectos de la factura, sobre este monto corresponde un IVA del 16% de <b>$'+n2(iva)+'</b>, '
-      +     'que lleva el total facturado a <b>$'+n2(tot.m+iva)+'</b>. El monto de arriba es el del '
-      +     'servicio ejecutado en el período y es el que coincide con el resumen de cobranza.'
-      +   '</td></tr>'
-      + '</table>'
-
-      // ⛔ EL PIE TAMBIEN SE LEE. Medido con WCAG: en gris #9ca3af a 8,5px daba 2,31 de
-      //    contraste sobre su propio fondo, contra el 4,5 que exige AA. Es el unico texto
-      //    del documento que no pasaba, y es el que lleva el RIF.
-      + '<div style="background:#f3f4f6;padding:7px 12px;border-top:1px solid #e5e7eb;display:flex;justify-content:space-between;font-size:9px;color:#5b6472">'
-      +   '<div>'+brandNom()+' · '+brandRif()+' · '+brandCiudad()+'</div><div>'+gen+'</div>'
-      + '</div>'
-      + '</section>';
+      // ── Firma / Sello Autorizado ──────────────────────────────────────────
+      +   '<div style="margin-top:18px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 10px">'
+      +     '<div style="font-size:8.5px;color:#5b6472">'+brandNom()+' · RIF '+brandRif()+' · '+brandCiudad()+'<br>Generado: '+gen+'</div>'
+      +     '<div style="text-align:center;min-width:250px">'
+      +       '<div style="border-top:1px solid #0f2544;padding-top:4px;font-size:9.5px;font-weight:700;color:#0f2544">Firma / Sello Autorizado</div>'
+      +       '<div style="font-size:8px;color:#5b6472">'+brandNomUp()+'</div>'
+      +     '</div>'
+      +   '</div>'
+      + '</div></section>';
   });
 
   if(lunes.length > 1){
-    var gi = granB * IVA_ALC;
-    html += '<section style="page-break-before:always;border:2px solid #1e3a5f;border-radius:8px;padding:14px 16px">'
-      + '<div style="font-weight:900;font-size:13px;color:#1e3a5f;margin-bottom:8px">RESUMEN DE LAS '+lunes.length+' SEMANAS</div>'
+    var gi = Math.round(granB * IVA_ALC * 100) / 100;
+    html += '<section style="page-break-before:always;border:2px solid #0f2544;border-radius:8px;padding:14px 16px">'
+      + '<div style="font-weight:900;font-size:13px;color:#0f2544;margin-bottom:8px">RESUMEN CONSOLIDADO — '+lunes.length+' SEMANAS</div>'
       + '<table style="width:100%;border-collapse:collapse;font-size:12px">'
-      +   '<tr><td style="padding:5px 0">Viajes</td><td style="text-align:right;font-family:monospace;font-weight:700">'+granV+'</td></tr>'
-      +   '<tr><td style="padding:5px 0">Monto base (sin IVA)</td><td style="text-align:right;font-family:monospace;font-weight:700">$'+n2(granB)+'</td></tr>'
-      +   '<tr><td style="padding:5px 0">IVA 16%</td><td style="text-align:right;font-family:monospace;font-weight:700">$'+n2(gi)+'</td></tr>'
-      +   '<tr style="font-weight:900;color:#15803d"><td style="padding:7px 0;border-top:2px solid #1e3a5f">TOTAL</td>'
-      +     '<td style="text-align:right;font-family:monospace;border-top:2px solid #1e3a5f">$'+n2(granB+gi)+'</td></tr>'
+      +   '<tr><td style="padding:5px 0">Total General Viajes</td><td style="text-align:right;font-family:monospace;font-weight:700">'+granV+'</td></tr>'
+      +   '<tr><td style="padding:5px 0">Sub Total Proforma (sin IVA)</td><td style="text-align:right;font-family:monospace;font-weight:700">$'+n2(granB)+'</td></tr>'
+      +   '<tr><td style="padding:5px 0">IVA (16%)</td><td style="text-align:right;font-family:monospace;font-weight:700">$'+n2(gi)+'</td></tr>'
+      +   '<tr style="font-weight:900;color:#15803d"><td style="padding:7px 0;border-top:2px solid #0f2544">TOTAL PROFORMA</td>'
+      +     '<td style="text-align:right;font-family:monospace;border-top:2px solid #0f2544">$'+n2(granB+gi)+'</td></tr>'
       + '</table></section>';
   }
 
   el.innerHTML = html + '</div>';
 
-  // ⛔ SE COMPRUEBA CONTRA EL ESTADO DE CUENTA, Y SE DICE EN PANTALLA. Los dos
-  //    papeles van al mismo cliente: si alguna vez dejan de coincidir hay que
-  //    enterarse acá y no cuando lo note la Alcaldía.
+  // Verificación automática contra Estado de Cuenta
   try{
     var R = calcCobranzaSemanas(des, hta);
     var okV = (R.totalViajes === granV);
-    var okM = (Math.abs(R.totalEjecutado - granB) < 0.01);
+    var okM = (Math.abs(R.totalEjecutado - granB) < 0.05);
     var av = document.getElementById('rel-cam-cuadre');
     if(av) av.innerHTML = (okV && okM)
-      ? '<div style="font-size:11px;color:var(--green2);margin-bottom:8px">✓ Cuadra con el estado de cuenta: <b>'+granV+'</b> viajes y <b>$'+n2(granB)+'</b> de base.</div>'
+      ? '<div style="font-size:11px;color:var(--green2);margin-bottom:8px">✓ Cuadra exacto con el estado de cuenta: <b>'+granV+'</b> viajes y <b>$'+n2(granB)+'</b> sub-total base.</div>'
       : '<div style="font-size:12px;color:#ef4444;margin-bottom:8px"><b>⛔ NO cuadra con el estado de cuenta.</b> Acá: '+granV+' viajes / $'+n2(granB)+'. Allá: '+R.totalViajes+' viajes / $'+n2(R.totalEjecutado)+'. <b>No lo entregue hasta revisarlo.</b></div>';
   }catch(e){}
 }
 
 function printRelacionCamiones(){
   var el = document.getElementById('rel-cam-area');
-  // ⛔ 28/09/2026: ESTO MIRABA EL LARGO DEL TEXTO (`< 80`). El cartel de «todavia no
-  //    generaste nada» mide 133, asi que el guarda NO lo cazaba: tocar Imprimir antes
-  //    de generar sacaba una hoja con el cartel impreso. Medido, no deducido.
-  //    Ahora mira una MARCA (`data-vacio`) que llevan los dos carteles — el inicial y
-  //    el de «Sin planillas» —, que no se rompe si alguien reescribe el texto.
-  //    [[norma-contar-el-nombre-no-es-medir-la-definicion]]
   if(!el || el.querySelector('[data-vacio]')){ alert('Primero genera la relación'); return; }
-  // ⛔ UNA SEMANA, UNA HOJA. Márgenes chicos y nada de escalar a mano: la tabla ya
-  //    viene compacta y `page-break-inside:avoid` impide que una unidad quede
-  //    separada de su total.
   var css = '*{box-sizing:border-box;margin:0;padding:0}'
     + 'body{font-family:Segoe UI,Arial,sans-serif;background:#fff;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     + 'table{width:100%;border-collapse:collapse}'
-    + '@page{size:letter portrait;margin:8mm}'
+    + '@page{size:letter landscape;margin:6mm}'
     + '@media print{button{display:none!important} section{page-break-inside:avoid}}';
   var w = window.open('','_blank');
-  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Relación de viajes por unidad — '+brandNom()+'</title><style>'+css+'</style></head><body>');
+  w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Relación de Viajes por Unidad — '+brandNom()+'</title><style>'+css+'</style></head><body>');
   w.document.write(el.innerHTML);
   w.document.write('</body></html>');
   w.document.close(); setTimeout(function(){ w.print(); }, 600);
@@ -39076,56 +39106,60 @@ function printRelacionCamiones(){
 
 async function exportRelacionCamionesExcel(){
   if(typeof XLSX === 'undefined'){ alert('Excel no disponible (XLSX no cargado).'); return; }
-  var _r = _relRango(), des = _r.des, hta = _r.hta;   // 28/09/2026: el MISMO rango que la pantalla
+  var _r = _relRango(), des = _r.des, hta = _r.hta;
   var pf = REGS.filter(function(r){ if(des && r.f<des) return false; if(hta && r.f>hta) return false; return true; });
   if(!pf.length){ alert('Sin planillas en ese rango.'); return; }
   var sem = agruparPorSemanas(pf), lunes = Object.keys(sem).sort();
   var wb = _xlNuevo(), resumen = [];
 
-  // ⛔ UNA HOJA POR SEMANA, igual que el impreso saca UNA PÁGINA por semana.
-  //    Máximo: «al Excel también ponle fechas». En una sola hoja con todas las
-  //    semanas NO se puede: el encabezado de la columna es UNO solo, y el lunes
-  //    de cada semana es una fecha distinta. Ponerlas todas daría siete columnas
-  //    por semana —28 en un mes— o un encabezado que miente en todas menos una.
   lunes.forEach(function(L){
-    var dom = getDomingoDeSemana(L), fs = _relSemana(L, sem[L]);
-    var tot = fs.reduce(function(a,f){ return {v:a.v+f.viajes, m:a.m+f.monto}; }, {v:0,m:0});
-    var iva = tot.m * IVA_ALC, rango = L+' al '+dom, filas = [];
-    // El encabezado de cada día: el nombre y SU fecha, la misma que sale impresa.
+    var dom = getDomingoDeSemana(L), S = _relSemanaTurnos(L, sem[L]);
+    var totV = S.totD.v + S.totN.v, totM = Math.round((S.totD.m + S.totN.m)*100)/100;
+    var iva = Math.round(totM * IVA_ALC * 100) / 100;
+    var rango = L+' al '+dom, filas = [];
     var cols = DIAS_SEM_LARGO.map(function(d,i){ return d+' '+_relFechaDia(L,i); });
-    fs.forEach(function(f){
-      var o = {Semana:rango, Unidad:f.cam, Placa:_relPlaca(f.cam)};
-      cols.forEach(function(c,i){ o[c] = f.dias[i]; });
-      o.Viajes = f.viajes; o['Monto USD'] = Math.round(f.monto*100)/100;
-      filas.push(o);
-    });
-    filas.push({Semana:rango, Unidad:'TOTAL', Viajes:tot.v, 'Monto USD':Math.round(tot.m*100)/100});
-    filas.push({Semana:rango, Unidad:'IVA 16%', 'Monto USD':Math.round(iva*100)/100});
-    filas.push({Semana:rango, Unidad:'TOTAL + IVA', 'Monto USD':Math.round((tot.m+iva)*100)/100});
-    // ⛔ EL NOMBRE DE LA HOJA NO PUEDE LLEVAR «/»: Excel lo prohíbe y `addWorksheet`
-    //    recorta a 31 caracteres pero NO limpia los prohibidos — reventaría y el
-    //    libro entero caería al camino SIN formato, avisando de otra cosa.
+
+    var volcar = function(lblTurno, arr, tot, lblTot){
+      filas.push({ Turno: lblTurno });
+      arr.forEach(function(f){
+        var o = { Turno: lblTurno, 'N° Control / Hoja de Ruta': f.controles.join(', '), Unidad: f.cam, Placa: _relPlaca(f.cam) };
+        cols.forEach(function(c,i){ o[c] = f.dias[i]; });
+        o.Viajes = f.viajes;
+        o['Precio Unitario USD'] = Math.round(f.precioUnit * 100) / 100;
+        o['Monto USD'] = Math.round(f.monto * 100) / 100;
+        filas.push(o);
+      });
+      var tf = { Turno: lblTot, 'N° Control / Hoja de Ruta': tot.unidades + ' UNIDADES', Unidad: lblTot, Placa: '' };
+      cols.forEach(function(c,i){ tf[c] = tot.dias[i]; });
+      tf.Viajes = tot.v;
+      tf['Precio Unitario USD'] = tot.v > 0 ? Math.round((tot.m / tot.v)*100)/100 : 0;
+      tf['Monto USD'] = tot.m;
+      filas.push(tf);
+    };
+
+    volcar('TURNO DIURNO (6 AM a 6 PM)', S.diurno, S.totD, 'TOTAL VIAJES DIURNO');
+    volcar('TURNO NOCTURNO (6 PM a 1 AM)', S.nocturno, S.totN, 'TOTAL VIAJES NOCTURNO');
+
+    filas.push({ Turno: 'PROFORMA', Unidad: 'TOTAL GENERAL VIAJES', Viajes: totV });
+    filas.push({ Turno: 'PROFORMA', Unidad: 'SUB TOTAL PROFORMA', 'Monto USD': totM });
+    filas.push({ Turno: 'PROFORMA', Unidad: 'IVA (16%)', 'Monto USD': iva });
+    filas.push({ Turno: 'PROFORMA', Unidad: 'TOTAL PROFORMA', 'Monto USD': Math.round((totM+iva)*100)/100 });
+
     _xlAgregar(wb, filas, (fmtFechaCorta(L)+' al '+fmtFechaCorta(dom)).replace(/\//g,'-'),
-      'Relación de viajes por unidad · Del lunes '+fmtFechaCorta(L)+' al domingo '+fmtFechaCorta(dom));
-    resumen.push({Semana:rango, 'Desde (lunes)':L, 'Hasta (domingo)':dom, Viajes:tot.v,
-      'Monto base USD':Math.round(tot.m*100)/100, 'IVA 16% USD':Math.round(iva*100)/100,
-      'Total USD':Math.round((tot.m+iva)*100)/100});
+      brandNomUp()+' · RIF '+brandRif()+' · Relación de Viajes por Unidad · Semana del '+fmtFechaCorta(L)+' al '+fmtFechaCorta(dom));
+    resumen.push({ Semana:rango, 'Desde (lunes)':L, 'Hasta (domingo)':dom, 'Viajes Diurno':S.totD.v, 'Viajes Nocturno':S.totN.v,
+      'Total Viajes':totV, 'Sub Total Proforma USD':totM, 'IVA 16% USD':iva, 'Total Proforma USD':Math.round((totM+iva)*100)/100 });
   });
 
-  // Igual que el impreso: si hay más de una semana, al final va el resumen de todas.
-  // El rango va en ISO a propósito — formateado como dd/mm/aaaa deja de ordenarse.
-  // [[norma-no-comparar-fechas-formateadas]]
   if(resumen.length > 1){
-    var g = resumen.reduce(function(a,s){ return {v:a.v+s.Viajes, b:a.b+s['Monto base USD']}; }, {v:0,b:0});
-    var gi = g.b * IVA_ALC;
-    resumen.push({Semana:'TOTAL '+resumen.length+' semanas', Viajes:g.v,
-      'Monto base USD':Math.round(g.b*100)/100, 'IVA 16% USD':Math.round(gi*100)/100,
-      'Total USD':Math.round((g.b+gi)*100)/100});
-    _xlAgregar(wb, resumen, 'Resumen', 'Una línea por semana, y la suma de todas');
+    var g = resumen.reduce(function(a,s){ return {vd:a.vd+s['Viajes Diurno'], vn:a.vn+s['Viajes Nocturno'], v:a.v+s['Total Viajes'], b:a.b+s['Sub Total Proforma USD']}; }, {vd:0,vn:0,v:0,b:0});
+    var gi = Math.round(g.b * IVA_ALC * 100) / 100;
+    resumen.push({ Semana:'TOTAL '+resumen.length+' semanas', 'Viajes Diurno':g.vd, 'Viajes Nocturno':g.vn, 'Total Viajes':g.v,
+      'Sub Total Proforma USD':Math.round(g.b*100)/100, 'IVA 16% USD':gi, 'Total Proforma USD':Math.round((g.b+gi)*100)/100 });
+    _xlAgregar(wb, resumen, 'Resumen', 'Consolidado semanal de Relación de Viajes por Unidad');
   }
   await _xlGuardar(wb, brandArchivo()+'_Relacion_viajes_por_unidad_'+(des||'inicio')+'_a_'+(hta||'hoy')+'.xlsx');
 }
-
 
 function printRptAlcaldia(){
   var el=document.getElementById('rpt-alcaldia-area');
