@@ -9061,10 +9061,10 @@ async function imprimirDashboard(){
   var _surHoy=_surtidasHoy(); var surtHtml='';
   if(_surHoy.length){
     var _sLit=_surHoy.reduce(function(a,s){return a+(parseFloat(s.litros)||0);},0);
-    var _sUsd=_surHoy.reduce(function(a,s){return a+_surCostoUsd(s);},0);
+    var _sUsd=_surHoy.reduce(function(a,s){return a+(_surEsExterna(s)?_surCostoUsd(s):0);},0);
     var _sTasa=TASAS.bcvDolar||0;
     var _sUn=Object.keys(_surHoy.reduce(function(a,s){if(s.cam)a[s.cam]=1;return a;},{})).length;
-    var _sRows=_surHoy.map(function(s){var l=parseFloat(s.litros)||0,cu=_surCostoUsd(s);var corr=s.corregido_por?(l===0?' <span style="font-size:9px;color:#b91c1c;font-weight:700">⛔ ANULADA</span>':' <span style="font-size:9px;color:#b45309">✏️ corregida</span>'):'';return '<tr><td>'+(s.hora||'')+'</td><td style="font-weight:700">'+_surEsc(s.cam||'')+'</td><td>'+_surEsc(_surLbl(s.tanque))+'</td><td style="text-align:right;font-family:monospace">'+l.toLocaleString('es-VE')+' L'+corr+'</td><td style="text-align:right;font-family:monospace">'+usd(cu)+'</td></tr>';}).join('');
+    var _sRows=_surHoy.map(function(s){var l=parseFloat(s.litros)||0,esExt=_surEsExterna(s),cu=esExt?_surCostoUsd(s):0;var corr=s.corregido_por?(l===0?' <span style="font-size:9px;color:#b91c1c;font-weight:700">⛔ ANULADA</span>':' <span style="font-size:9px;color:#b45309">✏️ corregida</span>'):'';return '<tr><td>'+(s.hora||'')+'</td><td style="font-weight:700">'+_surEsc(s.cam||'')+'</td><td>'+_surEsc(_surLbl(s.tanque))+'</td><td style="text-align:right;font-family:monospace">'+l.toLocaleString('es-VE')+' L'+corr+'</td><td style="text-align:right;font-family:monospace">'+(esExt?usd(cu):'<span style="color:#64748b">$0,00 (galpón)</span>')+'</td></tr>';}).join('');
     surtHtml='<h2>⛽ Combustible surtido hoy</h2><table><thead><tr><th>Hora</th><th>Unidad</th><th>Tanque</th><th style="text-align:right">Litros</th><th style="text-align:right">Costo</th></tr></thead><tbody>'+_sRows+
       '<tr style="font-weight:800;border-top:2px solid #cbd5e1"><td colspan="3">TOTAL '+_sUn+' unidad(es)</td><td style="text-align:right;font-family:monospace">'+_sLit.toLocaleString('es-VE')+' L</td><td style="text-align:right;font-family:monospace">'+usd(_sUsd)+(_sTasa?' <span style="color:#8a94a6">≈ Bs '+(_sUsd*_sTasa).toLocaleString('es-VE',{maximumFractionDigits:0})+'</span>':'')+'</td></tr></tbody></table>';
   }
@@ -17383,7 +17383,8 @@ function _combRegistrosUnificados(){
     if(s.anulada || s.validado_estado==='rechazado') return;
     var f=String(s.fecha||'').slice(0,10);
     if(corte && f<corte) return;
-    out.push({f:f, cam:s.cam||'', lit:parseFloat(s.litros)||0, src:s.estacion_nombre||s.tanque||'Surtida', m:(typeof _surCostoUsd==='function'?_surCostoUsd(s):(parseFloat(s.costo_usd)||0)), tipo_operacion:'surtida'});
+    var esExt=(typeof _surEsExterna==='function')?_surEsExterna(s):true;
+    out.push({f:f, cam:s.cam||'', lit:parseFloat(s.litros)||0, src:s.estacion_nombre||s.tanque||'Surtida', m:(esExt?(typeof _surCostoUsd==='function'?_surCostoUsd(s):(parseFloat(s.costo_usd)||0)):0), tipo_operacion:'surtida'});
   });
   out.sort(function(a,b){ return (a.f||'').localeCompare(b.f||''); });
   return out;
@@ -20451,6 +20452,16 @@ function _scInit(){ // fija fechas por defecto (últimos 14 días) la primera ve
 }
 function scAbrir(){ _scInit(); scRecargar(); }
 function scRecargar(){ _scInit(); cargarSurtidasCosteo(gv('sc-des'),gv('sc-hta')).then(renderSurtidasCosteo); }
+function _costoPromedioTanqueGalpon(){
+  var sumL=0, sumU=0;
+  (typeof DEVOL_UNIDAD!=='undefined'&&DEVOL_UNIDAD?DEVOL_UNIDAD:[]).forEach(function(d){
+    if(d.validado_estado==='rechazado')return;
+    var l=parseFloat(d.litros)||0, u=parseFloat(d.costo_usd)||0;
+    if(l>0&&u>0){ sumL+=l; sumU+=u; }
+  });
+  if(sumL>0&&sumU>0) return Math.round((sumU/sumL)*10000)/10000;
+  return (typeof tankCostoLitro!=='undefined'&&parseFloat(tankCostoLitro)>0)?parseFloat(tankCostoLitro):0;
+}
 function _scCostoUsd(s){ return (_surEsExterna(s)&&!s.costo_definido)?0:(parseFloat(s.costo_usd)||0); }
 function renderSurtidasCosteo(){
   var cont=g('sc-body'); if(!cont)return;
@@ -20477,14 +20488,15 @@ function renderSurtidasCosteo(){
     if(t==='estacion'){ litEst+=l; if(_surPendiente(s))litPend+=l; }
     else if(t.indexOf('galpon')>=0){ litGal+=l; }
     else { litSin+=l; if(_surPendiente(s))litPend+=l; }
-    totUsd+=_scCostoUsd(s);
+    // Solo compras externas suman al costo de compras; galpón ya se compró antes (evita doble conteo visual).
+    if(_surEsExterna(s)) totUsd+=_scCostoUsd(s);
   });
   var chip=function(lbl,val,col){ return '<div style="flex:1;min-width:110px;background:#0e2038;border:1px solid #24405f;border-radius:10px;padding:8px 10px"><div style="font-size:10px;color:#9fb3c8">'+lbl+'</div><div style="font-size:16px;font-weight:800;color:'+(col||'#fff')+'">'+val+'</div></div>'; };
   var k=g('sc-kpis'); if(k) k.innerHTML=chip('Litros galpón',Math.round(litGal).toLocaleString('es-VE')+' L')+chip('Litros estación',Math.round(litEst).toLocaleString('es-VE')+' L')+chip('Estación SIN costear',Math.round(litPend).toLocaleString('es-VE')+' L',litPend>0?'#ff6b6b':'#7dc941')+
     // El renglón solo aparece cuando hay algo sin ubicar: una tarjeta en cero todos los días
     // deja de leerse. [[norma-un-aviso-que-salta-siempre-no-avisa]]
     (litSin>0?chip('Sin ubicar (el GPS no pudo)',Math.round(litSin).toLocaleString('es-VE')+' L','#f4a300'):'')+
-    chip('Costo total',usd(totUsd),'#7dc941');
+    chip('Costo compras (estación)',usd(totUsd),'#7dc941');
   // ── CUÁNTO SE ECHÓ EN CADA ESTACIÓN (Máximo, 2026-08-17) ─────────────────────────────
   // Betangar surte en más de una y cobran distinto: Las Banderas precio plano, El Palotal una
   // escalera por camión. Sin este corte, «combustible» es un solo número y no se puede comparar
@@ -20512,14 +20524,15 @@ function renderSurtidasCosteo(){
   }
   if(!arr.length){ cont.innerHTML='<tr><td colspan="7" style="text-align:center;color:#9fb3c8">Sin surtidas en el filtro.</td></tr>'; }
   else cont.innerHTML=arr.map(function(s){
-    var l=parseFloat(s.litros)||0, pend=_surPendiente(s);   // 'estacion' Y 'sin_confirmar': las dos hay que costearlas
-    var cl=pend?'—':('$'+(parseFloat(s.costo_litro_usd)||0).toFixed(3));
-    var co=pend?'<span style="color:#ffb020">⏳ por definir</span>':usd(parseFloat(s.costo_usd)||0);
-    var est=pend?'<span style="color:#ffb020">pendiente</span>':'<span style="color:#7dc941">✅ costeado</span>';
+    var l=parseFloat(s.litros)||0, esExt=_surEsExterna(s), pend=_surPendiente(s);   // 'estacion' Y 'sin_confirmar': las dos hay que costearlas
+    var cl=!esExt?'<span style="color:#64748b" title="Traspaso interno desde galpón (ya comprado)">—</span>':(pend?'—':('$'+(parseFloat(s.costo_litro_usd)||0).toFixed(3)));
+    var co=!esExt?'<span style="color:#64748b" title="No suma compra nueva; el costo interno por unidad se atribuye en rentabilidad">$0,00</span>':(pend?'<span style="color:#ffb020">⏳ por definir</span>':usd(parseFloat(s.costo_usd)||0));
+    var est=!esExt?'<span style="color:var(--teal);font-size:11px" title="Combustible ya comprado anteriormente; solo traspaso interno de inventario">🔄 Galpón (ya comprado)</span>':(pend?'<span style="color:#ffb020">pendiente</span>':'<span style="color:#7dc941">✅ costeado</span>');
+    var fotoBtn=s.foto_url?' <button type="button" class="btn btn-s btn-xs" style="padding:1px 5px;font-size:10px" title="Ver foto" data-u="'+_surEscC(s.foto_url)+'" onclick="verFotoPrivada(\'entregas\',this.getAttribute(\'data-u\'))">📷</button>':'';
     var gpsBadge = (s.ubicacion_como==='contradice_gps')
       ? ' <span style="background:rgba(255,107,107,.18);color:#ff6b6b;border:1px solid rgba(255,107,107,.4);border-radius:6px;padding:1px 5px;font-size:10px;font-weight:700" title="El lugar elegido por el chofer no coincide con el GPS">⚠️ contradice GPS</span>'
       : (s.ubicacion_como==='en_base' ? ' <span style="color:#7dc941;font-size:10px" title="Confirmado en Patio Betangar por GPS">📍 patio</span>' : '');
-    return '<tr><td>'+formatFecha(s.fecha)+'</td><td style="font-weight:700">'+_surEsc(s.cam||'')+'</td><td>'+_surEsc(_surLbl(s.tanque))+gpsBadge+'</td><td style="text-align:right;font-family:var(--m)">'+l.toLocaleString('es-VE')+'</td><td style="text-align:right;font-family:var(--m)">'+cl+'</td><td style="text-align:right;font-family:var(--m)">'+co+'</td><td>'+est+'</td></tr>';
+    return '<tr><td>'+formatFecha(s.fecha)+'</td><td style="font-weight:700">'+_surEsc(s.cam||'')+'</td><td>'+_surEsc(_surLbl(s.tanque))+gpsBadge+fotoBtn+'</td><td style="text-align:right;font-family:var(--m)">'+l.toLocaleString('es-VE')+'</td><td style="text-align:right;font-family:var(--m)">'+cl+'</td><td style="text-align:right;font-family:var(--m)">'+co+'</td><td>'+est+'</td></tr>';
   }).join('');
   // Períodos
   var tp=g('sc-periodos'); if(tp){ if(!(COMB_PERIODOS||[]).length){ tp.innerHTML='<tr><td colspan="6" style="text-align:center;color:#9fb3c8">Ninguno todavía.</td></tr>'; }
@@ -20712,7 +20725,8 @@ function abrirModalPeriodo(){
   var hta=gv('sc-hta')||fechaVE();
   var body=''
     +'<div class="fr2"><div class="fg"><label>Desde</label><input class="fc" id="per-des" type="date" value="'+des+'" onchange="_perRenderSel();_perCalc()"></div><div class="fg"><label>Hasta</label><input class="fc" id="per-hta" type="date" value="'+hta+'" onchange="_perRenderSel();_perCalc()"></div></div>'
-    +'<div class="fg"><label>Estación</label><input class="fc" id="per-est" list="per-est-lista" placeholder="Nombre de la estación" onchange="_perRenderSel();_perCalc()"><datalist id="per-est-lista"></datalist></div>'
+    +'<div class="fg"><label>Estación</label><input class="fc" id="per-est" list="per-est-lista" placeholder="Nombre de la estación" oninput="_perSyncProvAuto();_perCalc()" onchange="_perRenderSel();_perSyncProvAuto();_perCalc()"><datalist id="per-est-lista"></datalist></div>'
+    +'<div class="fg"><label>Proveedor (Cuenta por Pagar)</label><select class="fc" id="per-prov" onchange="this.dataset.manual=(this.value?\'1\':\'\');_perCalc()"><option value="">— Automático según estación —</option></select></div>'
     +'<div style="font-weight:700;font-size:13px;margin:10px 0 4px">¿Cuáles surtidas cubre esta factura?</div>'
     +'<div style="font-size:11px;color:var(--text3);margin-bottom:6px">Se surte en más de una estación y las fechas se mezclan. Marcá solo las de ESTA compra.</div>'
     +'<div id="per-sel" style="max-height:190px;overflow-y:auto;background:#0e2038;border:1px solid #24405f;border-radius:8px;padding:6px"></div>'
@@ -20730,7 +20744,30 @@ function abrirModalPeriodo(){
   if(dl){ var nombres=Array.from(new Set((SURT_ADMIN||[]).concat(COMB_PERIODOS||[])
             .map(function(x){return x.estacion_nombre;}).filter(Boolean))).sort();
           dl.innerHTML=nombres.map(function(n){return '<option value="'+_surEscC(n)+'">';}).join(''); }
-  _perSetModo('tramos'); _perRenderSel(); _perCalc();
+  var selP=g('per-prov');
+  if(selP){
+    var plista=((typeof PROVEEDORES!=='undefined'?PROVEEDORES:[])||[]).slice().sort(function(a,b){return String(a.nombre||'').localeCompare(String(b.nombre||''));});
+    selP.innerHTML='<option value="">— Automático según estación —</option>'+plista.map(function(p){
+      return '<option value="'+_surEscC(p.id)+'">'+_surEscC(p.nombre)+(p.rif?' ('+_surEscC(p.rif)+')':'')+'</option>';
+    }).join('');
+    selP.dataset.manual='';
+  }
+  _perSetModo('tramos'); _perRenderSel(); _perSyncProvAuto(); _perCalc();
+}
+function _perSyncProvAuto(){
+  var selP=g('per-prov'); if(!selP || selP.dataset.manual==='1') return;
+  var est=(gv('per-est')||'').trim();
+  var pv=(est && typeof _cxpProvDeEstacion==='function')?_cxpProvDeEstacion(est):null;
+  selP.value=pv?String(pv.id):'';
+}
+function _perProvSeleccionado(est){
+  var selId=gv('per-prov');
+  var lista=(typeof PROVEEDORES!=='undefined'?PROVEEDORES:[])||[];
+  if(selId){
+    var f=lista.find(function(p){return String(p.id)===String(selId);});
+    if(f) return f;
+  }
+  return (typeof _cxpProvDeEstacion==='function')?_cxpProvDeEstacion(est):null;
 }
 function _perSetModo(m){
   _perModo=m;
@@ -20867,12 +20904,11 @@ function _perCalc(){
   //      Comercializadora Paz Jiménez es El Palotal. El sistema la sabe; solo faltaba decirla.
   var _estAviso=gv('per-est');
   if(_estAviso && typeof _cxpProvDeEstacion==='function'){
-    var _pv=_cxpProvDeEstacion(_estAviso);
+    var _pv=_perProvSeleccionado(_estAviso);
     warn=(_pv
       ? '<div style="color:var(--text3);margin-top:4px">La cuenta por pagar va a nombre de <b>'+_mEsc(_pv.nombre)+'</b>.</div>'
       : '<div style="margin-top:4px;padding:6px 8px;border-radius:8px;background:rgba(251,191,36,.12);border:1px solid var(--yellow)">'+
-        '⚠️ <b>«'+_mEsc(_estAviso)+'» no coincide con ningún proveedor cargado</b>, así que la cuenta por pagar '+
-        'nacería sin dueño y no se va a poder facturar. Revisá el nombre, o cargá el proveedor primero.</div>')+warn;
+        '⚠️ <b>«'+_mEsc(_estAviso)+'» no coincide automáticamente con un proveedor</b>. Seleccionalo arriba en <b>Proveedor (Cuenta por Pagar)</b> para que no nazca sin dueño.</div>')+warn;
   }
   box.innerHTML='Litros facturados: <b>'+litF.toLocaleString('es-VE')+' L</b> · Surtidas marcadas: <b>'+marc.length+' ('+litSur.toLocaleString('es-VE')+' L)</b><br>'
     +'Costo total: <b style="color:#7dc941">'+usd(cUsd)+'</b> · Bs '+cBs.toLocaleString('es-VE',{maximumFractionDigits:2})+'<br>'
@@ -20983,7 +21019,7 @@ async function _perAplicar(){
   //    proveedor, se enlaza acá. Se compara por nombre normalizado y se acepta que el nombre del
   //    proveedor CONTENGA el de la estación —«YORBIS CHOURIO (E/S LAS BANDERAS)» contiene
   //    «E/S Las Banderas»—, porque al combustible se le paga a una persona, no a la estación.
-  var _provEst=_cxpProvDeEstacion(est);
+  var _provEst=_perProvSeleccionado(est);
   var cxpRow={ fecha:hta, fecha_venc:null, prov_id:(_provEst?_provEst.id:null), prov_nombre:(_provEst?_provEst.nombre:est), tipo_proveedor:'sin_soporte', sin_soporte:true,
     descripcion:'Compra combustible '+est+' — '+litF+' L @ $'+mezc.toFixed(3)+'/L (período '+des+'→'+hta+')', factura:'',
     nota:'Generada desde Combustible'+(_perModo==='escalera'?(' · escalera: primeros '+_perEsc.litros+' L a $'+parseFloat(_perEsc.p1).toFixed(3)+' y el resto a $'+parseFloat(_perEsc.p2).toFixed(3)+', POR CAMIÓN'):''),
@@ -21007,14 +21043,34 @@ async function _perAplicar(){
 // Busca el proveedor al que se le paga una estación. Devuelve null si no está registrado —
 // y entonces la CxP nace suelta a propósito, con el aviso del selector para que se vea.
 function _cxpNorm(s){ return String(s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^A-Z0-9]/g,''); }
+function _cxpPalabras(s){
+  return String(s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+    .replace(/[^A-Z0-9]+/g,' ').trim().split(/\s+/).filter(Boolean);
+}
+function _cxpTokensEst(s){
+  var stop={E:1,S:1,ES:1,EDS:1,EST:1,ESTACION:1,SERVICIO:1,SERVICIOS:1,BOMBA:1,EL:1,LA:1,LOS:1,LAS:1,DE:1,DEL:1,CA:1,SA:1};
+  return _cxpPalabras(s).filter(function(w){ return !stop[w] && w.length>=2; });
+}
 function _cxpProvDeEstacion(est){
   var e=_cxpNorm(est); if(!e)return null;
   var lista=(typeof PROVEEDORES!=='undefined'?PROVEEDORES:[])||[];
   var exacto=lista.find(function(p){return _cxpNorm(p.nombre)===e;});
   if(exacto)return exacto;
-  // El proveedor suele ser la PERSONA con la estación entre paréntesis.
+  // 1) Coincidencia directa (ej. proveedor «YORBIS CHOURIO (E/S LAS BANDERAS)» contiene «LASBANDERAS»).
   var dentro=lista.filter(function(p){var n=_cxpNorm(p.nombre);return n.indexOf(e)>=0;});
-  return dentro.length===1?dentro[0]:null;   // ⛔ si hay dos candidatos NO se adivina
+  if(dentro.length===1)return dentro[0];
+  if(dentro.length>1)return null;
+  // 2) Coincidencia estricta por núcleo distintivo sin artículos ni prefijos de estación
+  //    (ej. «El Palotal» → ["PALOTAL"] calza exacto con «COMERCIALIZADORA PAZ JIMENEZ (E/S PALOTAL)»).
+  var toks=_cxpTokensEst(est);
+  if(toks.length && toks.join('').length>=4){
+    var porTok=lista.filter(function(p){
+      var pw=_cxpPalabras(p.nombre);
+      return toks.every(function(t){ return pw.indexOf(t)>=0; });
+    });
+    if(porTok.length===1)return porTok[0];
+  }
+  return null;   // ⛔ si hay dos candidatos o ninguno claro, NO se adivina
 }
 
 // ══════════════════════════════════════════════════════════════════════════════
@@ -21207,7 +21263,9 @@ function _resumenCotejoSurtidas(arr){
     if(!porUnidad[u]) porUnidad[u]={cam:u, litros:0, cargas:0, costoUsd:0, fotos:0, fotoItems:[], origenes:{}};
     porUnidad[u].litros+=l;
     porUnidad[u].cargas++;
-    porUnidad[u].costoUsd+=(typeof _surCostoUsd==='function'?_surCostoUsd(s):(parseFloat(s.costo_usd)||0));
+    var _esExt=(typeof _surEsExterna==='function')?_surEsExterna(s):true;
+    var _cuExt=_esExt?(typeof _surCostoUsd==='function'?_surCostoUsd(s):(parseFloat(s.costo_usd)||0)):0;
+    porUnidad[u].costoUsd+=_cuExt;
     if(s.foto_url || (s.foto_url === undefined && s.id)){
       porUnidad[u].fotos++;
       porUnidad[u].fotoItems.push({url:s.foto_url, id:s.id||'', hora:s.hora||'', litros:l});
@@ -21216,7 +21274,7 @@ function _resumenCotejoSurtidas(arr){
     porUnidad[u].origenes[tk]=(porUnidad[u].origenes[tk]||0)+l;
     porTanque[tk]=(porTanque[tk]||0)+l;
     totLit+=l;
-    totUsd+=(typeof _surCostoUsd==='function'?_surCostoUsd(s):(parseFloat(s.costo_usd)||0));
+    totUsd+=_cuExt;
   });
   var unidades=Object.keys(porUnidad).sort().map(function(k){
     var x=porUnidad[k];
@@ -21702,7 +21760,8 @@ async function _surVerFoto(idOrSrc){
   //    «esta surtida no tiene foto» hace que se reporte como foto perdida — pasó el 15/10/2026 en
   //    FLOTILLA, con 409 de 410 fotos guardadas. Acá el 📷 sale de la RPC, que sí trae el id.
   if(s==='undefined'||s==='null'){ _fotoFallar(w,'No llegó el id de la surtida: avisar a Maxware'); return; }
-  if(!/^(https?:|data:)/.test(s)){
+  var _esRutaStorage = /^(https?:|data:)/.test(s) || s.indexOf('/')>=0 || /\.(jpe?g|png|webp|gif|pdf)(\?|$)/i.test(s);
+  if(!_esRutaStorage){
     if(!(DB_READY&&supabase)){ _fotoFallar(w,'Sin conexión para traer la foto'); return; }
     try{
       var r=await supabase.from('surtidas').select('foto_url').eq('id',s).maybeSingle();
@@ -35714,7 +35773,16 @@ async function _devPersistir(opts){
     if(enCola) guardarEnCola('devoluciones_tanque',row);
     try{ audit('devolucion_tanque', formatFecha(fecha)+' · '+cam+' → '+tqLbl+' · '+lit+' L'+(nota?(' · '+nota):'')); }catch(e){}
     mostrarToast(ok?'✅ Traslado al galpón registrado ('+formatFecha(fecha)+')':'📵 Guardado en cola offline (se sube al reconectar)',ok?'exito':'warn');
-    try{ if(typeof cargarDevolucionesUnidad==='function') cargarDevolucionesUnidad(); }catch(e){}
+    try{
+      if(typeof cargarDevolucionesUnidad==='function'){
+        Promise.resolve(cargarDevolucionesUnidad()).then(function(){
+          if(typeof _costoPromedioTanqueGalpon==='function'){
+            var nc=_costoPromedioTanqueGalpon();
+            if(nc>0){ tankCostoLitro=nc; if(typeof guardarCostoTanque==='function') guardarCostoTanque(); }
+          }
+        });
+      }
+    }catch(e){}
     devLista();
     try{ if(typeof cargarSaldosTanquesGalpon==='function') cargarSaldosTanquesGalpon(); }catch(_e){}
     return true;
@@ -44089,7 +44157,7 @@ async function renderValidarCombustible(){
           ? '<span style="color:var(--red);font-weight:700;font-size:11px">🚫 Rechazado</span>'+(x.valPor?'<div style="font-size:10px;color:var(--text3)">'+_escHtml(x.valPor)+'</div>':'')
           : '<span style="color:var(--amber);font-weight:700;font-size:11px">⏳ Pendiente</span>';
         var confHtml = x.confTxt ? ('<div style="font-size:10px;margin-top:2px;color:'+(x.confEstado==='observado'?'var(--red)':x.confEstado==='confirmado'?'var(--green2)':'var(--text3)')+'">'+_escHtml(x.confTxt)+'</div>') : '';
-        var fotoBtn = x.foto ? ' <a href="'+_escHtml(x.foto)+'" target="_blank" class="btn btn-s btn-xs" title="Ver foto">📷</a>' : '';
+        var fotoBtn = x.foto ? ' <button type="button" class="btn btn-s btn-xs" title="Ver foto" onclick="verFotoPrivada(\'entregas\',(_VAL_COMB_CACHE['+ci+']&&_VAL_COMB_CACHE['+ci+'].foto)||\'\')">📷</button>' : '';
         return '<tr'+(x.estado==='rechazado'?' style="opacity:.65"':'')+'>'+
           '<td style="font-family:var(--m);white-space:nowrap">'+formatFecha(x.fecha)+'</td>'+
           '<td style="font-size:11px;white-space:nowrap">'+etiq[x.tipo]+'</td>'+
@@ -44252,8 +44320,8 @@ async function vcGuardarEdicion(idx){
       if(tipoNew==='est'){
         patch.costo_litro_usd = null; patch.costo_usd = null; patch.costo_definido = false;
       } else {
-        var tc = (typeof tankCostoLitro!=='undefined' && parseFloat(tankCostoLitro)>0) ? parseFloat(tankCostoLitro) : (cl || 0.679);
-        patch.costo_litro_usd = tc; patch.costo_usd = Math.round(lit * tc * 100)/100; patch.costo_definido = false;
+        var tc = (typeof _costoPromedioTanqueGalpon==='function' && _costoPromedioTanqueGalpon()>0) ? _costoPromedioTanqueGalpon() : (cl || 0);
+        patch.costo_litro_usd = tc > 0 ? tc : null; patch.costo_usd = tc > 0 ? Math.round(lit * tc * 100)/100 : null; patch.costo_definido = false;
       }
       patch.corregido_por = quien; patch.corregido_at = ahoraIso;
       patch.valor_anterior = Object.assign({}, raw.valor_anterior||{}, { litros_antes:x.litros, tanque_antes:raw.tanque, costo_usd_antes:raw.costo_usd });
@@ -44277,11 +44345,11 @@ async function vcGuardarEdicion(idx){
     var insRow = null;
     if(tablaDest==='surtidas'){
       var isEst = (tipoNew==='est');
-      var tc2 = (typeof tankCostoLitro!=='undefined' && parseFloat(tankCostoLitro)>0) ? parseFloat(tankCostoLitro) : 0.679;
+      var tc2 = (typeof _costoPromedioTanqueGalpon==='function' && _costoPromedioTanqueGalpon()>0) ? _costoPromedioTanqueGalpon() : 0;
       insRow = {
         id: newId, fecha: x.fecha, hora: raw.hora || '12:00', cam: cam1, chofer: x.chofer || quien,
         turno: raw.turno || 'diurno', tanque: isEst ? 'estacion' : tqSel, litros: lit,
-        costo_litro_usd: isEst ? null : tc2, costo_usd: isEst ? null : Math.round(lit*tc2*100)/100, costo_definido: false,
+        costo_litro_usd: (isEst || !(tc2>0)) ? null : tc2, costo_usd: (isEst || !(tc2>0)) ? null : Math.round(lit*tc2*100)/100, costo_definido: false,
         foto_url: x.foto || null, lat: raw.lat || null, lng: raw.lng || null,
         nota: nota || x.nota || null, ubicacion_como: 'manual',
         validado_estado: 'validado', validado_por: quien, validado_at: ahoraIso,
