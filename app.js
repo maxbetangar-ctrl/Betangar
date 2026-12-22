@@ -2529,7 +2529,7 @@ async function acCargar(desde,hasta){
     supabase.from('combustible_tanques_config').select('*'),
     _acPaginar(function(){ return supabase.from('combustible_mediciones').select('*').gte('fecha',desdeExt).lte('fecha',hasta).order('id'); }),
     _acPaginar(function(){ return supabase.from('gasoil').select('*').gte('f',desdeExt).lte('f',hasta).order('id'); }),
-    _acPaginar(function(){ return supabase.from('checklist').select('id,fecha,cam,turno,conductor,km_salida,km_entrada,observaciones').gte('fecha',desdeExt).lte('fecha',hasta).order('fecha').order('cam'); }),
+    _acPaginar(function(){ return supabase.from('checklist').select('fecha,cam,turno,conductor,km_salida,km_entrada').gte('fecha',desdeExt).lte('fecha',hasta).order('fecha').order('cam'); }),
     supabase.from('configuracion').select('valor').eq('clave','tanque_costo').maybeSingle(),
     supabase.from('configuracion').select('valor').eq('clave','aud_comb_rend_ref').maybeSingle(),
     supabase.from('unidad_config').select('cam,modelo,marca'),
@@ -5159,9 +5159,16 @@ async function acGuardarCerrarChecklist(){
   if(mot.length<5){ alert('Indique brevemente de dónde salió el kilometraje (mínimo 5 caracteres).'); return; }
   if(!(DB_READY&&supabase)){ mostrarToast('Sin conexión a la base de datos.','error'); return; }
   var quien=(typeof SESION!=='undefined'&&SESION&&(SESION.nombre||SESION.usuario))||'Oficina';
-  var obsNueva=(ed.obsAnt?(ed.obsAnt+' | '):'')+'[Cierre KM oficina · '+quien+': '+mot+']';
+  var rowId=ed.id, obsAnt=ed.obsAnt||'';
+  if(!rowId){
+    try{
+      var rFind=await supabase.from('checklist').select('id,observaciones').eq('cam',ed.cam).eq('fecha',ed.fecha).is('km_entrada',null).limit(1);
+      if(rFind&&rFind.data&&rFind.data[0]){ rowId=rFind.data[0].id; obsAnt=rFind.data[0].observaciones||''; }
+    }catch(_e){}
+  }
+  var obsNueva=(obsAnt?(obsAnt+' | '):'')+'[Cierre KM oficina · '+quien+': '+mot+']';
   var qUp=supabase.from('checklist').update({ km_entrada:kmE, observaciones:obsNueva });
-  if(ed.id) qUp=qUp.eq('id',ed.id);
+  if(rowId) qUp=qUp.eq('id',rowId);
   else qUp=qUp.eq('cam',ed.cam).eq('fecha',ed.fecha);
   var res=await qUp.select();
   if(res.error){ mostrarToast('No se pudo cerrar el checklist: '+res.error.message,'error'); return; }
