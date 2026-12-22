@@ -20453,15 +20453,20 @@ function _scInit(){ // fija fechas por defecto (últimos 14 días) la primera ve
 function scAbrir(){ _scInit(); scRecargar(); }
 function scRecargar(){ _scInit(); cargarSurtidasCosteo(gv('sc-des'),gv('sc-hta')).then(renderSurtidasCosteo); }
 function _costoPromedioTanqueGalpon(){
+  var hace60='';
+  try{ var dt=new Date(); dt.setDate(dt.getDate()-60); hace60=dt.toISOString().slice(0,10); }catch(e){}
   var lista=(typeof DEVOL_UNIDAD!=='undefined'&&DEVOL_UNIDAD?DEVOL_UNIDAD:[]).filter(function(d){
     return d && d.validado_estado!=='rechazado' && (parseFloat(d.litros)||0)>0 && (parseFloat(d.costo_usd)||0)>0;
   });
-  var hace60='';
-  try{ var dt=new Date(); dt.setDate(dt.getDate()-60); hace60=dt.toISOString().slice(0,10); }catch(e){}
-  var rec=hace60?lista.filter(function(d){ return String(d.fecha||'').slice(0,10)>=hace60; }):lista;
-  var src=rec.length?rec:lista;
+  var compras=(typeof GASOIL!=='undefined'&&GASOIL?GASOIL:[]).filter(function(g){
+    var esComp=(typeof _rentEsCompra==='function')?_rentEsCompra(g):(String(g.cam||'').toUpperCase().indexOf('COMPRA')===0);
+    return esComp && (parseFloat(g.lit)||0)>0 && (parseFloat(g.m)||0)>0;
+  });
+  var recDev=hace60?lista.filter(function(d){ return String(d.fecha||'').slice(0,10)>=hace60; }):lista;
+  var recComp=hace60?compras.filter(function(g){ return String(g.f||'').slice(0,10)>=hace60; }):compras;
   var sumL=0, sumU=0;
-  src.forEach(function(d){ sumL+=(parseFloat(d.litros)||0); sumU+=(parseFloat(d.costo_usd)||0); });
+  (recDev.length||recComp.length?recDev:lista).forEach(function(d){ sumL+=(parseFloat(d.litros)||0); sumU+=(parseFloat(d.costo_usd)||0); });
+  (recDev.length||recComp.length?recComp:compras).forEach(function(g){ sumL+=(parseFloat(g.lit)||0); sumU+=(parseFloat(g.m)||0); });
   if(sumL>0&&sumU>0) return Math.round((sumU/sumL)*10000)/10000;
   return (typeof tankCostoLitro!=='undefined'&&parseFloat(tankCostoLitro)>0)?parseFloat(tankCostoLitro):0;
 }
@@ -21051,7 +21056,7 @@ function _cxpPalabras(s){
     .replace(/[^A-Z0-9]+/g,' ').trim().split(/\s+/).filter(Boolean);
 }
 function _cxpTokensEst(s){
-  var stop={E:1,S:1,ES:1,EDS:1,EST:1,ESTACION:1,SERVICIO:1,SERVICIOS:1,BOMBA:1,EL:1,LA:1,LOS:1,LAS:1,DE:1,DEL:1,CA:1,SA:1};
+  var stop={E:1,S:1,ES:1,EDS:1,EST:1,ESTACION:1,SERVICIO:1,SERVICIOS:1,BOMBA:1,GASOIL:1,DIESEL:1,COMBUSTIBLE:1,GASOLINA:1,EL:1,LA:1,LOS:1,LAS:1,DE:1,DEL:1,CA:1,SA:1};
   return _cxpPalabras(s).filter(function(w){ return !stop[w] && w.length>=2; });
 }
 function _cxpProvDeEstacion(est){
