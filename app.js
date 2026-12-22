@@ -20453,12 +20453,15 @@ function _scInit(){ // fija fechas por defecto (últimos 14 días) la primera ve
 function scAbrir(){ _scInit(); scRecargar(); }
 function scRecargar(){ _scInit(); cargarSurtidasCosteo(gv('sc-des'),gv('sc-hta')).then(renderSurtidasCosteo); }
 function _costoPromedioTanqueGalpon(){
-  var sumL=0, sumU=0;
-  (typeof DEVOL_UNIDAD!=='undefined'&&DEVOL_UNIDAD?DEVOL_UNIDAD:[]).forEach(function(d){
-    if(d.validado_estado==='rechazado')return;
-    var l=parseFloat(d.litros)||0, u=parseFloat(d.costo_usd)||0;
-    if(l>0&&u>0){ sumL+=l; sumU+=u; }
+  var lista=(typeof DEVOL_UNIDAD!=='undefined'&&DEVOL_UNIDAD?DEVOL_UNIDAD:[]).filter(function(d){
+    return d && d.validado_estado!=='rechazado' && (parseFloat(d.litros)||0)>0 && (parseFloat(d.costo_usd)||0)>0;
   });
+  var hace60='';
+  try{ var dt=new Date(); dt.setDate(dt.getDate()-60); hace60=dt.toISOString().slice(0,10); }catch(e){}
+  var rec=hace60?lista.filter(function(d){ return String(d.fecha||'').slice(0,10)>=hace60; }):lista;
+  var src=rec.length?rec:lista;
+  var sumL=0, sumU=0;
+  src.forEach(function(d){ sumL+=(parseFloat(d.litros)||0); sumU+=(parseFloat(d.costo_usd)||0); });
   if(sumL>0&&sumU>0) return Math.round((sumU/sumL)*10000)/10000;
   return (typeof tankCostoLitro!=='undefined'&&parseFloat(tankCostoLitro)>0)?parseFloat(tankCostoLitro):0;
 }
@@ -20472,8 +20475,8 @@ function renderSurtidasCosteo(){
   var arr=(SURT_ADMIN||[]).filter(function(s){
     if(fc && s.cam!==fc)return false;
     if(fo && s.tanque!==fo)return false;
-    if(fe==='def' && !s.costo_definido)return false;
-    if(fe==='pend' && s.costo_definido)return false;
+    if(fe==='def' && (!_surEsExterna(s) || !s.costo_definido))return false;
+    if(fe==='pend' && !_surPendiente(s))return false;
     return true;
   });
   // ⛔ YA NO SON DOS CAJONES. Desde el 08/11/2026 el tanque lo decide el GPS, y cuando no puede
