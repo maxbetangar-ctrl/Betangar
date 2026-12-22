@@ -13089,15 +13089,20 @@ var _NOM_PERIODO={dias:[]};
 // Botón de patio en la tabla: muestra los días efectivos y abre el selector. Reemplaza al input
 // numérico suelto, que dejaba cargar "3" sin decir nunca cuáles tres días eran.
 function _btnPatio(key,tipo,patManual,patEf,patAuto){
-  var lista=_patioLista(PATIO_DIAS[key]);
+  var raw=PATIO_DIAS[key];
+  var esManual=Array.isArray(raw);
+  var lista=_patioLista(raw);
+  var anuladoManual=(esManual && lista.length===0 && (patAuto||0)>0);
   var sinFecha=(patManual>0&&!lista.length);
-  var col=patEf>0?'var(--amber)':'var(--text3)';
-  var tit=patEf>0
-    ? (lista.length?('Patio: '+lista.map(function(f){return f.slice(8,10)+'/'+f.slice(5,7);}).join(', '))
-       :(sinFecha?(patManual+' día(s) cargados SIN fecha — abrí y marcá cuáles fueron')
-                 :((patAuto||0)+' día(s) tomados de la asistencia')))
-    : 'Marcar los días de patio (día sin viajes en que igual cumplió: paga +1 viaje)';
-  return ' <button class="btn btn-s btn-xs solo-ui" style="padding:0 5px;font-size:9px;color:'+col+'" onclick="abrirPatioDias(\''+String(key).replace(/'/g,'')+'\',\''+tipo+'\')" title="'+tit.replace(/"/g,'&quot;')+'">🏭 '+patEf+'P'+(sinFecha?' ⚠️':'')+'</button>';
+  var col=patEf>0?'var(--amber)':(anuladoManual?'#94a3b8':'var(--text3)');
+  var tit=anuladoManual
+    ? ('Patio anulado manualmente (0 días; fichó '+(patAuto||0)+' día(s))')
+    : (patEf>0
+      ? (lista.length?('Patio: '+lista.map(function(f){return f.slice(8,10)+'/'+f.slice(5,7);}).join(', '))
+         :(sinFecha?(patManual+' día(s) cargados SIN fecha — abrí y marcá cuáles fueron')
+                   :((patAuto||0)+' día(s) tomados de la asistencia')))
+      : 'Marcar los días de patio (día sin viajes en que igual cumplió: paga +1 viaje)');
+  return ' <button class="btn btn-s btn-xs solo-ui" style="padding:0 5px;font-size:9px;color:'+col+'" onclick="abrirPatioDias(\''+String(key).replace(/'/g,'')+'\',\''+tipo+'\')" title="'+tit.replace(/"/g,'&quot;')+'">🏭 '+patEf+'P'+(anuladoManual?'*':(sinFecha?' ⚠️':''))+'</button>';
 }
 // PATIO: se marcan los DÍAS, no una cantidad. El selector muestra, día por día, si esa persona tuvo
 // viajes (entonces no puede ser patio) y si fichó (respaldo de que estuvo). Así el patio se declara
@@ -13346,7 +13351,9 @@ async function cargarPatioDias(){
       Object.keys(v).forEach(function(k){
         var nk=_patioKey(k), val=v[k];
         var lista=Array.isArray(val)?val.filter(Boolean):null;
-        var n=lista?lista.length:(parseInt(val)||0); if(!n)return;
+        var n=lista?lista.length:(parseInt(val)||0);
+        // ⛔ Preservar arreglos vacíos `[]`: significan "0 días de patio explícito" (anulan el automático por fichaje).
+        if(!lista && !n)return;
         var prevN=_patioNum(out[nk]);
         if(out[nk]!=null&&prevN!==n)PATIO_COLISIONES.push({nombre:k,valores:[prevN,n]});
         // Empate entre una lista y un número: gana la lista, que sí dice qué días fueron.
@@ -24636,7 +24643,9 @@ function _btnComprobante(f,tipo){
 // descargas. No va a localStorage: ahí quedaría en el disco de quien entró.
 var _RET_SELLO=null;
 async function retTraerSello(){
-  if(_RET_SELLO!==null)return _RET_SELLO;
+  // ⛔ Solo cachear cuando SÍ llegó la imagen: un fallo transitorio de red o sesión al arrancar
+  //    no puede dejar _RET_SELLO en '' para toda la sesión sin volver a intentar.
+  if(_RET_SELLO)return _RET_SELLO;
   try{
     // ⛔ NO ALCANZA CON QUE `supabase` EXISTA: HAY QUE MIRAR QUE SEA EL CLIENTE.
     //    `app.js` declara `var supabase=null` en el ámbito global —o sea
@@ -24649,16 +24658,16 @@ async function retTraerSello(){
     //    Se mira una PROPIEDAD, no la verdad del objeto.
     if((!supabase || typeof supabase.from!=='function') && typeof initSupabaseClient==='function') initSupabaseClient();
     if(!supabase || typeof supabase.from!=='function'){
-      console.warn('sello: todavía no hay cliente de base');_RET_SELLO='';return '';
+      console.warn('sello: todavía no hay cliente de base');return '';
     }
     var r=await supabase.from('empresa_sello').select('png_dataurl').eq('clave','retencion').maybeSingle();
     // ⛔ Un error y una tabla vacía no son lo mismo, y ninguno de los dos se
     //    calla: sin esto, 'no hay sello' y 'no tengo permiso' se verían igual.
-    if(r.error){console.warn('sello: '+r.error.message);_RET_SELLO='';return '';}
-    if(!r.data||!r.data.png_dataurl){console.warn('sello: la tabla no tiene la fila \u00abretencion\u00bb');_RET_SELLO='';return '';}
+    if(r.error){console.warn('sello: '+r.error.message);return '';}
+    if(!r.data||!r.data.png_dataurl){console.warn('sello: la tabla no tiene la fila \u00abretencion\u00bb');return '';}
     _RET_SELLO=r.data.png_dataurl;
-  }catch(e){console.warn('sello: '+e.message);_RET_SELLO='';}
-  return _RET_SELLO;
+    return _RET_SELLO;
+  }catch(e){console.warn('sello: '+e.message);return '';}
 }
 
 async function emitirComprobanteRet(idFactura, tipo){
@@ -39010,7 +39019,10 @@ async function genRelacionCamiones(){
   var gen = fmtFechaHora(new Date());
   var granV = 0, granB = 0;
 
-  var html = '<style>#rel-cam-print tbody td{color:#111 !important}#rel-cam-print tfoot td{color:#0f2544 !important}#rel-cam-print table{width:100%;border-collapse:collapse}@media print{.rel-cam-scroll{overflow:visible !important}#rel-cam-print{min-width:0 !important}}</style>'
+  var avisoSello = (!selloAttr)
+    ? '<div class="solo-ui" style="margin-bottom:8px;padding:7px 10px;border-radius:6px;background:rgba(245,158,11,.14);border:1px solid #f59e0b;color:#fbbf24;font-size:11px">⚠️ <b>No se pudo cargar el sello y la firma oficial de Betangar</b> (conexión o permiso de rol). Vuelve a tocar <b>Generar relación</b> o recarga antes de imprimir.</div>'
+    : '';
+  var html = avisoSello + '<style>#rel-cam-print tbody td{color:#111 !important}#rel-cam-print tfoot td{color:#0f2544 !important}#rel-cam-print table{width:100%;border-collapse:collapse}@media print{.rel-cam-scroll{overflow:visible !important}#rel-cam-print{min-width:0 !important}.solo-ui{display:none !important}}</style>'
     + '<div class="rel-cam-scroll" style="overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:8px">'
     + '<div id="rel-cam-print" style="background:#fff;color:#111;font-family:Segoe UI,Arial,sans-serif;min-width:920px">';
 
