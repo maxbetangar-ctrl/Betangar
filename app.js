@@ -38858,20 +38858,25 @@ function _relSemanaTurnos(lunes, regs){
       var vTurno = esNoche ? nCnt : (dCnt > 0 ? dCnt : (nCnt === 0 ? tCnt : 0));
       if(!(vTurno > 0)) return;
       var c = r.cam || '—';
-      if(!porCam[c]) porCam[c] = { cam:c, controles:[], dias:[0,0,0,0,0,0,0], viajes:0, monto:0 };
+      if(!porCam[c]) porCam[c] = { cam:c, controles:[], dias:[0,0,0,0,0,0,0], viajes:0, monto:0, tarifas:{} };
       var numP = String(r.p||'').trim();
       if(numP && porCam[c].controles.indexOf(numP) < 0) porCam[c].controles.push(numP);
       var idx = Math.round((new Date(r.f+'T12:00:00') - new Date(lunes+'T12:00:00'))/86400000);
       if(idx >= 0 && idx <= 6) porCam[c].dias[idx] += vTurno;
       porCam[c].viajes += vTurno;
       var mRow = parseFloat(r.m)||0;
-      porCam[c].monto += (tCnt > 0 ? mRow * (vTurno / tCnt) : mRow);
+      var mTurno = (tCnt > 0 ? mRow * (vTurno / tCnt) : mRow);
+      porCam[c].monto += mTurno;
+      var puRow = tCnt > 0 ? Math.round((mRow / tCnt) * 100) / 100 : 0;
+      if(puRow > 0) porCam[c].tarifas[puRow.toFixed(2)] = 1;
     });
     return Object.keys(porCam).sort().map(function(c){
       var x = porCam[c];
       x.controles.sort();
       x.monto = Math.round(x.monto * 100) / 100;
       x.precioUnit = x.viajes > 0 ? (x.monto / x.viajes) : 0;
+      x.mixto = Object.keys(x.tarifas).length > 1;
+      delete x.tarifas;
       return x;
     });
   };
@@ -38885,7 +38890,16 @@ function _relSemanaTurnos(lunes, regs){
     });
     return { dias:dias, v:v, m:Math.round(m*100)/100, unidades:arr.length };
   };
-  return { diurno:diurno, nocturno:nocturno, totD:sumar(diurno), totN:sumar(nocturno) };
+  var activas = {};
+  diurno.forEach(function(f){ activas[f.cam] = 1; });
+  nocturno.forEach(function(f){ activas[f.cam] = 1; });
+  var inactivas = [];
+  try{
+    Object.keys(FLOTA||{}).sort().forEach(function(c){
+      if(!activas[c]) inactivas.push(c);
+    });
+  }catch(e){}
+  return { diurno:diurno, nocturno:nocturno, totD:sumar(diurno), totN:sumar(nocturno), inactivas:inactivas };
 }
 
 // Compatibilidad: resumen consolidado sin separar turnos (por si algún consumidor lo llama).
@@ -38940,8 +38954,9 @@ function genRelacionCamiones(){
   var gen = fmtFechaHora(new Date());
   var granV = 0, granB = 0;
 
-  var html = '<style>#rel-cam-print tbody td{color:#111 !important}#rel-cam-print tfoot td{color:#0f2544 !important}#rel-cam-print table{width:100%;border-collapse:collapse}</style>'
-    + '<div id="rel-cam-print" style="background:#fff;color:#111;font-family:Segoe UI,Arial,sans-serif">';
+  var html = '<style>#rel-cam-print tbody td{color:#111 !important}#rel-cam-print tfoot td{color:#0f2544 !important}#rel-cam-print table{width:100%;border-collapse:collapse}@media print{.rel-cam-scroll{overflow:visible !important}#rel-cam-print{min-width:0 !important}}</style>'
+    + '<div class="rel-cam-scroll" style="overflow-x:auto;-webkit-overflow-scrolling:touch;border-radius:8px">'
+    + '<div id="rel-cam-print" style="background:#fff;color:#111;font-family:Segoe UI,Arial,sans-serif;min-width:920px">';
 
   var pintarBloqueTurno = function(L, titulo, bgHdr, accentCol, filas, tot, lblTot){
     var thStyle = 'padding:3px 4px;font-size:7.5px;text-transform:uppercase;letter-spacing:.3px;border:1px solid #cbd5e1;background:#e2e8f0;color:#0f2544 !important;font-weight:800;-webkit-print-color-adjust:exact;print-color-adjust:exact';
@@ -38978,7 +38993,7 @@ function genRelacionCamiones(){
               return '<td style="padding:2px 3px;border:1px solid #e2e8f0;text-align:center;font-family:monospace;font-weight:'+(d?'700':'400')+';color:'+(d?'#0f172a':'#94a3b8')+' !important">'+(d||'·')+'</td>';
             }).join('')
           + '<td style="padding:2px 4px;border:1px solid #e2e8f0;text-align:center;font-family:monospace;font-weight:900;color:#0f2544 !important;background:#f1f5f9;-webkit-print-color-adjust:exact;print-color-adjust:exact">'+f.viajes+'</td>'
-          + '<td style="padding:2px 4px;border:1px solid #e2e8f0;text-align:right;font-family:monospace;color:#334155 !important">$'+n2(f.precioUnit)+'</td>'
+          + '<td style="padding:2px 4px;border:1px solid #e2e8f0;text-align:right;font-family:monospace;color:#334155 !important">'+(f.mixto ? ('<span title="Tarifas mixtas en la semana (promedio ponderado)" style="color:#b45309;font-weight:700">Mixto (~$'+n2(f.precioUnit)+')</span>') : ('$'+n2(f.precioUnit)))+'</td>'
           + '<td style="padding:2px 4px;border:1px solid #e2e8f0;text-align:right;font-family:monospace;font-weight:800;color:#0f2544 !important">$'+n2(f.monto)+'</td>'
           + '</tr>';
       });
@@ -39051,6 +39066,11 @@ function genRelacionCamiones(){
       +     '</div>'
       +   '</div>'
 
+      // ── Nota de unidades sin actividad (evita dudas de omisión) ───────────
+      +   (S.inactivas && S.inactivas.length
+            ? '<div class="rel-cam-inactivas" style="margin-top:5px;padding:3px 8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:4px;font-size:8px;color:#475569"><b>Unidades sin actividad en la semana:</b> '+esc(S.inactivas.join(', '))+' (0 viajes)</div>'
+            : '')
+
       // ── Firma / Sello Autorizado ──────────────────────────────────────────
       +   '<div style="margin-top:18px;display:flex;justify-content:space-between;align-items:flex-end;padding:0 10px">'
       +     '<div style="font-size:8.5px;color:#5b6472">'+brandNom()+' · RIF '+brandRif()+' · '+brandCiudad()+'<br>Generado: '+gen+'</div>'
@@ -39075,7 +39095,7 @@ function genRelacionCamiones(){
       + '</table></section>';
   }
 
-  el.innerHTML = html + '</div>';
+  el.innerHTML = html + '</div></div>';
 
   // Verificación automática contra Estado de Cuenta
   try{
@@ -39094,71 +39114,227 @@ function printRelacionCamiones(){
   if(!el || el.querySelector('[data-vacio]')){ alert('Primero genera la relación'); return; }
   var css = '*{box-sizing:border-box;margin:0;padding:0}'
     + 'body{font-family:Segoe UI,Arial,sans-serif;background:#fff;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+    + '.rel-cam-scroll{overflow:visible!important}#rel-cam-print{min-width:0!important}'
     + 'table{width:100%;border-collapse:collapse}'
     + '@page{size:letter landscape;margin:6mm}'
     + '@media print{button{display:none!important} section{page-break-inside:avoid}}';
+  // Ajuste automático de escala por semana para garantizar 1 página Letter Landscape incluso con 24 filas (12D+12N).
+  var fitScript = '<script>(function(){function ajustar(){try{var secs=document.querySelectorAll("#rel-cam-print section");for(var i=0;i<secs.length;i++){var s=secs[i];s.style.zoom="1";var h=s.scrollHeight;if(h>715){s.style.zoom=Math.max(0.62,(715/h)).toFixed(3);}}}catch(e){}setTimeout(function(){window.print();},180);}if(document.readyState==="complete"){setTimeout(ajustar,250);}else{window.addEventListener("load",function(){setTimeout(ajustar,250);});}})();<\/script>';
   var w = window.open('','_blank');
   w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Relación de Viajes por Unidad — '+brandNom()+'</title><style>'+css+'</style></head><body>');
   w.document.write(el.innerHTML);
-  w.document.write('</body></html>');
-  w.document.close(); setTimeout(function(){ w.print(); }, 600);
+  w.document.write(fitScript + '</body></html>');
+  w.document.close();
 }
 
 async function exportRelacionCamionesExcel(){
-  if(typeof XLSX === 'undefined'){ alert('Excel no disponible (XLSX no cargado).'); return; }
+  if(typeof XLSX === 'undefined' && typeof MaxwareExcel === 'undefined'){ alert('Excel no disponible.'); return; }
   var _r = _relRango(), des = _r.des, hta = _r.hta;
   var pf = REGS.filter(function(r){ if(des && r.f<des) return false; if(hta && r.f>hta) return false; return true; });
   if(!pf.length){ alert('Sin planillas en ese rango.'); return; }
   var sem = agruparPorSemanas(pf), lunes = Object.keys(sem).sort();
-  var wb = _xlNuevo(), resumen = [];
+  var filename = brandArchivo()+'_Relacion_viajes_por_unidad_'+(des||'inicio')+'_a_'+(hta||'hoy')+'.xlsx';
+  var colDia = ['E','F','G','H','I','J','K'];
+  var resumenMeta = [];
 
-  lunes.forEach(function(L){
+  // Construye las filas y fórmulas vivas de una semana (fila base `r0` = primera fila de datos en Excel).
+  var armarSemana = function(L, r0){
     var dom = getDomingoDeSemana(L), S = _relSemanaTurnos(L, sem[L]);
     var totV = S.totD.v + S.totN.v, totM = Math.round((S.totD.m + S.totN.m)*100)/100;
     var iva = Math.round(totM * IVA_ALC * 100) / 100;
-    var rango = L+' al '+dom, filas = [];
-    var cols = DIAS_SEM_LARGO.map(function(d,i){ return d+' '+_relFechaDia(L,i); });
+    var totProf = Math.round((totM + iva) * 100) / 100;
+    var headers = ['Turno','N° Control / Hoja de Ruta','Unidad','Placa']
+      .concat(DIAS_SEM_LARGO.map(function(d,i){ return d+' '+_relFechaDia(L,i); }))
+      .concat(['Viajes','Precio Unitario USD','Monto USD']);
+    var widths = [24,26,12,12,12,12,12,12,12,12,12,10,16,16];
+    var rows = [], meta = [];
 
-    var volcar = function(lblTurno, arr, tot, lblTot){
-      filas.push({ Turno: lblTurno });
+    var volcar = function(lblTurno, arr, tot, lblTot, bgBanner){
+      rows.push([lblTurno,'','','','','','','','','','','','','']);
+      meta.push({ tipo:'banner', bg:bgBanner });
+      var rIni = r0 + rows.length;
       arr.forEach(function(f){
-        var o = { Turno: lblTurno, 'N° Control / Hoja de Ruta': f.controles.join(', '), Unidad: f.cam, Placa: _relPlaca(f.cam) };
-        cols.forEach(function(c,i){ o[c] = f.dias[i]; });
-        o.Viajes = f.viajes;
-        o['Precio Unitario USD'] = Math.round(f.precioUnit * 100) / 100;
-        o['Monto USD'] = Math.round(f.monto * 100) / 100;
-        filas.push(o);
+        var r = r0 + rows.length;
+        var pu = Math.round(f.precioUnit * 100) / 100;
+        var m = Math.round(f.monto * 100) / 100;
+        var usaFormulaMonto = (!f.mixto && Math.abs(Math.round(pu * f.viajes * 100)/100 - m) < 0.01);
+        var fila = [lblTurno, f.controles.join(', '), f.cam, _relPlaca(f.cam)]
+          .concat(f.dias)
+          .concat([
+            { formula:'SUM(E'+r+':K'+r+')', result:f.viajes },
+            pu,
+            usaFormulaMonto ? { formula:'ROUND(L'+r+'*M'+r+',2)', result:m } : m
+          ]);
+        rows.push(fila);
+        meta.push({ tipo:'dato', mixto:!!f.mixto });
       });
-      var tf = { Turno: lblTot, 'N° Control / Hoja de Ruta': tot.unidades + ' UNIDADES', Unidad: lblTot, Placa: '' };
-      cols.forEach(function(c,i){ tf[c] = tot.dias[i]; });
-      tf.Viajes = tot.v;
-      tf['Precio Unitario USD'] = tot.v > 0 ? Math.round((tot.m / tot.v)*100)/100 : 0;
-      tf['Monto USD'] = tot.m;
-      filas.push(tf);
+      var rFin = r0 + rows.length - 1;
+      var rTot = r0 + rows.length;
+      if(arr.length > 0){
+        var tf = [
+          lblTot,
+          { formula:'COUNTA(C'+rIni+':C'+rFin+')', result:tot.unidades, fmt:'0" UNIDADES"' },
+          lblTot, ''
+        ];
+        colDia.forEach(function(col, i){ tf.push({ formula:'SUM('+col+rIni+':'+col+rFin+')', result:tot.dias[i] }); });
+        tf.push({ formula:'SUM(L'+rIni+':L'+rFin+')', result:tot.v });
+        tf.push({ formula:'IF(L'+rTot+'>0,ROUND(N'+rTot+'/L'+rTot+',2),0)', result:tot.v>0?Math.round((tot.m/tot.v)*100)/100:0 });
+        tf.push({ formula:'SUM(N'+rIni+':N'+rFin+')', result:tot.m });
+        rows.push(tf);
+      } else {
+        rows.push([lblTot,'0 UNIDADES',lblTot,'',0,0,0,0,0,0,0,0,0,0]);
+      }
+      meta.push({ tipo:'total_turno' });
+      return rTot;
     };
 
-    volcar('TURNO DIURNO (6 AM a 6 PM)', S.diurno, S.totD, 'TOTAL VIAJES DIURNO');
-    volcar('TURNO NOCTURNO (6 PM a 1 AM)', S.nocturno, S.totN, 'TOTAL VIAJES NOCTURNO');
+    var rTotD = volcar('TURNO DIURNO (6 AM a 6 PM)', S.diurno, S.totD, 'TOTAL VIAJES DIURNO', 'FF1E3A5F');
+    var rTotN = volcar('TURNO NOCTURNO (6 PM a 1 AM)', S.nocturno, S.totN, 'TOTAL VIAJES NOCTURNO', 'FF0F2544');
 
-    filas.push({ Turno: 'PROFORMA', Unidad: 'TOTAL GENERAL VIAJES', Viajes: totV });
-    filas.push({ Turno: 'PROFORMA', Unidad: 'SUB TOTAL PROFORMA', 'Monto USD': totM });
-    filas.push({ Turno: 'PROFORMA', Unidad: 'IVA (16%)', 'Monto USD': iva });
-    filas.push({ Turno: 'PROFORMA', Unidad: 'TOTAL PROFORMA', 'Monto USD': Math.round((totM+iva)*100)/100 });
+    var rProfV = r0 + rows.length;
+    rows.push(['PROFORMA','','TOTAL GENERAL VIAJES','','','','','','','','',{ formula:'L'+rTotD+'+L'+rTotN, result:totV },'','']);
+    meta.push({ tipo:'proforma' });
+    var rProfSub = r0 + rows.length;
+    rows.push(['PROFORMA','','SUB TOTAL PROFORMA','','','','','','','','','','',{ formula:'N'+rTotD+'+N'+rTotN, result:totM }]);
+    meta.push({ tipo:'proforma' });
+    var rProfIva = r0 + rows.length;
+    rows.push(['PROFORMA','','IVA (16%)','','','','','','','','','','',{ formula:'ROUND(N'+rProfSub+'*'+IVA_ALC+',2)', result:iva }]);
+    meta.push({ tipo:'proforma' });
+    rows.push(['PROFORMA','','TOTAL PROFORMA','','','','','','','','','','',{ formula:'N'+rProfSub+'+N'+rProfIva, result:totProf }]);
+    meta.push({ tipo:'proforma_total' });
 
-    _xlAgregar(wb, filas, (fmtFechaCorta(L)+' al '+fmtFechaCorta(dom)).replace(/\//g,'-'),
-      brandNomUp()+' · RIF '+brandRif()+' · Relación de Viajes por Unidad · Semana del '+fmtFechaCorta(L)+' al '+fmtFechaCorta(dom));
-    resumen.push({ Semana:rango, 'Desde (lunes)':L, 'Hasta (domingo)':dom, 'Viajes Diurno':S.totD.v, 'Viajes Nocturno':S.totN.v,
-      'Total Viajes':totV, 'Sub Total Proforma USD':totM, 'IVA 16% USD':iva, 'Total Proforma USD':Math.round((totM+iva)*100)/100 });
-  });
+    if(S.inactivas && S.inactivas.length){
+      rows.push(['NOTA','Unidades sin actividad en la semana: '+S.inactivas.join(', ')+' (0 viajes)','','','','','','','','','','','','']);
+      meta.push({ tipo:'nota' });
+    }
 
-  if(resumen.length > 1){
-    var g = resumen.reduce(function(a,s){ return {vd:a.vd+s['Viajes Diurno'], vn:a.vn+s['Viajes Nocturno'], v:a.v+s['Total Viajes'], b:a.b+s['Sub Total Proforma USD']}; }, {vd:0,vn:0,v:0,b:0});
-    var gi = Math.round(g.b * IVA_ALC * 100) / 100;
-    resumen.push({ Semana:'TOTAL '+resumen.length+' semanas', 'Viajes Diurno':g.vd, 'Viajes Nocturno':g.vn, 'Total Viajes':g.v,
-      'Sub Total Proforma USD':Math.round(g.b*100)/100, 'IVA 16% USD':gi, 'Total Proforma USD':Math.round((g.b+gi)*100)/100 });
-    _xlAgregar(wb, resumen, 'Resumen', 'Consolidado semanal de Relación de Viajes por Unidad');
+    resumenMeta.push({
+      sem: L+' al '+dom, des: L, hta: dom, vd: S.totD.v, vn: S.totN.v,
+      v: totV, sub: totM, iva: iva, tot: totProf
+    });
+    return {
+      name: (fmtFechaCorta(L)+' al '+fmtFechaCorta(dom)).replace(/\//g,'-'),
+      subtitulo: brandNomUp()+' · RIF '+brandRif()+' · Relación de Viajes por Unidad · Semana del '+fmtFechaCorta(L)+' al '+fmtFechaCorta(dom),
+      headers: headers, widths: widths, rows: rows, meta: meta
+    };
+  };
+
+  // ── Camino principal: ExcelJS (MaxwareExcel) con fórmulas vivas + formato corporativo ──
+  var wb = (typeof MaxwareExcel !== 'undefined' && MaxwareExcel.libro) ? MaxwareExcel.libro() : null;
+  if(wb){
+    try{
+      lunes.forEach(function(L){
+        var H = armarSemana(L, 5); // En MaxwareExcel.hoja, la fila 5 es la primera fila de datos.
+        var ws = MaxwareExcel.hoja(wb, { name:H.name, subtitulo:H.subtitulo, headers:H.headers, widths:H.widths, rows:H.rows, vacias:0 });
+        H.meta.forEach(function(m, ri){
+          var rowNum = 5 + ri;
+          var rowObj = ws.getRow(rowNum);
+          if(m.tipo === 'banner'){
+            for(var c=1;c<=14;c++){
+              var cell = ws.getCell(rowNum, c);
+              cell.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:m.bg } };
+              cell.font = { bold:true, size:10, color:{ argb:'FFFFFFFF' } };
+            }
+          } else if(m.tipo === 'total_turno'){
+            for(var c2=1;c2<=14;c2++){
+              var cell2 = ws.getCell(rowNum, c2);
+              cell2.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FFE2E8F0' } };
+              cell2.font = { bold:true, size:10, color:{ argb:'FF0F2544' } };
+            }
+            var cUnid = ws.getCell(rowNum, 2);
+            if(cUnid.value && typeof cUnid.value === 'object' && cUnid.value.fmt){
+              cUnid.numFmt = cUnid.value.fmt;
+              cUnid.value = { formula: cUnid.value.formula, result: cUnid.value.result };
+            }
+          } else if(m.tipo === 'proforma'){
+            for(var c3=1;c3<=14;c3++){
+              var cell3 = ws.getCell(rowNum, c3);
+              cell3.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FFF8FAFC' } };
+              cell3.font = { bold:true, size:10, color:{ argb:'FF0F2544' } };
+            }
+          } else if(m.tipo === 'proforma_total'){
+            for(var c4=1;c4<=14;c4++){
+              var cell4 = ws.getCell(rowNum, c4);
+              cell4.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FF0F2544' } };
+              cell4.font = { bold:true, size:11, color:{ argb:(c4===14?'FF7DC941':'FFFFFFFF') } };
+            }
+          } else if(m.tipo === 'nota'){
+            ws.getCell(rowNum, 2).font = { italic:true, size:9, color:{ argb:'FF475569' } };
+          }
+          // Formatos numéricos USD y enteros
+          if(m.tipo === 'dato' || m.tipo === 'total_turno' || m.tipo === 'proforma' || m.tipo === 'proforma_total'){
+            ws.getCell(rowNum, 13).numFmt = '$#,##0.00';
+            ws.getCell(rowNum, 14).numFmt = '$#,##0.00';
+            ws.getCell(rowNum, 12).numFmt = '#,##0';
+            rowObj.height = (m.tipo === 'proforma_total') ? 22 : 18;
+          }
+        });
+      });
+
+      if(resumenMeta.length > 1){
+        var rHeaders = ['Semana','Desde (lunes)','Hasta (domingo)','Viajes Diurno','Viajes Nocturno','Total Viajes','Sub Total Proforma USD','IVA 16% USD','Total Proforma USD'];
+        var rRows = [];
+        resumenMeta.forEach(function(s, i){
+          var r = 5 + i;
+          rRows.push([
+            s.sem, s.des, s.hta, s.vd, s.vn,
+            { formula:'D'+r+'+E'+r, result:s.v },
+            s.sub,
+            { formula:'ROUND(G'+r+'*'+IVA_ALC+',2)', result:s.iva },
+            { formula:'G'+r+'+H'+r, result:s.tot }
+          ]);
+        });
+        var rFin = 5 + resumenMeta.length - 1;
+        var rTot = 5 + resumenMeta.length;
+        var g = resumenMeta.reduce(function(a,s){ return {vd:a.vd+s.vd,vn:a.vn+s.vn,v:a.v+s.v,b:a.b+s.sub}; }, {vd:0,vn:0,v:0,b:0});
+        var gi = Math.round(g.b * IVA_ALC * 100) / 100;
+        rRows.push([
+          'TOTAL '+resumenMeta.length+' semanas','','',
+          { formula:'SUM(D5:D'+rFin+')', result:g.vd },
+          { formula:'SUM(E5:E'+rFin+')', result:g.vn },
+          { formula:'SUM(F5:F'+rFin+')', result:g.v },
+          { formula:'SUM(G5:G'+rFin+')', result:Math.round(g.b*100)/100 },
+          { formula:'ROUND(G'+rTot+'*'+IVA_ALC+',2)', result:gi },
+          { formula:'G'+rTot+'+H'+rTot, result:Math.round((g.b+gi)*100)/100 }
+        ]);
+        var wsR = MaxwareExcel.hoja(wb, {
+          name:'Resumen', subtitulo:'Consolidado semanal de Relación de Viajes por Unidad',
+          headers:rHeaders, widths:[24,14,14,14,15,13,22,16,20], rows:rRows, vacias:0
+        });
+        for(var rr=5; rr<=rTot; rr++){
+          wsR.getCell(rr, 7).numFmt = '$#,##0.00';
+          wsR.getCell(rr, 8).numFmt = '$#,##0.00';
+          wsR.getCell(rr, 9).numFmt = '$#,##0.00';
+        }
+        for(var cc=1; cc<=9; cc++){
+          var cTot = wsR.getCell(rTot, cc);
+          cTot.fill = { type:'pattern', pattern:'solid', fgColor:{ argb:'FF0F2544' } };
+          cTot.font = { bold:true, size:10, color:{ argb:(cc===9?'FF7DC941':'FFFFFFFF') } };
+        }
+      }
+      await MaxwareExcel.descargar(wb, filename);
+      return;
+    }catch(e){
+      if(typeof console !== 'undefined') console.error('exportRelacionCamionesExcel (ExcelJS):', e);
+    }
   }
-  await _xlGuardar(wb, brandArchivo()+'_Relacion_viajes_por_unidad_'+(des||'inicio')+'_a_'+(hta||'hoy')+'.xlsx');
+
+  // ── Fallback SheetJS (XLSX) conservando fórmulas vivas ──
+  if(typeof XLSX === 'undefined'){ alert('No se pudo generar el Excel.'); return; }
+  resumenMeta = [];
+  var wbp = XLSX.utils.book_new();
+  var aCeldaXLSX = function(v){
+    if(v && typeof v === 'object' && v.formula) return { t:'n', f:v.formula, v:v.result };
+    return v;
+  };
+  lunes.forEach(function(L){
+    var H = armarSemana(L, 2); // En SheetJS fila 1 = headers, fila 2 = primera fila de datos.
+    var aoa = [H.headers].concat(H.rows.map(function(r){ return r.map(aCeldaXLSX); }));
+    var ws = XLSX.utils.aoa_to_sheet(aoa);
+    ws['!cols'] = H.widths.map(function(w){ return { wch:w }; });
+    XLSX.utils.book_append_sheet(wbp, ws, String(H.name).slice(0,31));
+  });
+  XLSX.writeFile(wbp, filename);
 }
 
 function printRptAlcaldia(){
