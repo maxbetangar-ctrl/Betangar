@@ -1274,7 +1274,7 @@ function renderChoferes(q){
   //    no tiene cargo «Chofer» (ayudantes que cubren un día). Esconderlos los dejaría afuera
   //    de su propio checklist. Se ofrece «ver todo el personal».
   //    [[norma-no-estar-en-la-lista-no-es-candado]]
-  var base = _cgVerTodos ? CHOFERES_LISTA : CHOFERES_LISTA.filter(function(c){ return /chofer/i.test(c.cargo||''); });
+  var base = _cgVerTodos ? CHOFERES_LISTA : CHOFERES_LISTA.filter(function(c){ return /chofer|mec[aá]nic/i.test(c.cargo||'') || /\b(bri[nñ]ez|d[aá]vila)\b/i.test(c.nombre||''); });
   if(!base.length) base = CHOFERES_LISTA;                       // base sin `cargo` → no esconder a nadie
   var arr = q ? base.filter(function(c){ return _norm(c.nombre).indexOf(q)>=0; }) : base;
   var sug = _norm(_CG_SUGERIDO);

@@ -13042,12 +13042,16 @@ function _nomPersona(key,tipo){
 function verDesgloseDia(key,tipo){
   var inf=_nomPersona(key,tipo); if(!inf){alert('Recalculá la nómina primero');return;}
   var c=inf.p;
-  var patLista=_patioLista(PATIO_DIAS[key]);
-  var patTot=_patioEfectivo(c.patio,PATIO_DIAS[key]);
-  // Los días de patio DECLARADOS se muestran como una fila más, con su fecha: es lo que permite
-  // cotejarlos contra la realidad en vez de ver solo un total sin fecha.
+  var rawPat=PATIO_DIAS[key];
+  var esManual=Array.isArray(rawPat);
+  var patLista=esManual?_patioLista(rawPat):((c.patioAutoDias||[]).slice().sort());
+  var patTot=_patioEfectivo(c.patio,rawPat);
+  // Los días de patio (manuales o automáticos por fichaje) se muestran con su fecha exacta.
   var celdas={};
-  Object.keys(c.dia||{}).forEach(function(f){ celdas[f]=c.dia[f]; });
+  Object.keys(c.dia||{}).forEach(function(f){
+    if(c.dia[f] && c.dia[f].tipo==='patio' && esManual) return;
+    celdas[f]=c.dia[f];
+  });
   patLista.forEach(function(f){ if(!celdas[f])celdas[f]={viajes:0,usd:inf.tarifa,tipo:'patio',cams:[]}; });
   var dias=Object.keys(celdas).sort();
   var etiq={domingo:['DOMINGO','var(--teal)','paga 1,5×'],feriado:['FERIADO','#a78bfa','paga 1,5×'],
@@ -13103,38 +13107,57 @@ function abrirPatioDias(key,tipo){
   var c=inf.p;
   var dias=(_NOM_PERIODO.dias||[]).slice();
   if(!dias.length){alert('Elegí primero la semana (o el rango de fechas) de la nómina.');return;}
-  var sel=_patioLista(PATIO_DIAS[key]);
-  var empId=(tipo==='ay')?(c.emp&&c.emp.id):((typeof _empPorNombre==='function'&&_empPorNombre(c.ch)||{}).id);
-  var viejoNum=(!sel.length&&_patioNum(PATIO_DIAS[key])>0)?_patioNum(PATIO_DIAS[key]):0;
+  var rawPat=PATIO_DIAS[key];
+  var esManual=Array.isArray(rawPat);
+  var autoDias=(c.patioAutoDias||[]).slice();
+  var sel=esManual?_patioLista(rawPat):autoDias;
+  var empObj=(tipo==='ay')?c.emp:(typeof _empPorNombre==='function'?_empPorNombre(c.ch):null);
+  var empId=empObj&&empObj.id;
+  var viejoNum=(!esManual&&_patioNum(rawPat)>0)?_patioNum(rawPat):0;
   var filas=dias.map(function(f){
     var conViaje=!!(c.dia&&c.dia[f]&&(c.dia[f].viajes>0));
     var fico=!!(empId&&typeof FICHAJES_SET!=='undefined'&&FICHAJES_SET&&FICHAJES_SET.has(empId+'|'+f));
     var dw=['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'][_asisDow(f)]||'';
-    var marcado=sel.indexOf(f)>=0;
+    var esAutoDia=!esManual && autoDias.indexOf(f)>=0;
+    var marcado=!conViaje && sel.indexOf(f)>=0;
     return '<tr'+(conViaje?' style="opacity:.45"':'')+'>'+
       '<td><label style="display:flex;align-items:center;gap:8px;cursor:'+(conViaje?'not-allowed':'pointer')+'">'+
         '<input type="checkbox" data-pd="'+f+'"'+(marcado?' checked':'')+(conViaje?' disabled':'')+'>'+
-        '<span><b>'+dw+'</b> <span style="font-family:var(--m);color:var(--text3)">'+f.slice(8,10)+'/'+f.slice(5,7)+'</span></span></label></td>'+
+        '<span><b>'+dw+'</b> <span style="font-family:var(--m);color:var(--text3)">'+f.slice(8,10)+'/'+f.slice(5,7)+'</span>'+
+        (esAutoDia?' <span style="font-size:9px;color:var(--amber);font-weight:700">(automático)</span>':'')+
+        '</span></label></td>'+
       '<td style="font-size:10px">'+(conViaje?'<span style="color:var(--green)">'+c.dia[f].viajes+' viaje(s) — no es patio</span>':'<span style="color:var(--text3)">sin viajes</span>')+'</td>'+
       '<td style="font-size:10px">'+(fico?'<span style="color:var(--green)">✅ fichó</span>':'<span style="color:var(--text3)">sin fichaje</span>')+'</td></tr>';
   }).join('');
+  var keyEsc=String(key).replace(/'/g,'');
   openModal('Días de patio — '+inf.nombre,
     (viejoNum?'<div class="alert-b" style="font-size:10px;margin-bottom:8px">Tenía <b>'+viejoNum+'</b> día(s) cargados sin fecha. Al guardar acá, mandan los días que marques.</div>':'')+
-    '<p style="font-size:11px;color:var(--text2);margin-bottom:8px">Un día de patio es un día en que la persona cumplió en el galpón aunque el camión no saliera: paga <b>+1 viaje</b> ($'+fmtMon(inf.tarifa)+'). Los días con viajes no se pueden marcar.</p>'+
+    (esManual?'<div class="alert-b" style="font-size:10px;margin-bottom:8px">Selección manual activa (<b>'+sel.length+'</b> día(s) de patio; el fichaje automático no sobrescribe esta selección).</div>':'')+
+    '<p style="font-size:11px;color:var(--text2);margin-bottom:8px">Un día de patio es un día en que la persona cumplió en el galpón aunque el camión no saliera: paga <b>+1 viaje</b> ($'+fmtMon(inf.tarifa)+'). Los días tomados automáticamente por fichaje ya aparecen marcados; si la persona tiene sueldo fijo o no le corresponde patio, desmárcalos y guarda.</p>'+
     '<table><thead><tr><th>Día</th><th>Planilla</th><th>Fichaje</th></tr></thead><tbody>'+filas+'</tbody></table>'+
-    '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:10px">'+
+    '<div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:10px">'+
+      (esManual?'<button class="btn btn-s" onclick="restaurarPatioAuto(\''+keyEsc+'\')">↻ Volver a automático</button>':'')+
       '<button class="btn btn-s" onclick="closeModal()">Cancelar</button>'+
-      '<button class="btn btn-g" onclick="guardarPatioDiasSel(\''+String(key).replace(/'/g,'')+'\')">Guardar días de patio</button>'+
+      '<button class="btn btn-g" onclick="guardarPatioDiasSel(\''+keyEsc+'\')">Guardar días de patio</button>'+
     '</div>');
 }
 function guardarPatioDiasSel(key){
   var marcados=Array.prototype.slice.call(document.querySelectorAll('input[data-pd]'))
     .filter(function(i){return i.checked;}).map(function(i){return i.getAttribute('data-pd');}).sort();
-  if(marcados.length)PATIO_DIAS[key]=marcados; else delete PATIO_DIAS[key];
+  // ⛔ Siempre guardamos el arreglo (incluso [] = 0 días explícito) para poder anular el patio automático
+  //    en trabajadores que pasaron a sueldo fijo o que ficharon sin corresponderles bono de patio.
+  PATIO_DIAS[key]=marcados;
   guardarPatioDias();
   try{closeModal();}catch(e){}
   try{calcNom();}catch(e){}
-  if(typeof mostrarToast==='function')mostrarToast(marcados.length?marcados.length+' día(s) de patio guardados':'Patio borrado','exito');
+  if(typeof mostrarToast==='function')mostrarToast(marcados.length?marcados.length+' día(s) de patio guardados':'Patio fijado en 0 días (manual)','exito');
+}
+function restaurarPatioAuto(key){
+  delete PATIO_DIAS[key];
+  guardarPatioDias();
+  try{closeModal();}catch(e){}
+  try{calcNom();}catch(e){}
+  if(typeof mostrarToast==='function')mostrarToast('Patio restaurado a automático por fichaje','exito');
 }
 // Se conserva para lo que todavía cargue una CANTIDAD (y para no romper llamadas viejas).
 function setPatioDias(chKey,val){
@@ -13963,22 +13986,39 @@ function calcNom(){
   // ── ASISTENCIA A PATIO (opcional, interruptor nm-patio) ──────────────────────────────
   // Corre ANTES de los descuentos para que quien cobra patio sí reciba su descuento de préstamo/débito,
   // y funciona tanto con mes+sem como con #nm-semana (sem==='' + rango de fechas).
+  // ⛔ Trabajadores con sueldo fijo (forma_pago==='fijo' o cargo fijo con sueldo > 0) NO acumulan
+  //    patio automático al fichar (ej. ayudante ascendido a mecánico asistente).
+  function _esSueldoFijoPatio(emp){
+    if(!emp)return false;
+    if(String(emp.forma_pago||'').toLowerCase()==='fijo')return true;
+    var cg=String(emp.cargo||'');
+    if(cg && cg!=='Chofer' && cg!=='Ayudante'){
+      var mens=(typeof _sueldoVigenteEmp==='function')?_sueldoVigenteEmp(emp,_fRefCorte):(parseFloat(emp.sueldo)||0);
+      if(mens>0)return true;
+    }
+    return false;
+  }
   if(g('nm-patio')&&g('nm-patio').checked&&(sem||_diasPeriodo.length)){
     if(sem){
       Object.values(chMap).forEach(function(c){
-        var emp=_empPorNombre(c.ch); if(!emp)return;
+        var emp=_empPorNombre(c.ch); if(!emp||_esSueldoFijoPatio(emp))return;
+        if(!c.patioAutoDias)c.patioAutoDias=[];
         for(var dw=0;dw<7;dw++){ if(c.diasViaje.has(dw))continue; if(_asisMarca(emp.id,mes,sem,dw)==='P'){c.viajes++;c.patio=(c.patio||0)+1;
           var _fp=(typeof _fechaDeCelda==='function')?_fechaDeCelda(mes,sem,dw):null;
-          if(_fp&&c.dia&&!c.dia[_fp])c.dia[_fp]={viajes:0,usd:cfg.chofer,tipo:'patio',cams:[]};
+          if(_fp){ if(c.patioAutoDias.indexOf(_fp)<0)c.patioAutoDias.push(_fp); if(c.dia&&!c.dia[_fp])c.dia[_fp]={viajes:0,usd:cfg.chofer,tipo:'patio',cams:[]}; }
         } }
       });
       var ayDows={};
       f.forEach(function(r){ if((parseInt(r.t)||0)<=0||!r.f)return; var dw=_asisDow(r.f);
         [r.ay1,r.ay2,r.ay3,r.ay4].forEach(function(nm){ if(!nm)return; var e=_empPorNombre(nm); if(e){(ayDows[e.id]=ayDows[e.id]||{})[dw]=1;} }); });
       Object.values(ayMap).forEach(function(a){
-        if(a.emp.tipoAy==='imau')return;
+        if(a.emp.tipoAy==='imau'||_esSueldoFijoPatio(a.emp))return;
+        if(!a.patioAutoDias)a.patioAutoDias=[];
         var dset=ayDows[a.emp.id]||{};
-        for(var dw=0;dw<7;dw++){ if(dset[dw])continue; if(_asisMarca(a.emp.id,mes,sem,dw)==='P'){a.viajes++;a.patio=(a.patio||0)+1;} }
+        for(var dw=0;dw<7;dw++){ if(dset[dw])continue; if(_asisMarca(a.emp.id,mes,sem,dw)==='P'){a.viajes++;a.patio=(a.patio||0)+1;
+          var _fpa=(typeof _fechaDeCelda==='function')?_fechaDeCelda(mes,sem,dw):null;
+          if(_fpa && a.patioAutoDias.indexOf(_fpa)<0)a.patioAutoDias.push(_fpa);
+        } }
       });
     } else if(_diasPeriodo.length){
       var chFechasV={}, ayFechasV={};
@@ -13989,22 +14029,28 @@ function calcNom(){
         [r.ay1,r.ay2,r.ay3,r.ay4].forEach(function(nm){ if(!nm)return; var e=_empPorNombre(nm); if(e)(ayFechasV[e.id]=ayFechasV[e.id]||{})[r.f]=1; });
       });
       Object.values(chMap).forEach(function(c){
-        var emp=_empPorNombre(c.ch); if(!emp)return;
+        var emp=_empPorNombre(c.ch); if(!emp||_esSueldoFijoPatio(emp))return;
+        if(!c.patioAutoDias)c.patioAutoDias=[];
         var ck=_patioKey(_nombreCanonico(c.ch)), fset=chFechasV[ck]||{};
         _diasPeriodo.forEach(function(iso){
           if(fset[iso])return;
           if(_asisMarcaFecha(emp.id,iso)==='P'){
             c.viajes++; c.patio=(c.patio||0)+1;
+            if(c.patioAutoDias.indexOf(iso)<0)c.patioAutoDias.push(iso);
             if(c.dia&&!c.dia[iso])c.dia[iso]={viajes:0,usd:cfg.chofer,tipo:'patio',cams:[]};
           }
         });
       });
       Object.values(ayMap).forEach(function(a){
-        if(a.emp.tipoAy==='imau')return;
+        if(a.emp.tipoAy==='imau'||_esSueldoFijoPatio(a.emp))return;
+        if(!a.patioAutoDias)a.patioAutoDias=[];
         var fset=ayFechasV[a.emp.id]||{};
         _diasPeriodo.forEach(function(iso){
           if(fset[iso])return;
-          if(_asisMarcaFecha(a.emp.id,iso)==='P'){ a.viajes++; a.patio=(a.patio||0)+1; }
+          if(_asisMarcaFecha(a.emp.id,iso)==='P'){
+            a.viajes++; a.patio=(a.patio||0)+1;
+            if(a.patioAutoDias.indexOf(iso)<0)a.patioAutoDias.push(iso);
+          }
         });
       });
     }
@@ -26204,13 +26250,17 @@ function _choferDeMulta(m){
 // vale como cantidad, solo que sin decir qué días.
 function _patioNum(v){ return Array.isArray(v)?v.length:(parseInt(v)||0); }
 function _patioLista(v){ return Array.isArray(v)?v.slice().sort():[]; }
-function _patioEfectivo(auto, manual){ manual=_patioNum(manual); return manual>0?manual:(parseInt(auto)||0); }
+function _patioEfectivo(auto, raw){
+  if(Array.isArray(raw)) return raw.length; // [] = 0 explícito (anula el automático por fichaje)
+  var manual=_patioNum(raw);
+  return manual>0?manual:(parseInt(auto)||0);
+}
 // Ayudante: a.viajes YA trae dentro el patio de asistencia (a.patio). Devuelve viajes y patio EFECTIVOS
-// (saca el de asistencia y aplica "manual manda") para que el pago no duplique el patio.
+// (saca el de asistencia y aplica "manual manda", incluyendo []=0 explícito) para que el pago no duplique el patio.
 function _ayPatio(a){
   var asisP=parseInt(a&&a.patio)||0;
-  var manual=(a&&a.emp&&a.emp.tipoAy==='imau')?0:_patioNum(PATIO_DIAS[a&&a.emp&&a.emp.id]);
-  var ef=_patioEfectivo(asisP, manual);
+  var raw=(a&&a.emp&&a.emp.tipoAy==='imau')?undefined:PATIO_DIAS[a&&a.emp&&a.emp.id];
+  var ef=_patioEfectivo(asisP, raw);
   return { viajes:(parseInt(a&&a.viajes)||0)-asisP+ef, patio:ef };
 }
 function _multaMontoUsd(m){
