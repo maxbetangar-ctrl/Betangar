@@ -622,7 +622,7 @@ Deno.serve(async (req) => {
     return null;
   };
 
-  const entradas = (u: string, fA: string, fB: string, incluirFA: boolean, despuesDe?: number) => {
+  const entradas = (u: string, fA: string, fB: string, incluirFA: boolean, despuesDe?: number, turnoFil?: string) => {
     const dentro = (f: string) => (incluirFA ? f >= fA : f > fA) && f <= fB;
     let suma = 0;
     (sur.data || []).forEach((s: any) => {
@@ -631,6 +631,7 @@ Deno.serve(async (req) => {
       const f = String(s.fecha || '').slice(0, 10);
       if (corteSur && f < corteSur) return;              // antes del corte manda gasoil
       if (!dentro(f)) return;
+      if (turnoFil && s.turno && turnoDe(s) !== turnoFil) return;
       if (yaEnElNivel(u, f, s)) return;                  // ya está dentro del nivel de salida
       // ⛔ MANDA EL GPS CUANDO SABE; el sello de guardado es el respaldo, no al reves.
       if (despuesDe != null) {
@@ -654,6 +655,7 @@ Deno.serve(async (req) => {
     });
     (gas.data || []).forEach((gg: any) => {
       if (despuesDe != null) return;                     // sin hora no se puede ubicar
+      if (turnoFil && turnoFil !== 'diurno') return;     // histórico gasoil no tiene turno nocturno
       if (String(gg.cam) !== u) return;
       if (String(gg.tipo_operacion || '') === 'compra') return;   // compra = entra al galpón
       const f = String(gg.f || '').slice(0, 10);
@@ -970,11 +972,9 @@ Deno.serve(async (req) => {
     if (sal && lle && alturaOk(tqDe(sal), sal.altura_cm) && alturaOk(tqDe(lle), lle.altura_cm)
         && !corregidas.has([u, fecha, 'salida', turno].join('|')) && !corregidas.has([u, fecha, 'llegada', turno].join('|'))) {
       const s2 = cubicar(tqDe(sal), sal.altura_cm), l2 = cubicar(tqDe(lle), lle.altura_cm);
-      const desp2Total = entradas(u, fecha, fecha, true);   // por la FECHA declarada, no por el sello
-      // Lo asentado DESPUÉS de la llegada sale del cuadre del día (ver `despDelCuadre`). 15 min de
-      // margen, igual que `yaEnElNivel`: no se decide por segundos.
+      const desp2Total = entradas(u, fecha, fecha, true, undefined, turno);   // por fecha y turno
       const tLle = ts(lle.created_at);
-      const post = tLle != null ? entradas(u, fecha, fecha, true, (tLle as number) + 15 * 60 * 1000) : 0;
+      const post = tLle != null ? entradas(u, fecha, fecha, true, (tLle as number) + 15 * 60 * 1000, turno) : 0;
       const desp2 = despDelCuadre(s2, l2, desp2Total, post);
       // Un día cuya carga no cabe no se cuadra: su consumo es falso y no puede alimentar ningún
       // número. Lo dice R15, no se esconde. GEMELA de `j.cargaImposible` en `app.js`.
@@ -1018,7 +1018,7 @@ Deno.serve(async (req) => {
         detalle: `${x.u} ${x.txt}`,
       })),
       ...entraronNoche.map((x: any) => ({
-        alert_key: `sombra_R14_${x.u}_${x.noche}`,
+        alert_key: x.relevo ? `sombra_R14_${x.u}_${x.noche}_relevo` : `sombra_R14_${x.u}_${x.noche}`,
         fecha, regla: 'R14', cam: x.u,
         // El umbral que la regla aplica de verdad es 2·tol (`tol()` ya trae su propio ×2 adentro).
         // Se guarda ESE, no la mitad, para que la fila diga lo que el control realmente exigió.

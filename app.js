@@ -5162,15 +5162,15 @@ async function acGuardarCerrarChecklist(){
   var rowId=ed.id, obsAnt=ed.obsAnt||'';
   if(!rowId){
     try{
-      var rFind=await supabase.from('checklist').select('id,observaciones').eq('cam',ed.cam).eq('fecha',ed.fecha).is('km_entrada',null).limit(1);
-      if(rFind&&rFind.data&&rFind.data[0]){ rowId=rFind.data[0].id; obsAnt=rFind.data[0].observaciones||''; }
+      var rFind=await supabase.from('checklist').select('id,turno,observaciones').eq('cam',ed.cam).eq('fecha',ed.fecha).or('km_entrada.is.null,km_entrada.eq.0');
+      var cand=(rFind&&rFind.data)||[];
+      var match=cand.find(function(x){ return String(x.turno||'diurno')===String(ed.turno||'diurno'); }) || (cand.length===1?cand[0]:null);
+      if(match){ rowId=match.id; obsAnt=match.observaciones||''; }
     }catch(_e){}
   }
+  if(!rowId){ mostrarToast('No se encontró un checklist abierto único para esa unidad/fecha/turno. Ciérralo desde el módulo KM.','error'); return; }
   var obsNueva=(obsAnt?(obsAnt+' | '):'')+'[Cierre KM oficina · '+quien+': '+mot+']';
-  var qUp=supabase.from('checklist').update({ km_entrada:kmE, observaciones:obsNueva });
-  if(rowId) qUp=qUp.eq('id',rowId);
-  else qUp=qUp.eq('cam',ed.cam).eq('fecha',ed.fecha);
-  var res=await qUp.select();
+  var res=await supabase.from('checklist').update({ km_entrada:kmE, observaciones:obsNueva }).eq('id',rowId).select();
   if(res.error){ mostrarToast('No se pudo cerrar el checklist: '+res.error.message,'error'); return; }
   try{ audit('Cerrar KM checklist (auditoria)', ed.cam+' '+ed.fecha+' km_entrada='+kmE+' · '+mot); }catch(e){}
   closeModal();
@@ -5671,6 +5671,9 @@ function _acRender(){
     '</tr></thead><tbody id="ac-det-tbody">'+(detIni.length?detIni.map(function(j){return _acRenderDetalleFila(j,U);}).join(''):'<tr><td colspan="12" style="text-align:center;color:var(--text3);padding:12px">Sin jornadas en el período</td></tr>')+'</tbody></table></div></details>';
 
   cont.innerHTML=html;
+  if(AC_DET_FIL && (AC_DET_FIL.desde||AC_DET_FIL.hasta||AC_DET_FIL.cam||AC_DET_FIL.chofer||AC_DET_FIL.soloNov)){
+    acFiltrarDetalle();
+  }
 }
 
 async function acExcel(){
