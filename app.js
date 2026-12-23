@@ -15911,72 +15911,240 @@ async function montarNominaBNC(){
 }
 
 async function exportNomExcel(){
-  if(typeof XLSX==='undefined'){alert('Excel no disponible (XLSX no cargado).');return;}
+  if(typeof XLSX==='undefined' && typeof MaxwareExcel==='undefined'){alert('Excel no disponible.');return;}
   var n=(typeof _ultimaNomina!=='undefined')?_ultimaNomina:null;
-  if(!n||((!n.choferes||!n.choferes.length)&&(!n.ayudantes||!n.ayudantes.length))){
+  if(!n||((!n.choferes||!n.choferes.length)&&(!n.ayudantes||!n.ayudantes.length)&&(!n.adm||!n.adm.length)&&(!n.imau||!n.imau.length))){
     alert('Primero calculá la nómina (elegí mes/semana) y luego exportá.');return;
   }
   // Prioridad: tasa de la API. Si no hay, pedirla manual (modal dólar+euro), recalcular la nómina
   // (para que los Bs salgan con la tasa real, no inventada) y reexportar.
   if(!(TASAS.bcvDolar||cfg.tasa)){ tasaOManual('bcvDolar', function(){ try{calcNom();}catch(e){} exportNomExcel(); }); return; }
   var tasa=n.tasa||TASAS.bcvDolar||cfg.tasa;
+  var periodoTxt = ((n.fdesde && n.fhasta) ? ('Del '+fmtFechaCorta(n.fdesde)+' al '+fmtFechaCorta(n.fhasta)) : (((n.mes||'')+' '+(n.sem||'')).trim())) || 'Período';
   var wb=_xlNuevo();
   // Hoja Choferes: neto por persona (mismo dato del cálculo oficial calcNom → _ultimaNomina).
   var rowsCh=(n.choferes||[]).map(function(c){return {
-    Nombre:c.n, Unidades:c.u||'', Viajes:c.viajes, Patio:c.pat||0, 'Neto $':c.usd, 'Neto Bs':c.bs
+    Nombre:c.n, Unidades:c.u||'', Viajes:c.viajes||0, Patio:c.pat||0, 'Extras $':c.esp||0, 'Descuentos $':c.desc||0, 'Neto $':c.usd||0, 'Neto Bs':c.bs||0
   };});
-  if(rowsCh.length)_xlAgregar(wb,(rowsCh),'Choferes');
+  if(rowsCh.length)_xlAgregar(wb,(rowsCh),'Choferes', brandNomUp()+' · Nómina Choferes · '+periodoTxt);
   // Hoja Ayudantes (incluye tipo interno/imau).
   var rowsAy=(n.ayudantes||[]).map(function(a){return {
-    Nombre:a.n, Unidad:a.u||'', Tipo:a.tipo||'interno', Viajes:a.viajes, Patio:a.pat||0, 'Neto $':a.usd, 'Neto Bs':a.bs
+    Nombre:a.n, Unidad:a.u||'', Tipo:a.tipo||'interno', Viajes:a.viajes||0, Patio:a.pat||0, 'Descuentos $':a.desc||0, 'Neto $':a.usd||0, 'Neto Bs':a.bs||0
   };});
-  if(rowsAy.length)_xlAgregar(wb,(rowsAy),'Ayudantes');
+  if(rowsAy.length)_xlAgregar(wb,(rowsAy),'Ayudantes', brandNomUp()+' · Nómina Ayudantes · '+periodoTxt);
   // Hoja Fijos Admin/Taller/Vigilancia
   var rowsAdm=(n.adm||[]).map(function(a){return {
-    Nombre:a.n, Cargo:a.cargo||'', 'Mensual $':a.mensual||0, 'Base $':a.bruto||a.usd, 'Descuentos $':a.desc||0, 'Neto $':a.usd, 'Neto Bs':a.bs
+    Nombre:a.n, Cargo:a.cargo||'', 'Mensual $':a.mensual||0, 'Base Período $':a.bruto||a.usd||0, 'Descuentos $':a.desc||0, 'Neto $':a.usd||0, 'Neto Bs':a.bs||0
   };});
-  if(rowsAdm.length)_xlAgregar(wb,(rowsAdm),'Fijos_Admin');
+  if(rowsAdm.length)_xlAgregar(wb,(rowsAdm),'Fijos_Admin', brandNomUp()+' · Nómina Fija · '+periodoTxt);
   // Hoja IMAU
   var rowsIm=(n.imau||[]).map(function(x){return {
-    Nombre:x.n, Unidad:x.u||'', 'Dias Pagos':x.diasPagos||0, 'Descuentos $':x.desc||0, 'Neto $':x.usd, 'Neto Bs':x.bs
+    Nombre:x.n, Unidad:x.u||'', 'Días Pagos':x.diasPagos||0, 'Descuentos $':x.desc||0, 'Neto $':x.usd||0, 'Neto Bs':x.bs||0
   };});
-  if(rowsIm.length)_xlAgregar(wb,(rowsIm),'IMAU');
+  if(rowsIm.length)_xlAgregar(wb,(rowsIm),'IMAU', brandNomUp()+' · Personal IMAU · '+periodoTxt);
   // Hoja Resumen: totales del período y la tasa con la que se convirtió a Bs (auditable).
+  var totGenUsd = Math.round(((n.totCh||0)+(n.totAy||0)+(n.totAdm||0)+(n.totImau||0))*100)/100;
   var resumen=[
-    {Concepto:'Período', Valor:((n.mes||'')+' '+(n.sem||'')).trim()},
+    {Concepto:'Empresa', Valor:brandNomUp()+' (RIF '+brandRif()+')'},
+    {Concepto:'Período', Valor:periodoTxt},
     {Concepto:'Desde', Valor:n.fdesde||''},
     {Concepto:'Hasta', Valor:n.fhasta||''},
-    {Concepto:'Tasa Bs/$', Valor:tasa},
-    {Concepto:'Total Choferes $', Valor:Math.round((n.totCh||0)*100)/100},
-    {Concepto:'Total Ayudantes $', Valor:Math.round((n.totAy||0)*100)/100},
-    {Concepto:'Total Admin $', Valor:Math.round((n.totAdm||0)*100)/100},
-    {Concepto:'Total IMAU $', Valor:Math.round((n.totImau||0)*100)/100},
-    {Concepto:'Total Bs', Valor:Math.round(n.totBs||0)}
+    {Concepto:'Tasa BCV (Bs/$)', Valor:Math.round(tasa*100)/100},
+    {Concepto:'Total Choferes ($)', Valor:Math.round((n.totCh||0)*100)/100},
+    {Concepto:'Total Ayudantes ($)', Valor:Math.round((n.totAy||0)*100)/100},
+    {Concepto:'Total Nómina Fija ($)', Valor:Math.round((n.totAdm||0)*100)/100},
+    {Concepto:'Total Personal IMAU ($)', Valor:Math.round((n.totImau||0)*100)/100},
+    {Concepto:'TOTAL GENERAL ($)', Valor:totGenUsd},
+    {Concepto:'TOTAL GENERAL (Bs)', Valor:Math.round((n.totBs||(totGenUsd*tasa))*100)/100}
   ];
-  _xlAgregar(wb,(resumen),'Resumen');
-  var sufijo=String(n.sem||n.mes||'export').replace(/[^\w-]/g,'_')||'export';
+  _xlAgregar(wb,(resumen),'Resumen', brandNomUp()+' · Resumen de Pago de Nómina · '+periodoTxt);
+  var sufijo=String(n.fdesde||n.sem||n.mes||'export').replace(/[^\w-]/g,'_')||'export';
   await _xlGuardar(wb,brandArchivo()+'_Nomina_'+sufijo+'.xlsx');
-  audit('Nómina exportada a Excel',((n.mes||'')+' '+(n.sem||'')).trim());
+  audit('Nómina exportada a Excel',periodoTxt);
 }
 function imprimirNomina(){
+  // ⛔ Siempre imprime desde `_ultimaNomina` (fuente única) con formato corporativo Betangar,
+  //    nunca raspando el DOM de la pantalla (que metía botones, iconos y montos sin separadores).
+  var n=(typeof _ultimaNomina!=='undefined')?_ultimaNomina:null;
+  if(!n){ try{ calcNom(); n=_ultimaNomina; }catch(e){} }
+  if(!n||((!n.choferes||!n.choferes.length)&&(!n.ayudantes||!n.ayudantes.length)&&(!n.adm||!n.adm.length)&&(!n.imau||!n.imau.length))){
+    alert('Primero calcula la nómina (elige la semana o el rango de fechas) para poder imprimirla.');
+    return;
+  }
+  var tasa=n.tasa||TASAS.bcvDolar||cfg.tasa;
+  if(!tasa){ tasaOManual('bcvDolar', function(){ try{calcNom();}catch(e){} imprimirNomina(); }); return; }
+
+  var esc=(typeof _escHtml==='function')?_escHtml:function(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');};
+  var n2=function(v){ return (Number(v)||0).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2}); };
+  var usd=function(v){ return '$'+n2(v); };
+  var bs=function(v){ return 'Bs '+n2(v); };
+
+  var totCh=Number(n.totCh||0), totAy=Number(n.totAy||0), totAdm=Number(n.totAdm||0), totIm=Number(n.totImau||0);
+  var totGen=Math.round((totCh+totAy+totAdm+totIm)*100)/100;
+  var totBs=Math.round((n.totBs||(totGen*tasa))*100)/100;
+
   var mes=document.getElementById('nm-mes')?document.getElementById('nm-mes').value:'';
   var sem=document.getElementById('nm-sem')?document.getElementById('nm-sem').value:'';
-  var tbCh=document.getElementById('tb-nom-ch');
-  var tbAy=document.getElementById('tb-nom-ay');
-  // NO inventar tasa: si no hay BCV, pedirla manual (modal con dólar+euro) y reintentar la impresión.
-  var tasa=TASAS.bcvDolar||cfg.tasa;
-  if(!tasa){ tasaOManual('bcvDolar', function(){ imprimirNomina(); }); return; }
-  var totCh=parseFloat((document.getElementById('nm-ch')||{textContent:'0'}).textContent.replace('$','').replace('(','').replace(/[^0-9.]/g,''))||0;
-  var totAy=parseFloat((document.getElementById('nm-ay')||{textContent:'0'}).textContent.replace('$','').replace('(','').replace(/[^0-9.]/g,''))||0;
-  var stats=mkStat('Nomina Choferes','$'+totCh.toFixed(0),'Bs '+(totCh*tasa/1000).toFixed(0)+'k','verde')+
-    mkStat('Nomina Ayudantes','$'+totAy.toFixed(0),'Bs '+(totAy*tasa/1000).toFixed(0)+'k','azul')+
-    mkStat('Total Operativa','$'+(totCh+totAy).toFixed(0),'Bs '+((totCh+totAy)*tasa/1000).toFixed(0)+'k','verde')+
-    mkStat('Tasa BCV',tasa.toFixed(2),'Bs/$','amari');
-  var tbAdm=document.getElementById('tb-nom-adm');
-  var body='<h3>Choferes</h3>'+(tbCh?'<table>'+tbCh.parentElement.innerHTML+'</table>':'<p style="color:#6b7280;font-size:12px">Sin datos de choferes</p>')+
-    '<h3>Ayudantes</h3>'+(tbAy?'<table>'+tbAy.parentElement.innerHTML+'</table>':'<p style="color:#6b7280;font-size:12px">Sin datos de ayudantes</p>')+
-    (tbAdm?'<h3>Nómina Fija (Administración, Taller y Vigilancia)</h3><table>'+(typeof _sinControlesUI==='function'?_sinControlesUI(tbAdm.parentElement):tbAdm.parentElement.innerHTML)+'</table>':'');
-  abrirImpresionPremium('Nomina Semanal',mes+' — '+sem,stats,body);
+  var subtitulo=(n.fdesde&&n.fhasta)
+    ? ('Período: Del '+fmtFechaCorta(n.fdesde)+' al '+fmtFechaCorta(n.fhasta)+' · Tasa BCV: '+n2(tasa)+' Bs/$')
+    : ((((mes||'')+(sem?(' — '+sem):''))||'Nómina Semanal')+' · Tasa BCV: '+n2(tasa)+' Bs/$');
+
+  var stats=mkStat('Choferes ('+(n.choferes||[]).length+')', usd(totCh), bs(totCh*tasa), 'verde')+
+    mkStat('Ayudantes ('+(n.ayudantes||[]).length+')', usd(totAy), bs(totAy*tasa), 'azul')+
+    (totAdm>0 ? mkStat('Nómina Fija ('+(n.adm||[]).length+')', usd(totAdm), bs(totAdm*tasa), 'azul') : '')+
+    (totIm>0  ? mkStat('Personal IMAU ('+(n.imau||[]).length+')', usd(totIm), bs(totIm*tasa), 'amari') : '')+
+    mkStat('TOTAL GENERAL', usd(totGen), bs(totBs), 'verde');
+
+  var body='';
+
+  // 1) Choferes
+  if(n.choferes && n.choferes.length){
+    var chV=0, chP=0, chE=0, chD=0, chU=0, chB=0;
+    body += '<h3>Choferes ('+n.choferes.length+')</h3>'
+      + '<table><thead><tr>'
+      + '<th style="width:4%">#</th><th>Nombre</th><th>Unidad(es)</th>'
+      + '<th style="text-align:center">Viajes</th><th style="text-align:center">Patio</th>'
+      + '<th style="text-align:right">Extras USD</th><th style="text-align:right">Desc. USD</th>'
+      + '<th style="text-align:right">Neto USD</th><th style="text-align:right">Neto Bs</th>'
+      + '</tr></thead><tbody>'
+      + n.choferes.map(function(c,i){
+          var v=Number(c.viajes||0), p=Number(c.pat||0), ex=Number(c.esp||0), d=Number(c.desc||0), u=Number(c.usd||0), b=Number(c.bs||(u*tasa));
+          chV+=v; chP+=p; chE+=ex; chD+=d; chU+=u; chB+=b;
+          return '<tr>'
+            + '<td class="mono" style="color:#64748b">'+(i+1)+'</td>'
+            + '<td><b>'+esc(c.n)+'</b></td>'
+            + '<td class="mono" style="font-size:10px">'+esc(c.u||'—')+'</td>'
+            + '<td class="mono" style="text-align:center">'+v+'</td>'
+            + '<td class="mono" style="text-align:center">'+(p||'—')+'</td>'
+            + '<td class="mono" style="text-align:right">'+(ex?usd(ex):'—')+'</td>'
+            + '<td class="mono" style="text-align:right;color:'+(d?'#dc2626':'#64748b')+'">'+(d?('-'+usd(d)):'—')+'</td>'
+            + '<td class="gv" style="text-align:right">'+usd(u)+'</td>'
+            + '<td class="mono" style="text-align:right">'+bs(b)+'</td>'
+            + '</tr>';
+        }).join('')
+      + '<tr class="tr-tot"><td colspan="3">TOTAL CHOFERES</td>'
+      + '<td class="mono" style="text-align:center">'+chV+'</td>'
+      + '<td class="mono" style="text-align:center">'+chP+'</td>'
+      + '<td class="mono" style="text-align:right">'+usd(chE)+'</td>'
+      + '<td class="mono" style="text-align:right">'+(chD?('-'+usd(chD)):'$0,00')+'</td>'
+      + '<td class="mono" style="text-align:right">'+usd(chU)+'</td>'
+      + '<td class="mono" style="text-align:right">'+bs(chB)+'</td></tr>'
+      + '</tbody></table>';
+  }
+
+  // 2) Ayudantes
+  if(n.ayudantes && n.ayudantes.length){
+    var ayV=0, ayP=0, ayD=0, ayU=0, ayB=0;
+    body += '<h3>Ayudantes ('+n.ayudantes.length+')</h3>'
+      + '<table><thead><tr>'
+      + '<th style="width:4%">#</th><th>Nombre</th><th>Unidad</th><th>Tipo</th>'
+      + '<th style="text-align:center">Viajes</th><th style="text-align:center">Patio</th>'
+      + '<th style="text-align:right">Desc. USD</th>'
+      + '<th style="text-align:right">Neto USD</th><th style="text-align:right">Neto Bs</th>'
+      + '</tr></thead><tbody>'
+      + n.ayudantes.map(function(a,i){
+          var v=Number(a.viajes||0), p=Number(a.pat||0), d=Number(a.desc||0), u=Number(a.usd||0), b=Number(a.bs||(u*tasa));
+          ayV+=v; ayP+=p; ayD+=d; ayU+=u; ayB+=b;
+          return '<tr>'
+            + '<td class="mono" style="color:#64748b">'+(i+1)+'</td>'
+            + '<td><b>'+esc(a.n)+'</b></td>'
+            + '<td class="mono" style="font-size:10px">'+esc(a.u||'—')+'</td>'
+            + '<td style="font-size:10px;text-transform:capitalize">'+esc(a.tipo||'interno')+'</td>'
+            + '<td class="mono" style="text-align:center">'+v+'</td>'
+            + '<td class="mono" style="text-align:center">'+(p||'—')+'</td>'
+            + '<td class="mono" style="text-align:right;color:'+(d?'#dc2626':'#64748b')+'">'+(d?('-'+usd(d)):'—')+'</td>'
+            + '<td class="gv" style="text-align:right">'+usd(u)+'</td>'
+            + '<td class="mono" style="text-align:right">'+bs(b)+'</td>'
+            + '</tr>';
+        }).join('')
+      + '<tr class="tr-tot"><td colspan="4">TOTAL AYUDANTES</td>'
+      + '<td class="mono" style="text-align:center">'+ayV+'</td>'
+      + '<td class="mono" style="text-align:center">'+ayP+'</td>'
+      + '<td class="mono" style="text-align:right">'+(ayD?('-'+usd(ayD)):'$0,00')+'</td>'
+      + '<td class="mono" style="text-align:right">'+usd(ayU)+'</td>'
+      + '<td class="mono" style="text-align:right">'+bs(ayB)+'</td></tr>'
+      + '</tbody></table>';
+  }
+
+  // 3) Nómina Fija (Admin / Taller / Vigilancia)
+  if(n.adm && n.adm.length){
+    var adM=0, adBase=0, adD=0, adU=0, adB=0;
+    body += '<h3>Nómina Fija — Administración, Taller y Vigilancia ('+n.adm.length+')</h3>'
+      + '<table><thead><tr>'
+      + '<th style="width:4%">#</th><th>Nombre</th><th>Cargo</th>'
+      + '<th style="text-align:right">Mensual USD</th><th style="text-align:right">Base Período</th>'
+      + '<th style="text-align:right">Desc. USD</th>'
+      + '<th style="text-align:right">Neto USD</th><th style="text-align:right">Neto Bs</th>'
+      + '</tr></thead><tbody>'
+      + n.adm.map(function(a,i){
+          var m=Number(a.mensual||0), br=Number(a.bruto||a.usd||0), d=Number(a.desc||0), u=Number(a.usd||0), b=Number(a.bs||(u*tasa));
+          adM+=m; adBase+=br; adD+=d; adU+=u; adB+=b;
+          return '<tr>'
+            + '<td class="mono" style="color:#64748b">'+(i+1)+'</td>'
+            + '<td><b>'+esc(a.n)+'</b></td>'
+            + '<td style="font-size:10px">'+esc(a.cargo||'—')+'</td>'
+            + '<td class="mono" style="text-align:right">'+usd(m)+'</td>'
+            + '<td class="mono" style="text-align:right">'+usd(br)+'</td>'
+            + '<td class="mono" style="text-align:right;color:'+(d?'#dc2626':'#64748b')+'">'+(d?('-'+usd(d)):'—')+'</td>'
+            + '<td class="gv" style="text-align:right">'+usd(u)+'</td>'
+            + '<td class="mono" style="text-align:right">'+bs(b)+'</td>'
+            + '</tr>';
+        }).join('')
+      + '<tr class="tr-tot"><td colspan="3">TOTAL NÓMINA FIJA</td>'
+      + '<td class="mono" style="text-align:right">'+usd(adM)+'</td>'
+      + '<td class="mono" style="text-align:right">'+usd(adBase)+'</td>'
+      + '<td class="mono" style="text-align:right">'+(adD?('-'+usd(adD)):'$0,00')+'</td>'
+      + '<td class="mono" style="text-align:right">'+usd(adU)+'</td>'
+      + '<td class="mono" style="text-align:right">'+bs(adB)+'</td></tr>'
+      + '</tbody></table>';
+  }
+
+  // 4) Personal IMAU
+  if(n.imau && n.imau.length){
+    var imDias=0, imD=0, imU=0, imB=0;
+    body += '<h3>Personal IMAU ('+n.imau.length+')</h3>'
+      + '<table><thead><tr>'
+      + '<th style="width:4%">#</th><th>Nombre</th><th>Unidad</th>'
+      + '<th style="text-align:center">Días Pagos</th><th style="text-align:right">Desc. USD</th>'
+      + '<th style="text-align:right">Neto USD</th><th style="text-align:right">Neto Bs</th>'
+      + '</tr></thead><tbody>'
+      + n.imau.map(function(x,i){
+          var dp=Number(x.diasPagos||0), d=Number(x.desc||0), u=Number(x.usd||0), b=Number(x.bs||(u*tasa));
+          imDias+=dp; imD+=d; imU+=u; imB+=b;
+          return '<tr>'
+            + '<td class="mono" style="color:#64748b">'+(i+1)+'</td>'
+            + '<td><b>'+esc(x.n)+'</b></td>'
+            + '<td class="mono" style="font-size:10px">'+esc(x.u||'—')+'</td>'
+            + '<td class="mono" style="text-align:center">'+dp+'</td>'
+            + '<td class="mono" style="text-align:right;color:'+(d?'#dc2626':'#64748b')+'">'+(d?('-'+usd(d)):'—')+'</td>'
+            + '<td class="gv" style="text-align:right">'+usd(u)+'</td>'
+            + '<td class="mono" style="text-align:right">'+bs(b)+'</td>'
+            + '</tr>';
+        }).join('')
+      + '<tr class="tr-tot"><td colspan="3">TOTAL PERSONAL IMAU</td>'
+      + '<td class="mono" style="text-align:center">'+imDias+'</td>'
+      + '<td class="mono" style="text-align:right">'+(imD?('-'+usd(imD)):'$0,00')+'</td>'
+      + '<td class="mono" style="text-align:right">'+usd(imU)+'</td>'
+      + '<td class="mono" style="text-align:right">'+bs(imB)+'</td></tr>'
+      + '</tbody></table>';
+  }
+
+  // Resumen Consolidado + Firmas
+  body += '<div style="margin-top:18px;border:1.5px solid #0f2544;border-radius:8px;overflow:hidden;page-break-inside:avoid">'
+    + '<div style="background:#0f2544;color:#fff;padding:7px 14px;font-size:10.5px;font-weight:800;letter-spacing:.5px">RESUMEN CONSOLIDADO DE PAGO · TASA BCV '+n2(tasa)+' Bs/$</div>'
+    + '<table><tbody>'
+    + '<tr><td>Choferes ('+(n.choferes||[]).length+')</td><td class="mono" style="text-align:right">'+usd(totCh)+'</td><td class="mono" style="text-align:right">'+bs(totCh*tasa)+'</td></tr>'
+    + '<tr><td>Ayudantes ('+(n.ayudantes||[]).length+')</td><td class="mono" style="text-align:right">'+usd(totAy)+'</td><td class="mono" style="text-align:right">'+bs(totAy*tasa)+'</td></tr>'
+    + (totAdm>0?'<tr><td>Nómina Fija ('+(n.adm||[]).length+')</td><td class="mono" style="text-align:right">'+usd(totAdm)+'</td><td class="mono" style="text-align:right">'+bs(totAdm*tasa)+'</td></tr>':'')
+    + (totIm>0?'<tr><td>Personal IMAU ('+(n.imau||[]).length+')</td><td class="mono" style="text-align:right">'+usd(totIm)+'</td><td class="mono" style="text-align:right">'+bs(totIm*tasa)+'</td></tr>':'')
+    + '<tr class="tr-tot"><td>TOTAL GENERAL A PAGAR</td><td class="mono" style="text-align:right;font-size:13px">'+usd(totGen)+'</td><td class="mono" style="text-align:right;font-size:13px">'+bs(totBs)+'</td></tr>'
+    + '</tbody></table></div>'
+    + '<div style="margin-top:34px;display:flex;justify-content:space-around;gap:30px;page-break-inside:avoid">'
+    +   '<div style="text-align:center;min-width:210px"><div style="border-top:1px solid #0f2544;padding-top:5px;font-size:10px;font-weight:700;color:#0f2544">Elaborado por RRHH</div><div style="font-size:8.5px;color:#64748b">'+brandNomUp()+'</div></div>'
+    +   '<div style="text-align:center;min-width:210px"><div style="border-top:1px solid #0f2544;padding-top:5px;font-size:10px;font-weight:700;color:#0f2544">Aprobado por Gerencia</div><div style="font-size:8.5px;color:#64748b">'+brandNomUp()+'</div></div>'
+    + '</div>';
+
+  abrirImpresionPremium('Relación de Pago de Nómina', subtitulo, stats, body);
 }
 
 // ⚠️ ESTE filtro `JAC-B*` SE QUEDA A PROPÓSITO: el reporte va al concesionario JAC
@@ -24764,7 +24932,8 @@ function _mostrarModalRetencionPreview(){
   var acciones = emitida
     ? '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">'+
         '<button class="btn btn-g btn-sm" onclick="_imprimirRetActual()">🖨️ Imprimir / Guardar PDF</button>'+
-        '<button class="btn btn-sm" style="background:#16a34a;color:#fff" onclick="_enviarRetWhatsApp()">📲 Enviar por WhatsApp</button>'+
+        '<button class="btn btn-s btn-sm" id="btn-ret-dl-pdf" onclick="_descargarRetPdfActual()">⬇️ Descargar PDF</button>'+
+        '<button class="btn btn-sm" id="btn-ret-wa-pdf" style="background:#16a34a;color:#fff" onclick="_enviarRetWhatsApp()">📲 Enviar PDF por WhatsApp</button>'+
         '<button class="btn btn-s btn-sm" onclick="_modificarRetActual()">✏️ Modificar / Corregir</button>'+
         '<input class="fc" id="ret-wa-tel" value="'+_mEsc(telProv)+'" placeholder="WhatsApp destino (ej: 58424...)" style="max-width:210px;font-size:11px;padding:5px 8px;margin-left:auto">'+
         '<button class="btn btn-s btn-sm" onclick="closeModal()">Cerrar</button>'+
@@ -24850,22 +25019,133 @@ function _imprimirRetActual(){
   else alert('El navegador bloqueó la ventana. Habilita las ventanas emergentes para imprimir o guardar como PDF.');
 }
 
-function _enviarRetWhatsApp(){
+function _cargarHtml2Pdf(){
+  if(typeof window.html2pdf === 'function') return Promise.resolve(window.html2pdf);
+  if(window._HTML2PDF_PROM) return window._HTML2PDF_PROM;
+  window._HTML2PDF_PROM = new Promise(function(resolve, reject){
+    var s = document.createElement('script');
+    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+    s.onload = function(){ if(typeof window.html2pdf==='function') resolve(window.html2pdf); else reject(new Error('html2pdf no cargó')); };
+    s.onerror = function(){ window._HTML2PDF_PROM = null; reject(new Error('No se pudo cargar el generador de PDF')); };
+    document.head.appendChild(s);
+  });
+  return window._HTML2PDF_PROM;
+}
+
+async function _retGenerarPdfBlob(ctx){
+  var h2p = await _cargarHtml2Pdf();
+  var docHtml = String((ctx && ctx.html) || '');
+  var mStyle = docHtml.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+  var mBody  = docHtml.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+  var wrap = document.createElement('div');
+  wrap.style.cssText = 'position:fixed;left:-99999px;top:0;width:780px;background:#fff;color:#111;z-index:-1';
+  wrap.innerHTML = (mStyle ? ('<style>' + mStyle[1] + '</style>') : '') + '<div class="ret-pdf-root" style="width:780px;padding:12px 14px;background:#fff">' + (mBody ? mBody[1] : docHtml) + '</div>';
+  document.body.appendChild(wrap);
+  try{
+    var imgs = Array.prototype.slice.call(wrap.querySelectorAll('img'));
+    await Promise.all(imgs.map(function(im){
+      if(im.complete) return Promise.resolve();
+      return new Promise(function(res){ im.onload=res; im.onerror=res; setTimeout(res, 2500); });
+    }));
+    var root = wrap.querySelector('.ret-pdf-root') || wrap;
+    var blob = await h2p().set({
+      margin: [6, 6, 6, 6],
+      filename: 'Retencion_' + (ctx.tipo||'COMPROBANTE') + '_' + String(ctx.numero||'').replace(/[^\w-]/g,'') + '.pdf',
+      image: { type: 'jpeg', quality: 0.96 },
+      html2canvas: { scale: 2, useCORS: true, allowTaint: true, logging: false, backgroundColor: '#ffffff' },
+      jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }
+    }).from(root).outputPdf('blob');
+    return blob;
+  } finally {
+    try{ document.body.removeChild(wrap); }catch(_e){}
+  }
+}
+
+function _blobADescarga(blob, filename){
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 4000);
+}
+
+function _blobABase64(blob){
+  return new Promise(function(resolve, reject){
+    var r = new FileReader();
+    r.onloadend = function(){ resolve(String(r.result||'').split(',')[1] || ''); };
+    r.onerror = reject;
+    r.readAsDataURL(blob);
+  });
+}
+
+async function _descargarRetPdfActual(){
+  var ctx = window._RET_PREVIEW_CTX;
+  if(!ctx || !ctx.numero) return;
+  var btn = document.getElementById('btn-ret-dl-pdf');
+  var prev = btn ? btn.textContent : '';
+  try{
+    if(btn){ btn.disabled=true; btn.textContent='⏳ Generando PDF…'; }
+    var fn = 'Retencion_' + ctx.tipo + '_' + String(ctx.numero).replace(/[^\w-]/g,'') + '.pdf';
+    var blob = await _retGenerarPdfBlob(ctx);
+    _blobADescarga(blob, fn);
+    if(typeof mostrarToast==='function') mostrarToast('✅ PDF descargado: ' + fn, 'exito');
+  }catch(e){
+    alert('No se pudo generar el PDF directo (' + (e&&e.message||e) + '). Usa "Imprimir / Guardar PDF".');
+  }finally{
+    if(btn){ btn.disabled=false; btn.textContent=prev; }
+  }
+}
+
+async function _enviarRetWhatsApp(){
   var ctx = window._RET_PREVIEW_CTX;
   if(!ctx || !ctx.numero) return;
   var telInp = document.getElementById('ret-wa-tel');
   var tel = String((telInp?telInp.value:'')||'').replace(/\D/g,'');
   if(tel && tel.length===10 && tel.charAt(0)==='4') tel = '58' + tel;
   if(tel && tel.length===11 && tel.charAt(0)==='0') tel = '58' + tel.slice(1);
+  if(!tel || tel.length < 10){
+    alert('Escribe primero el número de WhatsApp destino (ej: 584241234567) en la casilla de al lado.');
+    if(telInp) telInp.focus();
+    return;
+  }
   var monto = Number(ctx.tipo==='ISLR'?ctx.f.ret_islr_bs:ctx.f.ret_iva_bs)||0;
-  var msg = 'Comprobante de Retención de ' + ctx.tipo + ' N° ' + ctx.numero + '\n' +
+  var caption = 'Comprobante de Retención de ' + ctx.tipo + ' N° ' + ctx.numero + '\n' +
     'Agente: ' + ctx.d.agente_nombre + ' (' + ctx.d.agente_rif + ')\n' +
     'Sujeto Retenido: ' + ctx.d.prov_nombre + '\n' +
     'Factura: ' + ctx.d.nro_factura + ' (Control ' + ctx.d.num_control + ')\n' +
     'Monto Retenido: Bs. ' + retBs(monto) + '\n' +
     'Adjunto comprobante firmado y sellado.';
-  var url = tel ? ('https://wa.me/' + tel + '?text=' + encodeURIComponent(msg)) : ('https://wa.me/?text=' + encodeURIComponent(msg));
-  window.open(url, '_blank', 'noopener');
+  var fn = 'Retencion_' + ctx.tipo + '_' + String(ctx.numero).replace(/[^\w-]/g,'') + '.pdf';
+  var btn = document.getElementById('btn-ret-wa-pdf');
+  var prev = btn ? btn.textContent : '';
+  var blob = null;
+  try{
+    if(btn){ btn.disabled=true; btn.textContent='⏳ Generando PDF…'; }
+    blob = await _retGenerarPdfBlob(ctx);
+    var pdfB64 = await _blobABase64(blob);
+    if(btn) btn.textContent='📤 Enviando PDF…';
+    if((!supabase || typeof supabase.functions!=='object') && typeof initSupabaseClient==='function') initSupabaseClient();
+    if(!supabase || !supabase.functions) throw new Error('Sin conexión al servidor de envío');
+    var resp = await supabase.functions.invoke('enviar-retencion-wa', {
+      body: { telefono: tel, filename: fn, pdf_base64: pdfB64, caption: caption }
+    });
+    if(resp.error) throw new Error(resp.error.message || 'Error al invocar envío');
+    if(!resp.data || !resp.data.ok) throw new Error((resp.data && resp.data.error) || 'No se pudo enviar el PDF');
+    if(typeof audit==='function') audit('Retención PDF enviada por WhatsApp', ctx.tipo+' N° '+ctx.numero+' → +'+tel);
+    if(typeof mostrarToast==='function') mostrarToast('✅ Comprobante PDF enviado por WhatsApp al +' + tel, 'exito');
+  }catch(e){
+    // Respaldo seguro: descarga el PDF y abre el chat para adjuntarlo en 1 paso.
+    if(blob) _blobADescarga(blob, fn);
+    var msgErr = (e && e.message) ? e.message : String(e);
+    if(typeof mostrarToast==='function') mostrarToast('⚠️ Envío directo falló (' + msgErr + '). Se descargó el PDF para adjuntarlo.', 'error');
+    else alert('No se pudo enviar directo (' + msgErr + '). Se descargó el PDF (' + fn + ') para adjuntarlo en WhatsApp.');
+    var url = 'https://wa.me/' + tel + '?text=' + encodeURIComponent(caption);
+    window.open(url, '_blank', 'noopener');
+  }finally{
+    if(btn){ btn.disabled=false; btn.textContent=prev; }
+  }
 }
 
 function _modificarRetActual(){
@@ -45162,13 +45442,75 @@ async function cargarRetencionesFirmadas(forzar){
   }
 }
 
-function renderRetencionesFirmadas(){
+// Parsea filtro de números de retención: "531", "531, 543", "531-540", "531, 535-538, 543".
+function _retfParseNums(raw){
+  var s = String(raw||'').trim();
+  if(!s) return null;
+  var tokens = s.split(/[\s,;]+/).filter(Boolean);
+  var exactos = {}, rangos = [];
+  tokens.forEach(function(tok){
+    var mr = /^(\d+)\s*[-–]\s*(\d+)$/.exec(tok);
+    if(mr){
+      var a = parseInt(mr[1],10), b = parseInt(mr[2],10);
+      if(!isNaN(a) && !isNaN(b)) rangos.push([Math.min(a,b), Math.max(a,b)]);
+      return;
+    }
+    var digs = tok.replace(/\D/g,'');
+    if(digs){
+      exactos[String(parseInt(digs,10))] = 1;
+      exactos[digs] = 1;
+    }
+  });
+  if(!Object.keys(exactos).length && !rangos.length) return null;
+  return { exactos: exactos, rangos: rangos };
+}
+
+function _retfCoincideNumFiltro(r, nf){
+  if(!nf) return true;
+  var cNum = (r.correlativo_num != null && !isNaN(parseInt(r.correlativo_num,10))) ? parseInt(r.correlativo_num,10) : null;
+  var numStr = String(r.numero||'').replace(/\D/g,'');
+  var numTail = numStr ? parseInt(numStr.slice(-6), 10) : null;
+  var cands = [];
+  if(cNum != null) cands.push(cNum);
+  if(numTail != null && cands.indexOf(numTail) < 0) cands.push(numTail);
+  if(numStr && nf.exactos[numStr]) return true;
+  for(var i=0; i<cands.length; i++){
+    var v = cands[i];
+    if(nf.exactos[String(v)]) return true;
+    for(var j=0; j<nf.rangos.length; j++){
+      if(v >= nf.rangos[j][0] && v <= nf.rangos[j][1]) return true;
+    }
+  }
+  return false;
+}
+
+function _retfFiltradas(){
   var tipo = gv('retf-tipo')||'';
   var orig = gv('retf-origen')||'';
   var est  = gv('retf-estado')||'';
   var mes  = gv('retf-mes')||'';
+  var des  = gv('retf-des')||'';
+  var hta  = gv('retf-hta')||'';
+  var nf   = _retfParseNums(gv('retf-nums')||'');
   var q    = String(gv('retf-q')||'').trim().toUpperCase();
+  return (RET_FIRMADAS||[]).filter(function(r){
+    if(tipo && r.tipo!==tipo) return false;
+    if(orig && r.origen!==orig) return false;
+    if(est && r.estado!==est) return false;
+    var fe = String(r.fecha_emision||r.fecha_firma||'').slice(0,10);
+    if(mes && fe.slice(0,7)!==mes) return false;
+    if(des && (!fe || fe < des)) return false;
+    if(hta && (!fe || fe > hta)) return false;
+    if(nf && !_retfCoincideNumFiltro(r, nf)) return false;
+    if(q){
+      var txt = [r.numero, r.correlativo_num, r.proveedor, r.rif, r.factura, r.control].join(' ').toUpperCase();
+      if(txt.indexOf(q)<0) return false;
+    }
+    return true;
+  });
+}
 
+function renderRetencionesFirmadas(){
   var vigentes = (RET_FIRMADAS||[]).filter(function(r){ return r.estado==='vigente'; });
   var nIva = vigentes.filter(function(r){ return r.tipo==='IVA'; }).length;
   var nIslr = vigentes.filter(function(r){ return r.tipo==='ISLR'; }).length;
@@ -45194,20 +45536,9 @@ function renderRetencionesFirmadas(){
     al.innerHTML = warns.join('');
   }
 
-  var lista = (RET_FIRMADAS||[]).filter(function(r){
-    if(tipo && r.tipo!==tipo) return false;
-    if(orig && r.origen!==orig) return false;
-    if(est && r.estado!==est) return false;
-    if(mes){
-      var fm = String(r.fecha_emision||r.fecha_firma||'').slice(0,7);
-      if(fm!==mes) return false;
-    }
-    if(q){
-      var txt = [r.numero, r.correlativo_num, r.proveedor, r.rif, r.factura, r.control].join(' ').toUpperCase();
-      if(txt.indexOf(q)<0) return false;
-    }
-    return true;
-  });
+  var lista = _retfFiltradas();
+  var btnLote = g('btn-retf-lote');
+  if(btnLote) btnLote.textContent = '🖨️ Imprimir Lote ('+lista.length+')';
 
   var tb = g('tb-retf'); if(!tb) return;
   if(!lista.length){
@@ -45248,6 +45579,159 @@ function renderRetencionesFirmadas(){
         (r.estado==='vigente'&&(!cerrada||esSuper)?'<button class="btn btn-r btn-xs" onclick="anularRetencionFirmada(\''+idEsc+'\')" title="Anular comprobante (no se borra)">🚫</button>':'')+
       '</td></tr>';
   }).join('');
+}
+
+async function imprimirLoteRetenciones(){
+  var lista = _retfFiltradas();
+  if(!lista.length){
+    alert('No hay retenciones con los filtros actuales para imprimir.');
+    return;
+  }
+  if(lista.length > 100 && !confirm('El lote tiene ' + lista.length + ' retenciones. ¿Deseas continuar? (Puedes acotar por fecha o N°).')) return;
+
+  // Orden contable: Tipo (IVA → ISLR), Fecha Emisión asc, Correlativo asc
+  lista = lista.slice().sort(function(a,b){
+    if(a.tipo !== b.tipo) return String(a.tipo||'').localeCompare(String(b.tipo||''));
+    var fa = String(a.fecha_emision||a.fecha_firma||''), fb = String(b.fecha_emision||b.fecha_firma||'');
+    if(fa !== fb) return fa.localeCompare(fb);
+    return (parseInt(a.correlativo_num,10)||0) - (parseInt(b.correlativo_num,10)||0);
+  });
+
+  var btn = g('btn-retf-lote');
+  var prevTxt = btn ? btn.textContent : '';
+  try{
+    if(btn){ btn.disabled = true; btn.textContent = '⏳ Preparando lote ('+lista.length+')…'; }
+    var sello = '';
+    try{ if(typeof retTraerSello==='function') sello = (await retTraerSello()) || ''; }catch(_e){}
+    var _logoRel = (BTG_CONFIG && BTG_CONFIG.logo) ? BTG_CONFIG.logo : 'logo.png';
+    var _logoAbs = _logoRel;
+    try{ if(typeof location!=='undefined' && !/^https?:|^data:/i.test(_logoRel)) _logoAbs = new URL(_logoRel, location.href).href; }catch(_e){}
+    var esc = (typeof _escHtml==='function') ? _escHtml : function(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); };
+    var n2 = function(v){ return (Number(v)||0).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2}); };
+
+    // 1) Firmar URLs en paralelo (lotes de 8) para las que tienen imagen archivada
+    var urlMap = {};
+    var conImg = lista.filter(function(r){ return !!r.imagen_path; });
+    for(var i=0; i<conImg.length; i+=8){
+      var chunk = conImg.slice(i, i+8);
+      await Promise.all(chunk.map(function(r){
+        return supabase.storage.from('retenciones-firmadas').createSignedUrl(r.imagen_path, 900)
+          .then(function(sr){ if(sr && sr.data && sr.data.signedUrl) urlMap[r.id] = sr.data.signedUrl; })
+          .catch(function(){});
+      }));
+    }
+
+    // 2) Armar carátula resumen del lote (Libro del Contador)
+    var totIva = 0, totIslr = 0, cntIva = 0, cntIslr = 0;
+    lista.forEach(function(r){
+      var m = parseFloat(r.monto_bs)||0;
+      if(r.tipo==='ISLR'){ totIslr += m; cntIslr++; } else { totIva += m; cntIva++; }
+    });
+    var filtroDesc = [];
+    if(gv('retf-tipo')) filtroDesc.push('Tipo: '+gv('retf-tipo'));
+    if(gv('retf-mes'))  filtroDesc.push('Mes: '+gv('retf-mes'));
+    if(gv('retf-des')||gv('retf-hta')) filtroDesc.push('Fechas: '+(gv('retf-des')||'inicio')+' al '+(gv('retf-hta')||'hoy'));
+    if(gv('retf-nums')) filtroDesc.push('N°: '+gv('retf-nums'));
+    if(gv('retf-q'))    filtroDesc.push('Filtro: '+gv('retf-q'));
+    var rangoTxt = filtroDesc.length ? filtroDesc.join(' · ') : 'Todas las retenciones filtradas';
+
+    var coverHtml = '<div class="lote-page">'
+      + '<div style="background:linear-gradient(135deg,#0f2544,#1e3a5f);padding:14px 20px;color:#fff;border-bottom:3px solid #7dc941;display:flex;justify-content:space-between;align-items:center;-webkit-print-color-adjust:exact;print-color-adjust:exact">'
+      +   '<div style="display:flex;align-items:center;gap:10px">'
+      +     '<img src="'+_logoAbs+'" style="height:40px;background:#fff;border-radius:6px;padding:3px" onerror="this.style.display=\'none\'">'
+      +     '<div><div style="font-size:15px;font-weight:900">'+brandNomUp()+'</div><div style="font-size:9px;opacity:.85">RIF: '+brandRif()+' · '+brandCiudad()+'</div></div>'
+      +   '</div>'
+      +   '<div style="text-align:right"><div style="font-size:13px;font-weight:900">LOTE DE RETENCIONES — LIBRO CONTABLE</div><div style="font-size:9px;opacity:.85">'+esc(rangoTxt)+'</div><div style="font-size:8.5px;opacity:.75">Generado: '+fmtFechaHora(new Date())+'</div></div>'
+      + '</div>'
+      + '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0">'
+      +   '<div style="border:1px solid #cbd5e1;border-top:3px solid #0f2544;border-radius:6px;padding:8px 10px"><div style="font-size:8px;color:#475569;font-weight:700;text-transform:uppercase">Comprobantes en Lote</div><div style="font-size:16px;font-weight:900;color:#0f2544;font-family:monospace">'+lista.length+' <span style="font-size:10px;font-weight:600;color:#475569">(IVA: '+cntIva+' · ISLR: '+cntIslr+')</span></div></div>'
+      +   '<div style="border:1px solid #cbd5e1;border-top:3px solid #16a34a;border-radius:6px;padding:8px 10px"><div style="font-size:8px;color:#475569;font-weight:700;text-transform:uppercase">Total Retención IVA</div><div style="font-size:16px;font-weight:900;color:#15803d;font-family:monospace">Bs '+n2(totIva)+'</div></div>'
+      +   '<div style="border:1px solid #cbd5e1;border-top:3px solid #1e3a5f;border-radius:6px;padding:8px 10px"><div style="font-size:8px;color:#475569;font-weight:700;text-transform:uppercase">Total Retención ISLR</div><div style="font-size:16px;font-weight:900;color:#1e3a5f;font-family:monospace">Bs '+n2(totIslr)+'</div></div>'
+      + '</div>'
+      + '<table style="width:100%;border-collapse:collapse;font-size:9.5px">'
+      + '<thead><tr style="background:#1e3a5f;color:#fff;-webkit-print-color-adjust:exact;print-color-adjust:exact">'
+      + '<th style="padding:5px 6px;text-align:left">#</th><th style="padding:5px 6px;text-align:left">Comprobante</th><th style="padding:5px 6px;text-align:left">Tipo</th><th style="padding:5px 6px;text-align:left">Emisión</th><th style="padding:5px 6px;text-align:left">Proveedor / RIF</th><th style="padding:5px 6px;text-align:left">Factura</th><th style="padding:5px 6px;text-align:right">Retenido Bs</th>'
+      + '</tr></thead><tbody>'
+      + lista.map(function(r, idx){
+          return '<tr style="background:'+(idx%2===0?'#fff':'#f8fafc')+'">'
+            + '<td style="padding:4px 6px;border-bottom:1px solid #e2e8f0;font-family:monospace">'+(idx+1)+'</td>'
+            + '<td style="padding:4px 6px;border-bottom:1px solid #e2e8f0;font-family:monospace;font-weight:700">'+esc(r.numero)+'</td>'
+            + '<td style="padding:4px 6px;border-bottom:1px solid #e2e8f0;font-weight:700">'+esc(r.tipo)+'</td>'
+            + '<td style="padding:4px 6px;border-bottom:1px solid #e2e8f0">'+(r.fecha_emision?formatFecha(r.fecha_emision):'—')+'</td>'
+            + '<td style="padding:4px 6px;border-bottom:1px solid #e2e8f0"><b>'+esc(r.proveedor||'—')+'</b>'+(r.rif?(' <span style="color:#64748b;font-family:monospace">'+esc(r.rif)+'</span>'):'')+'</td>'
+            + '<td style="padding:4px 6px;border-bottom:1px solid #e2e8f0;font-family:monospace">'+esc(r.factura||'—')+'</td>'
+            + '<td style="padding:4px 6px;border-bottom:1px solid #e2e8f0;text-align:right;font-family:monospace;font-weight:700">Bs '+n2(r.monto_bs||0)+'</td>'
+            + '</tr>';
+        }).join('')
+      + '</tbody></table></div>';
+
+    // 3) Armar una página por comprobante (imagen archivada o HTML fiscal oficial con sello)
+    var retStyles = '';
+    var pages = [coverHtml];
+    lista.forEach(function(r){
+      var uImg = urlMap[r.id];
+      if(uImg && !/\.pdf($|\?)/i.test(String(r.imagen_path||''))){
+        pages.push('<div class="lote-page lote-img-page">'
+          + '<div class="lote-tag">'+esc(r.tipo)+' N° '+esc(r.numero)+' · '+esc(r.proveedor||'')+' · Fact. '+esc(r.factura||'—')+'</div>'
+          + '<img src="'+uImg+'" class="lote-img" alt="'+esc(r.numero)+'">'
+          + '</div>');
+        return;
+      }
+      // Si es emitida por sistema o ligada a factura en CxP, renderizar el comprobante HTML oficial sellado
+      var fac = (typeof _retfBuscarFacturaCxp==='function') ? _retfBuscarFacturaCxp(r) : null;
+      if(fac && typeof retHtmlIVA==='function' && typeof retHtmlISLR==='function'){
+        var prov = (PROVEEDORES||[]).find(function(p){ return String(p.id)===String(fac.prov_id); })||{};
+        var d = {
+          fecha: fac.fecha || r.fecha_emision,
+          fecha_emision: r.fecha_emision || fac.fecha,
+          fecha_entrega: r.fecha_emision || fac.fecha,
+          nro_factura: fac.nro_factura || r.factura || '',
+          num_control: fac.num_control || r.control || '',
+          base_bs: fac.base_bs || 0, iva_pct: fac.iva_pct || 16, iva_bs: fac.iva_bs || 0,
+          ret_iva_pct: fac.ret_iva_pct || 75, ret_iva_bs: fac.ret_iva_bs || (r.tipo==='IVA'?(r.monto_bs||0):0),
+          islr_pct: fac.islr_pct || 0, sustraendo_bs: fac.sustraendo_bs || 0, ret_islr_bs: fac.ret_islr_bs || (r.tipo==='ISLR'?(r.monto_bs||0):0),
+          concepto: fac.concepto || 'Servicios',
+          prov_nombre: prov.nombre || fac.prov_nombre || r.proveedor || '',
+          prov_rif: prov.rif || fac.prov_rif || r.rif || '',
+          prov_dir: prov.direccion || '',
+          agente_nombre: brandNomUp(), agente_rif: brandRif(), agente_dir: brandDir(),
+          logo: _logoAbs, sello: sello
+        };
+        var fullH = (r.tipo==='ISLR') ? retHtmlISLR(d, r.numero) : retHtmlIVA(d, r.numero);
+        var ms = fullH.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+        var mb = fullH.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+        if(ms && !retStyles) retStyles = ms[1];
+        pages.push('<div class="lote-page">' + (mb ? mb[1] : fullH) + '</div>');
+        return;
+      }
+      // Respaldo informativo si el comprobante solo tiene PDF externo o no tiene imagen cargada
+      pages.push('<div class="lote-page" style="padding:24px;border:1px dashed #94a3b8;border-radius:8px">'
+        + '<h3 style="color:#0f2544;margin-bottom:8px">Comprobante de Retención '+esc(r.tipo)+' N° '+esc(r.numero)+'</h3>'
+        + '<p style="font-size:12px;color:#334155">Proveedor: <b>'+esc(r.proveedor||'—')+'</b> ('+esc(r.rif||'—')+') · Factura: <b>'+esc(r.factura||'—')+'</b> · Emisión: '+(r.fecha_emision?formatFecha(r.fecha_emision):'—')+' · Monto retenido: <b>Bs '+n2(r.monto_bs||0)+'</b></p>'
+        + '<p style="font-size:11px;color:#64748b;margin-top:8px">Este registro histórico no tiene imagen adjunta en el repositorio (revisar respaldo físico o PDF en Retenciones Firmadas).</p>'
+        + '</div>');
+    });
+
+    var css = '*{box-sizing:border-box}body{margin:0;padding:10px;background:#fff;color:#111;font-family:Segoe UI,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+      + retStyles
+      + '.lote-page{page-break-after:always;break-after:page;margin-bottom:14px}.lote-page:last-child{page-break-after:auto;break-after:auto}'
+      + '.lote-img-page{text-align:center}.lote-tag{font-size:9px;color:#64748b;text-align:left;margin-bottom:4px;font-family:monospace}'
+      + '.lote-img{max-width:100%;max-height:248mm;width:auto;height:auto;object-fit:contain;border:1px solid #e2e8f0}'
+      + '@page{size:letter portrait;margin:8mm}@media print{body{padding:0}.lote-tag{display:none}}';
+    var waitScript = '<script>(function(){var imgs=Array.prototype.slice.call(document.querySelectorAll("img"));var done=false;function go(){if(done)return;done=true;setTimeout(function(){window.print();},250);}Promise.all(imgs.map(function(im){if(im.complete)return Promise.resolve();return new Promise(function(r){im.onload=r;im.onerror=r;setTimeout(r,3500);});})).then(go);setTimeout(go,5000);})();<\/script>';
+
+    var w = window.open('','_blank');
+    if(!w){ alert('El navegador bloqueó la ventana. Habilita las ventanas emergentes para imprimir o guardar el lote en PDF.'); return; }
+    w.document.write('<!DOCTYPE html><html><head><meta charset="UTF-8"><title>Lote de Retenciones ('+lista.length+') — '+brandNom()+'</title><style>'+css+'</style></head><body>');
+    w.document.write(pages.join(''));
+    w.document.write(waitScript + '</body></html>');
+    w.document.close();
+    if(typeof audit==='function') audit('Lote de retenciones impreso', lista.length+' comprobante(s) · '+rangoTxt);
+  }catch(e){
+    alert('Error preparando el lote de retenciones: '+(e&&e.message||e));
+  }finally{
+    if(btn){ btn.disabled = false; btn.textContent = prevTxt || ('🖨️ Imprimir Lote ('+lista.length+')'); }
+  }
 }
 
 function _retfBuscarCompaneras(r, fac){
