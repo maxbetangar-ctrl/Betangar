@@ -24383,7 +24383,7 @@ function calcFac(){
     var saldoTot=lineas.reduce(function(s,l){var c=CXP.find(function(x){return String(x.id)===String(l.cxp_id);});return s+(c?Math.max(0,_cxpSaldoUsd(c)):0);},0);
     var nOrd=lineas.length!==1?('las '+lineas.length+' órdenes marcadas'):'la orden marcada';
     if(hint)hint.textContent=!hayTasa?'Cargá la tasa BCV del día para poder registrar el pago acá.'
-      :(!lineas.length?'':(ck.checked?(saldoTot>0.005?('Saldará $'+saldoTot.toFixed(2)+' de '+nOrd+'. El neto Bs '+_bs2(v.neto)+' es lo que se paga al proveedor.'):'Ya están saldadas; solo se cargará la factura.'):''));
+      :(!lineas.length?'':(ck.checked?(saldoTot>0.005?('Saldará $'+saldoTot.toFixed(2)+' de '+nOrd+'. El neto Bs '+_bs2(v.neto)+' es lo que se paga al proveedor.'):'Ya están saldadas; solo se cargará la factura.'):'⏳ Quedará lista para transferir · podrás emitir la retención al instante y el BNC cargará la referencia sola (o la editas manual).'));
   }
 }
 var _facEnVuelo=false;
@@ -24983,7 +24983,103 @@ function _bncBuscarDebitosParaFactura(f, movsLista){
   return out;
 }
 
+function _bncBuscarLoteFacturasPorRif(bsMov, rifMov, bFec, facsPend, usados){
+  if(!rifMov || !(bsMov>0) || !Array.isArray(facsPend) || facsPend.length<2) return null;
+  var bMs = Date.parse(String(bFec||'').slice(0,10)+'T00:00:00Z');
+  var delProv = facsPend.filter(function(f){
+    if(usados && usados[f.id]) return false;
+    var nb = Math.abs(parseFloat(f.neto_bs)||0);
+    if(!(nb>0) || nb >= bsMov - 0.50) return false;
+    var fMs = Date.parse(String(f.fecha||'').slice(0,10)+'T00:00:00Z');
+    if(isFinite(bMs) && isFinite(fMs)){
+      var dd = (bMs - fMs) / 86400000;
+      if(dd < -2 || dd > 45) return false;
+    }
+    var pr = (typeof PROVEEDORES!=='undefined'?PROVEEDORES:[]).find(function(p){ return String(p.id)===String(f.prov_id)||String(p.nombre||'').toUpperCase()===String(f.prov_nombre||'').toUpperCase(); })||{};
+    return _bncRifCoincide(rifMov, pr.rif || f.prov_rif || '');
+  }).slice(0, 10);
+  if(delProv.length < 2) return null;
+  // Buscar subconjunto de 2 a 5 facturas cuya suma de neto_bs cuadre con bsMov (±0.50 Bs)
+  var hit = null;
+  function dfs(idx, elegidas, suma){
+    if(hit) return;
+    if(elegidas.length >= 2 && Math.abs(suma - bsMov) <= 0.50){ hit = elegidas.slice(); return; }
+    if(elegidas.length >= 5 || idx >= delProv.length || suma > bsMov + 0.50) return;
+    for(var i=idx; i<delProv.length; i++){
+      elegidas.push(delProv[i]);
+      dfs(i+1, elegidas, suma + Math.abs(parseFloat(delProv[i].neto_bs)||0));
+      elegidas.pop();
+      if(hit) return;
+    }
+  }
+  dfs(0, [], 0);
+  return hit;
+}
+
+async function _aplicarLoteBncModal(facIdsCsv, movRef, movFecha, movCn){
+  var ids = String(facIdsCsv||'').split(',').filter(Boolean);
+  var okN = 0;
+  for(var i=0; i<ids.length; i++){
+    if(await _aplicarPagoBncAFactura(ids[i], movRef, movFecha, movCn, false)) okN++;
+  }
+  if(okN){
+    mostrarToast('✅ '+okN+' factura(s) saldadas con transferencia BNC Ref '+movRef,'exito');
+    renderRetenciones();
+    if(typeof renderCXP==='function') renderCXP();
+    if(typeof renderConciliacionBNC==='function') renderConciliacionBNC();
+  }
+}
+
+async function cruzarFacturasPendientesBNC(){
+  var btn = g('btn-ret-cruzar-bnc');
+  var prev = btn ? btn.textContent : '';
+  try{
+    if(btn){ btn.disabled=true; btn.textContent='⏳ Buscando en BNC…'; }
+    var pend = (CXP_FACTURAS||[]).filter(function(f){ return !_facEstadoPago(f).pagada && Number(f.neto_bs||0)>0; });
+    if(!pend.length){ mostrarToast('✅ No hay facturas pendientes por transferir','exito'); return; }
+    var movs = [];
+    if(DB_READY && supabase){
+      var rb = await supabase.from('bnc_movimientos').select('id,fecha,tipo,monto,referencia,control_number,descripcion,concepto_banco,categoria,conciliado,cxp_pago_id').eq('conciliado',false).order('fecha',{ascending:false}).limit(250);
+      if(rb && !rb.error && Array.isArray(rb.data)) movs = rb.data;
+    }
+    if(!movs.length && typeof BNC_MOV!=='undefined' && Array.isArray(BNC_MOV)) movs = BNC_MOV;
+    var cerradas = 0, usados = {};
+    for(var i=0; i<movs.length; i++){
+      var m = movs[i];
+      if(!_bncMovEsElegiblePagoProv(m)) continue;
+      var bs = Math.abs(parseFloat(m.bs!=null?m.bs:m.monto)||0);
+      var rif = _bncExtraerRifDebito(m);
+      if(!rif || !(bs>0)) continue;
+      var mFec = String(m.fecha||'').slice(0,10);
+      var mMs = Date.parse(mFec+'T00:00:00Z');
+      var hits = pend.filter(function(f){
+        if(usados[f.id]) return false;
+        if(Math.abs(bs - Math.abs(parseFloat(f.neto_bs)||0)) > 0.50) return false;
+        var fMs = Date.parse(String(f.fecha||'').slice(0,10)+'T00:00:00Z');
+        if(isFinite(mMs) && isFinite(fMs)){ var dd=(mMs-fMs)/86400000; if(dd<-2||dd>45) return false; }
+        var pr = (PROVEEDORES||[]).find(function(p){ return String(p.id)===String(f.prov_id)||String(p.nombre||'').toUpperCase()===String(f.prov_nombre||'').toUpperCase(); })||{};
+        return _bncRifCoincide(rif, pr.rif || f.prov_rif || '');
+      });
+      if(hits.length === 1){
+        usados[hits[0].id] = 1;
+        var ok = await _aplicarPagoBncAFactura(hits[0].id, m.referencia||m.ref||m.control_number, mFec, m.control_number||m.cn||'', true);
+        if(ok) cerradas++;
+      }
+    }
+    renderRetenciones();
+    if(typeof renderCXP==='function') renderCXP();
+    if(cerradas) mostrarToast('✅ '+cerradas+' factura(s) cruzadas con BNC (Monto + RIF) y saldadas','exito');
+    else mostrarToast('ℹ️ Sin nuevos débitos BNC con coincidencia exacta (Monto + RIF). Puedes revisar Conciliación BNC o tocar ⏳ Por transferir en cada factura.','info');
+  }finally{
+    if(btn){ btn.disabled=false; btn.textContent=prev||'🏦 Cruzar con BNC'; }
+  }
+}
+
 async function _aplicarPagoBncAFactura(facId, movRef, movFecha, movCn, esAuto){
+  window._BNC_AUTO_PAGO_LOCK = window._BNC_AUTO_PAGO_LOCK || {};
+  if(window._BNC_AUTO_PAGO_LOCK[String(facId)]) return false;
+  window._BNC_AUTO_PAGO_LOCK[String(facId)] = true;
+  try{
   var f = (CXP_FACTURAS||[]).find(function(x){ return String(x.id)===String(facId); });
   if(!f) return false;
   var ep = _facEstadoPago(f);
@@ -25054,6 +25150,9 @@ async function _aplicarPagoBncAFactura(facId, movRef, movFecha, movCn, esAuto){
   }
   if(typeof audit==='function') audit(esAuto?'Pago CxP auto-cruzado con BNC':'Pago CxP cruzado con BNC', (f.nro_factura||f.id)+' · '+(f.prov_nombre||'')+' · Ref '+refClean);
   return true;
+  } finally {
+    delete window._BNC_AUTO_PAGO_LOCK[String(facId)];
+  }
 }
 
 async function abrirPagoFactura(facId){
@@ -41090,6 +41189,11 @@ async function renderConciliacionBNC(){
           }
         } else if(exactasRif.length > 1 || exactasSoloMonto.length > 0){
           _sugeridasBnc.push({ b:b, bFec:bFec, bs:bsMov, rifMov:rifMov, cands: exactasRif.length ? exactasRif : exactasSoloMonto, conRif: exactasRif.length>0 });
+        } else if(rifMov){
+          var loteHit = _bncBuscarLoteFacturasPorRif(bsMov, rifMov, bFec, _facsPendBnc, _usadosBncFac);
+          if(loteHit && loteHit.length >= 2){
+            _sugeridasBnc.push({ b:b, bFec:bFec, bs:bsMov, rifMov:rifMov, cands:loteHit, conRif:true, esLote:true });
+          }
         }
       });
     }
@@ -41101,11 +41205,14 @@ async function renderConciliacionBNC(){
     if(_sugeridasBnc.length){
       html+='<div class="card" style="margin-bottom:12px;border-left:3px solid var(--amber)"><div style="font-size:12px;font-weight:700;margin-bottom:6px;color:var(--amber)">⚡ Débitos BNC que coinciden con facturas pendientes ('+_sugeridasBnc.length+')</div>'+
         _sugeridasBnc.map(function(s){
+          var btnsHtml = s.esLote
+            ? '<button class="btn btn-g btn-xs" onclick="_aplicarLoteBncModal(\''+s.cands.map(function(cf){return cf.id;}).join(',')+'\',\''+String(s.b.ref||'').replace(/'/g,"\\'")+'\',\''+s.bFec+'\',\''+String(s.b.cn||'').replace(/'/g,"\\'")+'\')">✅ Aplicar lote ('+s.cands.length+' fact.: '+_mEsc(s.cands.map(function(cf){return cf.nro_factura||'';}).join(' + '))+')</button>'
+            : s.cands.map(function(cf){
+                return '<button class="btn btn-g btn-xs" onclick="_confirmarPagoBncModal(\''+String(cf.id).replace(/'/g,"\\'")+'\',\''+String(s.b.ref||'').replace(/'/g,"\\'")+'\',\''+s.bFec+'\',\''+String(s.b.cn||'').replace(/'/g,"\\'")+'\').then(function(){renderConciliacionBNC();})">✅ Aplicar a '+_mEsc(cf.nro_factura||'')+' ('+_mEsc(String(cf.prov_nombre||'').slice(0,18))+')</button>';
+              }).join('');
           return '<div style="padding:6px 0;border-bottom:1px solid var(--border);font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">'+
-            '<div><b>'+formatFecha(s.bFec)+'</b> · <span style="font-family:var(--m);color:var(--yellow)">Bs '+fmt(s.bs)+'</span> · Ref <span style="font-family:var(--m)">'+_mEsc(s.b.ref||'')+'</span><div style="font-size:10px;color:var(--text3)">'+_mEsc(String(s.b.desc||'').slice(0,95))+'</div></div>'+
-            '<div style="display:flex;gap:6px;flex-wrap:wrap">'+s.cands.map(function(cf){
-              return '<button class="btn btn-g btn-xs" onclick="_confirmarPagoBncModal(\''+String(cf.id).replace(/'/g,"\\'")+'\',\''+String(s.b.ref||'').replace(/'/g,"\\'")+'\',\''+s.bFec+'\',\''+String(s.b.cn||'').replace(/'/g,"\\'")+'\').then(function(){renderConciliacionBNC();})">✅ Aplicar a '+_mEsc(cf.nro_factura||'')+' ('+_mEsc(String(cf.prov_nombre||'').slice(0,18))+')</button>';
-            }).join('')+'</div>'+
+            '<div><b>'+formatFecha(s.bFec)+'</b> · <span style="font-family:var(--m);color:var(--yellow)">Bs '+fmt(s.bs)+'</span> · Ref <span style="font-family:var(--m)">'+_mEsc(s.b.ref||'')+'</span>'+(s.esLote?' <span class="badge bg" style="font-size:9px">Lote '+s.cands.length+' fact. + RIF ✓</span>':'')+'<div style="font-size:10px;color:var(--text3)">'+_mEsc(String(s.b.desc||'').slice(0,95))+'</div></div>'+
+            '<div style="display:flex;gap:6px;flex-wrap:wrap">'+btnsHtml+'</div>'+
           '</div>';
         }).join('')+'</div>';
     }
@@ -46700,8 +46807,11 @@ async function verExpedienteFiscal(opts){
     provTxt: provTxt, rifTxt: rifTxt, factTxt: factTxt, ctrlTxt: ctrlTxt, emTxt: emTxt, resumenTxt: resumenExp.join(' + ')
   };
   var hayImprimible = Boolean(facImgUrl || Object.keys(urls).length || Object.keys(htmlMap).length);
-  var btnImprExp = hayImprimible
-    ? '<div style="margin-bottom:8px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap"><button class="btn btn-g btn-sm" onclick="_expImprimirCompleto()">🖨️ Imprimir / Guardar Expediente Completo</button></div>'
+  var btnPagoExp = fac
+    ? '<button class="btn btn-s btn-sm" onclick="abrirPagoFactura(\''+String(fac.id).replace(/'/g,"\\'")+'\')">💵 Pago / Ref</button>'
+    : '';
+  var btnImprExp = (hayImprimible || btnPagoExp)
+    ? '<div style="margin-bottom:8px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap">'+btnPagoExp+(hayImprimible?'<button class="btn btn-g btn-sm" onclick="_expImprimirCompleto()">🖨️ Imprimir / Guardar Expediente Completo</button>':'')+'</div>'
     : '';
 
   openModal(tituloModal,
