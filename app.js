@@ -46191,7 +46191,7 @@ async function cargarRetencionesFirmadas(forzar){
   }
   try{
     var rs = await Promise.all([
-      supabase.from('retenciones_firmadas').select('*').order('fecha_firma',{ascending:false}).order('correlativo_num',{ascending:false}).limit(2000),
+      supabase.from('retenciones_firmadas').select('*').order('fecha_emision',{ascending:false,nullsFirst:false}).order('correlativo_num',{ascending:false,nullsFirst:false}).order('version',{ascending:false}).limit(2000),
       supabase.from('seniat_retenciones').select('periodo,estado')
     ]);
     if(rs[0] && rs[0].error){
@@ -46277,6 +46277,13 @@ function _retfFiltradas(){
       if(txt.indexOf(q)<0) return false;
     }
     return true;
+  }).sort(function(a,b){
+    var fa = String(a.fecha_emision||a.fecha_firma||'').slice(0,10);
+    var fb = String(b.fecha_emision||b.fecha_firma||'').slice(0,10);
+    if(fb !== fa) return fb.localeCompare(fa);
+    var ca = parseInt(a.correlativo_num,10)||0, cb = parseInt(b.correlativo_num,10)||0;
+    if(cb !== ca) return cb - ca;
+    return (parseInt(b.version,10)||0) - (parseInt(a.version,10)||0);
   });
 }
 
