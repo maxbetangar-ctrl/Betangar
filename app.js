@@ -25202,6 +25202,24 @@ async function _aprobarEmitirRetencion(){
   if(typeof renderRetenciones==='function') renderRetenciones();
   if(typeof mostrarToast==='function') mostrarToast('✅ Comprobante '+tipo+' N° '+numero+' aprobado y archivado','exito');
   _mostrarModalRetencionPreview();
+  // ⛔ ARCHIVAR SIEMPRE EL PDF REAL EN STORAGE AL EMITIR (cero retenciones del sistema sin PDF en repositorio)
+  if(ctx.rfId && ctx.htmlDoc && DB_READY && supabase){
+    (async function(){
+      try{
+        var pdfBlob = await _retGenerarPdfBlob(ctx);
+        var subM = String(up[campoF]||new Date().toISOString().slice(0,10)).slice(0,7);
+        var stPath = subM + '/' + ctx.rfId + '.pdf';
+        var upSt = await supabase.storage.from('retenciones-firmadas').upload(stPath, pdfBlob, { upsert:true, contentType:'application/pdf' });
+        if(upSt && !upSt.error){
+          var updRf = await supabase.from('retenciones_firmadas').update({ imagen_path: stPath, archivo_nombre: 'Retencion_'+tipo+'_'+numero+'.pdf' }).eq('id', ctx.rfId).select('id,imagen_path');
+          if(updRf && !updRf.error && updRf.data && updRf.data.length){
+            var locRf = (RET_FIRMADAS||[]).find(function(x){ return x.id===ctx.rfId; });
+            if(locRf){ locRf.imagen_path = stPath; locRf.archivo_nombre = 'Retencion_'+tipo+'_'+numero+'.pdf'; }
+          }
+        }
+      }catch(_ePdf){ console.warn('Auto-archivo PDF retención:', _ePdf&&_ePdf.message); }
+    })();
+  }
 }
 
 function _imprimirRetActual(){
