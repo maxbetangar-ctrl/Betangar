@@ -24862,7 +24862,7 @@ function renderRetenciones(){
           var btnExp = nDocs > 0
             ? '<button class="btn btn-xs" style="background:rgba(16,185,129,.18);color:var(--green);border:1px solid rgba(16,185,129,.4);margin-right:3px;font-weight:700" onclick="verExpedienteFiscal({facId:\''+f.id+'\'})" title="Ver juntos la factura y todas sus retenciones (IVA + ISLR)">📎 Expediente'+(nDocs>1?' ('+nDocs+')':'')+'</button>'
             : '';
-          return btnExp + _btnComprobante(f,'IVA') + _btnComprobante(f,'ISLR');
+          return btnExp + (!f.comp_iva ? _btnComprobante(f,'IVA') : '') + (!f.comp_islr ? _btnComprobante(f,'ISLR') : '');
         })()+
         '<button class="btn btn-xs" style="background:#fee2e2;color:#991b1b" onclick="borrarFactura(\''+f.id+'\')" title="Borrar">🗑️</button></td>'+
     '</tr>';
@@ -24957,14 +24957,18 @@ function _btnComprobante(f,tipo){
   var hay=(tipo==='ISLR')?Number(f.ret_islr_bs||0)>0:Number(f.ret_iva_bs||0)>0;
   if(!hay)return'';
   var num=(tipo==='ISLR')?f.comp_islr:f.comp_iva;
-  // Si ya fue emitida (num) o ya tiene retención firmada archivada, se abre desde el botón único 📎 Expediente
-  // para no duplicar botones ni abrir una retención aislada sin su factura y pareja.
-  if(num) return '';
-  if(typeof _retfBuscarPorFactura==='function'){
+  // Si ya tiene retención firmada vigente enlazada (ej. sellada vía WhatsApp/GALAC) y no fue emitida por el ERP,
+  // no mostrar botón de emitir duplicado: ya aparece en 📎 Expediente.
+  if(!num && typeof _retfBuscarPorFactura==='function'){
     var yaFirm = _retfBuscarPorFactura(f).some(function(rf){ return rf.tipo===tipo; });
     if(yaFirm) return '';
   }
   var color=(tipo==='ISLR')?'#ccfbf1;color:#115e59':'#dbeafe;color:#1e40af';
+  if(num){
+    return '<button class="btn btn-xs" style="background:'+color+';margin-right:3px" '+
+      'onclick="verExpedienteFiscal({facId:\''+f.id+'\'})" title="Ya emitido: '+num+' — abre el expediente completo">'+
+      '📎 '+tipo+'</button>';
+  }
   return '<button class="btn btn-xs" style="background:'+color+';margin-right:3px" '+
     'onclick="emitirComprobanteRet(\''+f.id+'\',\''+tipo+'\')" title="Emitir comprobante de retención de '+tipo+'">'+
     'Emitir '+tipo+'</button>';
