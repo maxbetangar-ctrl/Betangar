@@ -270,7 +270,8 @@ function retHtmlIVA(d, numero) {
   var tipoDoc = d.tipo_doc_fiscal || '01';
   var per = String(d.fecha || '').slice(0, 7).split('-');
   var base = Number(d.base_bs || 0), iva = Number(d.iva_bs || 0), ret = Number(d.ret_iva_bs || 0);
-  var total = Number(d.total_bs || 0) || (base + iva);
+  var exento = Number(d.compras_sin_credito || d.exento_bs || 0);
+  var total = Number(d.total_bs || 0) || (exento + base + iva);
   var retPct = Number(d.ret_iva_pct || (iva > 0 ? Math.round((ret / iva) * 100) : 75));
   return '<!DOCTYPE html><html><head><meta charset="UTF-8">' +
   '<title>Retención IVA ' + retEsc(numero) + '</title><style>' + RET_CSS + '</style></head>' +

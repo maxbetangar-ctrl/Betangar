@@ -24187,7 +24187,9 @@ function _facCuadrar(){
   var lineas=_facLineasForm();
   if(!lineas.length){ alert('Marcá primero las órdenes que cubre esta factura.'); return; }
   var base=parseFloat(gv('fac-base'))||0;
-  if(!(base>0)){ alert('Escribí primero la base imponible en Bs que dice la factura.'); return; }
+  var exento=Math.max(0, parseFloat(gv('fac-exento'))||0);
+  var subTot=Math.round((base+exento)*100)/100;
+  if(!(subTot>0)){ alert('Escribí primero la base imponible (y/o monto exento) en Bs que dice la factura.'); return; }
   var tasa=parseFloat(gv('fac-tasa'))||0;
   var pesos=lineas.map(function(l){
     if(l.base>0.005)return l.base;                       // respeta lo que ya se escribió
@@ -24195,7 +24197,7 @@ function _facCuadrar(){
     var p=c?_cxpFacturablePendiente(c):0; if(!(p>0.005)&&c)p=_cxpSaldoUsd(c);
     return (tasa>0?p*tasa:p)||1;
   });
-  var partes=_repartirBs(base,pesos);
+  var partes=_repartirBs(subTot,pesos);
   var box=g('fac-deudas');
   lineas.forEach(function(l,i){
     var row=box.querySelector('[data-cxp="'+String(l.cxp_id).replace(/"/g,'\\"')+'"]');
@@ -24207,11 +24209,14 @@ function _facAsignadoHint(){
   var el=g('fac-asignado'); if(!el)return;
   var lineas=_facLineasForm();
   if(!lineas.length){ el.innerHTML='<span style="color:var(--text3)">Ninguna orden marcada todavía.</span>'; return; }
-  var suma=_facSumaLineas(), base=Math.round((parseFloat(gv('fac-base'))||0)*100)/100;
-  var dif=Math.round((base-suma)*100)/100;
+  var suma=_facSumaLineas();
+  var base=Math.round((parseFloat(gv('fac-base'))||0)*100)/100;
+  var exento=Math.max(0, Math.round((parseFloat(gv('fac-exento'))||0)*100)/100);
+  var subTot=Math.round((base+exento)*100)/100;
+  var dif=Math.round((subTot-suma)*100)/100;
   var cuadra=Math.abs(dif)<=0.01;
   el.innerHTML='<b>'+lineas.length+'</b> '+(lineas.length!==1?'órdenes marcadas':'orden marcada')+
-    ' · repartido <b style="font-family:var(--m)">Bs '+_bs2(suma)+'</b> de <b style="font-family:var(--m)">Bs '+_bs2(base)+'</b> '+
+    ' · repartido <b style="font-family:var(--m)">Bs '+_bs2(suma)+'</b> de <b style="font-family:var(--m)">Bs '+_bs2(subTot)+'</b>'+(exento>0?' <span style="font-size:10px;color:var(--text3)">(incl. exento)</span>':'')+' '+
     (cuadra?'<span style="color:var(--green)">✓ cuadra</span>'
            :('<span style="color:var(--red)">✗ '+(dif>0?('faltan Bs '+_bs2(dif)):('sobran Bs '+_bs2(-dif)))+'</span>'));
 }
@@ -24294,37 +24299,68 @@ function facIvaSugerir(){
   if(g('fac-iva-bs'))sv('fac-iva-bs',_cent(base*ivaPct/100).toFixed(2));
   calcFac();
 }
+function facSepararExentoAuto(){
+  var baseTot = _cent(parseFloat(gv('fac-base'))||0);
+  var ivaPct  = parseFloat(gv('fac-iva'))||0;
+  var ivaReal = _facIvaDelForm(baseTot, ivaPct);
+  if(!(ivaPct > 0) || !(ivaReal > 0) || !(baseTot > 0)) return;
+  var baseGrav = _cent(ivaReal / (ivaPct / 100));
+  var exento   = _cent(baseTot - baseGrav);
+  if(!(exento > 0.01)){ alert('El IVA ya cuadra con el ' + ivaPct + '% de la base.'); return; }
+  sv('fac-base', baseGrav.toFixed(2));
+  sv('fac-exento', exento.toFixed(2));
+  sv('fac-iva-bs', ivaReal.toFixed(2));
+  calcFac();
+  if(typeof mostrarToast==='function') mostrarToast('✅ Separado: Base gravada Bs ' + _bs2(baseGrav) + ' + Exento Bs ' + _bs2(exento), 'exito');
+}
 function _calcFacVals(){
   var base=_cent(parseFloat(gv('fac-base'))||0);
+  var exento=Math.max(0, _cent(parseFloat(gv('fac-exento'))||0));
   var ivaPct=parseFloat(gv('fac-iva'))||0;
-  var iva=_facIvaDelForm(base,ivaPct);
+  var iva=(ivaPct===0)?0:_facIvaDelForm(base,ivaPct);
   var contrib=gv('fac-contrib')||'ordinario';
-  var retIvaPct=_retIvaPctDe(contrib);
+  var retIvaPct=(ivaPct===0)?0:_retIvaPctDe(contrib);
   var retIva=_cent(iva*retIvaPct/100);
+  // Subtotal pre-IVA (gravado + exento): cubre órdenes de compra y sirve de base para ISLR (Decreto 1.808).
+  var subtotal=_cent(base+exento);
   var islrAplica=gv('fac-islr-aplica')==='1';
   var islrPct=parseFloat(gv('fac-islr-pct'))||0;
   var sustr=parseFloat(gv('fac-sustraendo'))||0;
-  var retIslr=islrAplica?Math.max(0,_cent(_cent(base*islrPct/100)-sustr)):0;
-  // ⛔ El total y el neto salen de las cifras YA REDONDEADAS, no del cálculo exacto.
-  //    Es lo que hace que lo que se ve cuadre si alguien lo suma a mano — y lo que se
-  //    ve es lo que se le paga al proveedor y lo que va en el comprobante de retención.
-  var total=_cent(base+iva);
+  var retIslr=islrAplica?Math.max(0,_cent(_cent(subtotal*islrPct/100)-sustr)):0;
+  // Total Compra c/IVA = Exento (Sin Crédito) + Base Imponible + IVA (fórmula SENIAT SNAT/2025/000054).
+  var total=_cent(subtotal+iva);
   var neto=_cent(total-retIva-retIslr);
   var tasa=parseFloat(gv('fac-tasa'))||0;
-  return{base:base,ivaPct:ivaPct,iva:iva,contrib:contrib,retIvaPct:retIvaPct,retIva:retIva,islrAplica:islrAplica,islrPct:islrPct,sustr:sustr,retIslr:retIslr,total:total,neto:neto,tasa:tasa};
+  return{base:base,exento:exento,subtotal:subtotal,ivaPct:ivaPct,iva:iva,contrib:contrib,retIvaPct:retIvaPct,retIva:retIva,islrAplica:islrAplica,islrPct:islrPct,sustr:sustr,retIslr:retIslr,total:total,neto:neto,tasa:tasa};
 }
 function calcFac(){
   var box=g('fac-calc'); if(!box)return;
   box.style.display='block'; // siempre visible: muestra el desglose en Bs en vivo mientras se llena
   var v=_calcFacVals();
   var f=function(n){return 'Bs '+n.toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2});};
-  if(g('fc-base'))g('fc-base').textContent=f(v.base);
+  if(g('fc-base'))g('fc-base').textContent=v.exento>0?(f(v.base)+' + Exento '+f(v.exento)):f(v.base);
   if(g('fc-iva'))g('fc-iva').textContent=f(v.iva);
   if(g('fc-total'))g('fc-total').textContent=f(v.total);
   if(g('fc-usd'))g('fc-usd').textContent='$'+(v.tasa>0?(v.total/v.tasa):0).toFixed(2);
   if(g('fc-retiva'))g('fc-retiva').textContent='-'+f(v.retIva);
   if(g('fc-retislr'))g('fc-retislr').textContent='-'+f(v.retIslr);
   if(g('fc-neto'))g('fc-neto').textContent=f(v.neto);
+  // Sugerencia inteligente de 1 clic si el IVA manual es menor al % de la base (factura mixta con exento)
+  var exSug=g('fac-exento-sug');
+  if(exSug){
+    var ivaEsperado = (v.ivaPct>0 && v.base>0) ? _cent(v.base * v.ivaPct / 100) : 0;
+    if(v.ivaPct>0 && v.base>0 && v.exento===0 && v.iva>0 && v.iva < (ivaEsperado - 0.10)){
+      var bEst = _cent(v.iva / (v.ivaPct / 100));
+      var eEst = _cent(v.base - bEst);
+      exSug.style.display='block';
+      exSug.innerHTML='<div style="background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:6px;padding:5px 8px;font-size:10.5px;color:var(--amber);display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap">'
+        + '<span>💡 El IVA es menor al '+v.ivaPct+'% de la base. ¿Tiene <b>Bs '+_bs2(eEst)+'</b> exentos?</span>'
+        + '<button type="button" class="btn btn-s btn-xs" style="border:1px solid var(--amber);color:var(--amber)" onclick="facSepararExentoAuto()">✨ Separar exento</button>'
+        + '</div>';
+    } else {
+      exSug.style.display='none'; exSug.innerHTML='';
+    }
+  }
   var pbtns=g('fac-preview-btns');
   if(pbtns){
     var bHtml='';
@@ -24535,11 +24571,10 @@ function guardarFactura(){
     var _fi=g('fac-foto'); if(_fi&&_fi.scrollIntoView)_fi.scrollIntoView({behavior:'smooth',block:'center'});
     return;
   }
-  // Lo repartido tiene que dar EXACTAMENTE la base del papel: si no, o queda deuda fantasma
-  // (repartiste de menos) o se salda plata que nadie facturó (repartiste de más).
-  var suma=_facSumaLineas(), dif=Math.round((v.base-suma)*100)/100;
+  // Lo repartido tiene que dar EXACTAMENTE el subtotal pre-IVA (Base + Exento) del papel.
+  var suma=_facSumaLineas(), dif=Math.round((v.subtotal-suma)*100)/100;
   if(Math.abs(dif)>0.01){
-    alert('Lo repartido entre las órdenes (Bs '+_bs2(suma)+') no da la base imponible de la factura (Bs '+_bs2(v.base)+').\n\n'+
+    alert('Lo repartido entre las órdenes (Bs '+_bs2(suma)+') no da el subtotal sin IVA de la factura (Bs '+_bs2(v.subtotal)+').\n\n'+
       (dif>0?('Faltan Bs '+_bs2(dif)):('Sobran Bs '+_bs2(-dif)))+'.\n\nCorregí los montos, o tocá «⚖️ Cuadrar con la base» para repartirla automáticamente.');
     return;
   }
@@ -24566,7 +24601,7 @@ function guardarFactura(){
     cxp_id:String(lineasForm[0].cxp_id), orden_id:primera.orden_id||null, prov_id:pid, prov_nombre:provNom,
     fecha:fechaFac, nro_factura:gv('fac-num')||'', num_control:gv('fac-control')||'',
     concepto:gv('fac-concepto')||'servicios',
-    base_bs:v.base, iva_pct:v.ivaPct, iva_bs:parseFloat(v.iva.toFixed(2)),
+    base_bs:v.base, exento_bs:v.exento, iva_pct:v.ivaPct, iva_bs:parseFloat(v.iva.toFixed(2)),
     tipo_contrib:v.contrib, ret_iva_pct:v.retIvaPct, ret_iva_bs:parseFloat(v.retIva.toFixed(2)),
     islr_aplica:v.islrAplica, ret_islr_pct:v.islrPct, sustraendo_bs:v.sustr, ret_islr_bs:parseFloat(v.retIslr.toFixed(2)),
     total_bs:parseFloat(v.total.toFixed(2)), neto_bs:parseFloat(v.neto.toFixed(2)), tasa_val:v.tasa||null,
@@ -24983,7 +25018,7 @@ async function emitirComprobanteRet(idFactura, tipo){
   try{ if(typeof location!=='undefined' && !/^https?:|^data:/i.test(_logoRel)) _logoAbs = new URL(_logoRel, location.href).href; }catch(_e){}
   var d={
     fecha:f.fecha, nro_factura:f.nro_factura, num_control:f.num_control,
-    base_bs:f.base_bs, iva_pct:f.iva_pct, iva_bs:f.iva_bs,
+    base_bs:f.base_bs, exento_bs:Number(f.exento_bs||0), compras_sin_credito:Number(f.exento_bs||0), iva_pct:f.iva_pct, iva_bs:f.iva_bs,
     ret_iva_pct:f.ret_iva_pct, ret_iva_bs:f.ret_iva_bs,
     ret_islr_pct:f.ret_islr_pct, sustraendo_bs:f.sustraendo_bs, ret_islr_bs:f.ret_islr_bs,
     total_bs:f.total_bs,
@@ -25339,7 +25374,7 @@ async function facVistaPreviaRet(tipo){
     fecha_entrega: hoy,
     nro_factura: (gv('fac-num')||'').trim() || 'SIN NÚMERO TODAVÍA',
     num_control: (gv('fac-control')||'').trim() || 'PENDIENTE',
-    base_bs: v.base, iva_pct: v.ivaPct, iva_bs: v.iva,
+    base_bs: v.base, exento_bs: v.exento, compras_sin_credito: v.exento, iva_pct: v.ivaPct, iva_bs: v.iva,
     ret_iva_pct: v.retIvaPct, ret_iva_bs: v.retIva,
     ret_islr_pct: v.retIslrPct, sustraendo_bs: v.sustraendo, ret_islr_bs: v.retIslr,
     total_bs: v.total,
@@ -45863,7 +45898,7 @@ async function imprimirLoteRetenciones(){
           fecha_entrega: r.fecha_emision || fac.fecha,
           nro_factura: fac.nro_factura || r.factura || '',
           num_control: fac.num_control || r.control || '',
-          base_bs: fac.base_bs || 0, iva_pct: fac.iva_pct || 16, iva_bs: fac.iva_bs || 0,
+          base_bs: fac.base_bs || 0, exento_bs: Number(fac.exento_bs||0), compras_sin_credito: Number(fac.exento_bs||0), iva_pct: fac.iva_pct || 16, iva_bs: fac.iva_bs || 0,
           ret_iva_pct: fac.ret_iva_pct || 75, ret_iva_bs: fac.ret_iva_bs || (r.tipo==='IVA'?(r.monto_bs||0):0),
           islr_pct: fac.islr_pct || 0, sustraendo_bs: fac.sustraendo_bs || 0, ret_islr_bs: fac.ret_islr_bs || (r.tipo==='ISLR'?(r.monto_bs||0):0),
           concepto: fac.concepto || 'Servicios',
