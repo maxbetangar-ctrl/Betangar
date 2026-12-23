@@ -378,11 +378,24 @@ Deno.serve(async (req) => {
     const error = errGuardar || (cuentasMal.length ? `no se pudieron leer: ${cuentasMal.join(', ')}` : null);
     await cerrar({ cuentas_ok: cuentasOk, cuentas_mal: cuentasMal.length, traidos: filas.length, nuevos, error, detalle: { ventanas: ventanas.length, clasificados, cuentas_mal: cuentasMal } });
 
-    // Solo se avisa cuando hay algo que decir. El parte de "todo bien" lo manda el vigilante una
-    // vez al día; uno por corrida sería ruido y dejaría de leerse.
+    // Auto-recuperación ante hipos del banco (2026-12-21): un error aislado se resuelve solo
+    // en la siguiente corrida (cada 30 min). Solo avisa si las últimas 3 corridas seguidas
+    // fallaron, y con cooldown de 6 h para no bombardear.
     if (error) {
-      const tels = await telefonosDe(ROLES_AVISO);
-      await encolar(tels, `⚠️ BETANGAR — problema trayendo el estado de cuenta del banco (${desde} → ${hasta}).\n\n${String(error).slice(0, 220)}\n\nLos movimientos del banco NO se pierden: se pueden volver a pedir. Pero hasta que se resuelva, lo nuevo no entra al sistema.`, 'bnc_traer_error');
+      const ult3 = await sb.from('bnc_sync_log').select('id,error').order('id', { ascending: false }).limit(3);
+      const filas3 = ult3.data ?? [];
+      const tresSeguidasMal = filas3.length >= 3 && filas3.every((x: any) => !!x.error);
+      if (tresSeguidasMal) {
+        const ya = await sb.from('cola_mensajes')
+          .select('id')
+          .eq('tipo', 'bnc_traer_error')
+          .gte('created_at', new Date(Date.now() - 6 * 3600 * 1000).toISOString())
+          .limit(1);
+        if (!(ya.data && ya.data.length)) {
+          const tels = await telefonosDe(ROLES_AVISO);
+          await encolar(tels, `⚠️ BETANGAR — 3 fallos seguidos trayendo el estado de cuenta del banco (${desde} → ${hasta}).\n\n${String(error).slice(0, 220)}\n\nLos movimientos del banco NO se pierden, pero requiere revisión porque no se recuperó solo.`, 'bnc_traer_error');
+        }
+      }
     }
 
     return json({ ok: !error, desde, hasta, cuentas: cuentas.length, cuentas_ok: cuentasOk, cuentas_mal: cuentasMal, traidos: filas.length, nuevos, guardados, clasificados, error });

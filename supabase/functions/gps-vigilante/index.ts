@@ -697,8 +697,10 @@ Deno.serve(async (req) => {
                     l.join("\n\n");
         const clave = `gps-reenvio-parte-${ayer}`;
 
-        // El parte sale aunque no haya nada que contar, pero una sola vez por día.
-        if (!dry && !(await yaAviso(clave))) {
+        // Silencio en verde (2026-12-21): solo mandar parte diario si el reenvío está
+        // apagado, si faltan posiciones o no hay cuadre. Si salió 100% cuadrado, callar.
+        const parteConProblema = !activo || faltan.length > 0 || nada.length > 0 || !cuadre.length;
+        if (!dry && parteConProblema && !(await yaAviso(clave))) {
           await encolar([{ tipo: "gps_reenvio", telefono: AVISAR_A, mensaje: msg, ref: clave }]);
           await marcar(clave);
         }
@@ -763,9 +765,12 @@ Deno.serve(async (req) => {
         detalle.detenido = { desde: ultimaCorrida ? horaVE(new Date(ultimaCorrida).toISOString()) : null, pendientes: pendTotal, clave, mensaje: texto };
       } else {
         // (2) ¿ALGUNA UNIDAD SE QUEDÓ ATRÁS? Solo si el reenvío SÍ está corriendo:
-        // si está detenido, todas están atrás y ya se avisó arriba.
+        // Filtrar micro-atrasos de 1 sola posición (2026-12-21): solo avisar si hay
+        // atasco real (>=10 posiciones acumuladas o >=180 min trabada).
         const atrasadas = atraso.filter((r: any) =>
-          Number(r.pendientes) > 0 && Number(r.atraso_min) > minAtraso);
+          Number(r.pendientes) > 0 &&
+          Number(r.atraso_min) > minAtraso &&
+          (ensayo || Number(r.pendientes) >= 10 || Number(r.atraso_min) >= 180));
 
         if (atrasadas.length) {
           // ⛔ LA CLAVE ES EL INSTANTE EN QUE SE TRANCÓ CADA UNA, no su atraso.

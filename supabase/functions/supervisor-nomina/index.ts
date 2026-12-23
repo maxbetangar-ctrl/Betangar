@@ -54,14 +54,14 @@ Deno.serve(async (req) => {
     const facturado = pf.reduce((a: number, p: any) => a + (parseFloat(p.m) || 0), 0);
     const viajes = pf.reduce((a: number, p: any) => a + (parseInt(p.t) || 0), 0);
 
-    // Destinatarios = socios + admin (fuente única: configuracion.whatsapp).
+    // Destinatarios = admin + rrhh (Alejandra y Gladys; sin socios, pedido de Máximo 2026-12-21).
     const cfg = await selAll(`configuracion?clave=eq.whatsapp&select=valor`);
     let wa: any[] = [];
     try { wa = JSON.parse(cfg[0]?.valor || "[]"); } catch { wa = []; }
     const nums = Array.from(new Set((Array.isArray(wa) ? wa : [])
-      .filter((w: any) => w.num && w.activo && (w.rol === "socios" || w.rol === "admin"))
+      .filter((w: any) => w.num && w.activo && (w.rol === "admin" || w.rol === "rrhh"))
       .map((w: any) => String(w.num).replace(/[\s\-\+]/g, ""))));
-    if (!nums.length) nums.push("584147379886"); // fallback Máximo
+    if (!nums.length) return json({ ok: true, semanas, avisados: 0, nota: "sin admin/rrhh en roster" });
 
     const msg = `💰 *Supervisión de nómina*\n\n` +
       `Hay *${semanas} semana(s) de nómina SIN guardar* (la última guardada llega al ${lastNom ? ddmm(lastNom) : "—"}, y ya hay planillas hasta el ${ddmm(lastPlan)}).\n\n` +

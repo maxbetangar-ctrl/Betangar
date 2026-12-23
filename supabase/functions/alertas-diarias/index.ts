@@ -317,7 +317,7 @@ Deno.serve(async (_req: Request) => {
         + `${repes.join("\n")}\n`
         + `   👉 Misma fecha, unidad, chofer, RUTA y viajes. Si es un numero mal tecleado se`
         + ` cobra y se paga DOS VECES; si el camion hizo dos jornadas iguales, esta bien.`
-        + ` Hay que mirarlo contra el papel.`, ["admin"]);
+        + ` Hay que mirarlo contra el papel.`, ["admin"], true);
     }
 
     // 7) STOCK critico
@@ -325,8 +325,8 @@ Deno.serve(async (_req: Request) => {
     const stock: string[] = [];
     for (const it of inv) { const s = Number(it.stock || 0), mn = Number(it.stock_min || 0); if (s <= mn) stock.push(`• ${it.nombre}: ${s} (mín ${mn})`); }
 
-    // ── PRÓXIMO CAMBIO DE ACEITE → Mecánica + Operativo + Socios ──
-    if (srv.length) { addBloque(`🔧 Próximo cambio de aceite\n${srv.join("\n")}`, ["mecanica", "operativo"]); }
+    // ── PRÓXIMO CAMBIO DE ACEITE → Mecánica + Operativo (sin socios) ──
+    if (srv.length) { addBloque(`🔧 Próximo cambio de aceite\n${srv.join("\n")}`, ["mecanica", "operativo"], true); }
 
     // ── DIGEST OPERATIVO ──
     // Parte SIN dinero (lavados, sin planilla, contratos, documentos, stock).
@@ -356,7 +356,7 @@ Deno.serve(async (_req: Request) => {
     // veces. Ahora se marca por día: sale en la primera corrida que tenga algo que decir.
     if (opsBase || opsDinero) {
       if (!(await yaEnviado(`resumen_ops_${hoyD}`, dry))) {
-        addBloque(`🔔 Resumen ${fechaStr}\n${opsBase}${opsDinero}`, ["admin"]);            // admin + socios (con dinero)
+        addBloque(`🔔 Resumen ${fechaStr}\n${opsBase}${opsDinero}`, ["admin"], true);       // solo admin (sin socios)
         if (opsBase) addBloque(`🔔 Resumen operativo ${fechaStr}\n${opsBase}`, ["operativo"], true); // Samuel (sin dinero)
       }
     }
@@ -429,7 +429,7 @@ Deno.serve(async (_req: Request) => {
           }
         }
         if (div.length) {
-          addBloque(`🚨 Datos de flota que se contradicen\n\n${div.join("\n\n")}`, ["admin", "mecanica", "operativo"]);
+          addBloque(`🚨 Datos de flota que se contradicen\n\n${div.join("\n\n")}`, ["admin", "mecanica", "operativo"], true);
           sent.divergencias = div.length;
         }
       }
@@ -459,7 +459,7 @@ Deno.serve(async (_req: Request) => {
         }
         if (filasAnom.length) {
           const cab = `🔧 Fallas pendientes\n${abiertas.length} falla(s) en ${filasAnom.length} unidad(es)${nCrit ? ` · ${nCrit} unidad(es) con falla crítica` : ""}\n\n`;
-          addBloque(cab + filasAnom.join("\n\n"), ["mecanica", "operativo"]);
+          addBloque(cab + filasAnom.join("\n\n"), ["mecanica", "operativo"], true);
           sent.anomalias = abiertas.length;
         }
       }
@@ -544,7 +544,7 @@ Deno.serve(async (_req: Request) => {
           addBloque(`📵 El chofer no puede registrar\n\n${trabas.join("\n\n")}\n\n` +
             `👉 Esto no da error en pantalla: el chofer toca «Tomar foto», le sale que está ` +
             `bloqueada, y el registro simplemente no entra.`,
-            ["admin", "operativo", "mecanica"]);
+            ["admin", "operativo", "mecanica"], true);
           sent.choferNoRegistra = trabas.length;
         }
       }
@@ -576,7 +576,7 @@ Deno.serve(async (_req: Request) => {
         if (nov.length) base += `\n⚠️ Novedades: ${nov.join(", ")}`;
         // Socios (con dinero): agrega pagos BNC + CxP.
         const conDinero = `🚛 Viajes: ${vj.length}\n⛽ Combustible: ${litros.toLocaleString("es-VE")} L\n💰 Pagos BNC: $${totalBnc.toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}\n📋 Checklists: ${camsCk}/${fleet.length}\n📌 CxP pendientes: $${cxpPend.toLocaleString("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` + (nov.length ? `\n⚠️ Novedades: ${nov.join(", ")}` : "");
-        addBloque(`🔔 Resumen del día ${hoyD}\n${conDinero}`, ["socios"]);                     // socios (con dinero)
+        // Resumen diario 18:00 quitado para socios (2026-12-21): ya tienen resumen semanal de socios.
         addBloque(`🔔 Resumen del día ${hoyD}\n${base}`, ["operativo"], true);                  // Samuel (sin dinero)
         sent.resumen = 1;
       }

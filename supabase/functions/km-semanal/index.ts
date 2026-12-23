@@ -135,8 +135,8 @@ Deno.serve(async (_req: Request) => {
     if (diasSinCierre) msg += `\n\n⚠️ ${diasSinCierre} día(s) sin km de entrada: el chofer salió y no cerró el checklist, esos km no se cuentan.`;
     if (sinDato) msg += `\n⚠️ ${sinDato} unidad(es) sin ningún checklist en la semana.`;
 
-    // Mismos destinatarios que antes: socios + jefe operativo. Es km, no dinero.
-    const dest = wa.filter((w: any) => w.num && w.activo && (w.rol === "socios" || w.rol === "operativo"));
+    // Operativo + Administración (sin socios, pedido de Máximo 2026-12-21).
+    const dest = wa.filter((w: any) => w.num && w.activo && (w.rol === "admin" || w.rol === "operativo"));
     const vistos = new Set<string>();
     const uniq = dest.filter((w: any) => { const n = String(w.num).replace(/[\s\-\+]/g, ""); if (!n || vistos.has(n)) return false; vistos.add(n); return true; });
     if (!dry) {
