@@ -46165,7 +46165,8 @@ async function guardarCorreccionRetencionFirmada(id){
   audit('Retención firmada corregida', r.tipo+' N° '+r.numero+' → v'+verOut+' ('+mot+')');
   if(typeof closeModal==='function') closeModal();
   mostrarToast('✅ Guardada como v'+verOut+' (vigente)','exito');
-  cargarRetencionesFirmadas(true);
+  await cargarRetencionesFirmadas(true);
+  if(typeof renderRetenciones==='function') renderRetenciones();
 }
 
 async function anularRetencionFirmada(id){
