@@ -3164,13 +3164,14 @@ var AC_GRUPOS=[
    accion:'Volvé a tomar la lectura y preguntale a quien midió. Si es SIEMPRE el mismo camión, ahí sí vale revisarlo a fondo. Mientras tanto, estos días no sirven para calcular rendimiento.'},
   {k:'cargar', ico:'🟡', col:'var(--text3)',
    titulo:'Falta cargar — es papeleo, no plata',
-   reglas:['R0','R0b','R7','R9','R11','R12'],
-   // ⛔ ESTO DECÍA «pedile a la oficina las planillas y los checklist» y Máximo preguntó
-   //    «¿planillas de qué? ¿de viajes?». Si el dueño tiene que preguntar qué papel es, el aviso
-   //    falló en lo único que tenía que hacer. Son TRES cosas distintas, y las hace GENTE
-   //    DISTINTA: meterlas en una frase genérica hace que nadie se dé por aludido.
-   que:'Son tres cosas, y cada una la hace alguien distinto: (1) la PLANILLA DE VIAJES del día —la del camión, con los viajes al vertedero—; (2) el KILOMETRAJE DE ENTRADA, que cierra el checklist cuando el camión vuelve; (3) la LECTURA DE LA REGLA del tanque, al salir y al llegar. No se perdió gasoil: lo que se pierde es poder decir algo de esos días.',
-   accion:'La planilla de viajes la carga la OFICINA, en el módulo Planillas. El kilometraje de entrada se completa en el módulo KM. La regla la pasa el CHOFER en el camión, y esa no se puede cargar después desde la oficina: hay que ir y medir.'},
+   reglas:['R0','R0b','R7','R9','R11'],
+   que:'Son dos cosas de registro diario: (1) la PLANILLA DE VIAJES del día —la del camión, con los viajes al vertedero—; (2) la LECTURA DE LA REGLA del tanque, al salir y al llegar. No se perdió gasoil: lo que se pierde es poder decir algo de esos días.',
+   accion:'La planilla de viajes la carga la OFICINA, en el módulo Planillas. La regla la pasa el CHOFER en el camión, y esa no se puede cargar después desde la oficina: hay que ir y medir.'},
+  {k:'ck', ico:'📋', col:'var(--amber)',
+   titulo:'Checklists sin cerrar (falta KM de entrada)',
+   reglas:['R12'],
+   que:'El camión salió y el día ya pasó, pero no quedó anotado el kilometraje de entrada al llegar. Sin ese dato no se puede calcular cuánto rodó ni cuadrar su rendimiento.',
+   accion:'Toca «✏️ Cerrar KM faltante» en cada unidad pendiente para completar el kilometraje real de llegada y destrabar la auditoría.'},
   {k:'sincomp', ico:'⚪', col:'var(--text3)',
    titulo:'No se puede comprobar',
    reglas:['R17'],
@@ -5475,7 +5476,7 @@ function _acRender(){
       var litG=lista.reduce(function(s,a){return s+Math.abs(_acNum(a.litros)||0);},0);
       var usdG=_acUsd(litG);
       var montoTxt=(gr.k==='plata'&&usdG!=null&&litG>0)?(' · $'+_acFmt(usdG,2)):((gr.k==='sincomp'&&usdG!=null&&litG>0)?(' · hasta $'+_acFmt(usdG,2)):'');
-      var abrirDef=(AC_UI.abiertos&&AC_UI.abiertos[gr.k]!==undefined)?!!AC_UI.abiertos[gr.k]:(gr.k==='plata');
+      var abrirDef=(AC_UI.abiertos&&AC_UI.abiertos[gr.k]!==undefined)?!!AC_UI.abiertos[gr.k]:(gr.k==='plata'||gr.k==='ck');
       html+='<details'+(abrirDef?' open':'')+' ontoggle="_acOnToggle(\''+gr.k+'\',this)" style="margin-bottom:7px;border:1px solid var(--bg3);border-left:3px solid '+gr.col+';border-radius:0 8px 8px 0;padding:7px 10px;background:rgba(255,255,255,.02)">'+
         '<summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;font-weight:800;color:'+gr.col+'">'+
           '<span>'+gr.ico+' '+gr.titulo+' <span style="color:var(--text2);font-weight:600">· '+lista.length+(lista.length===1?' caso':' casos')+montoTxt+'</span></span>'+
@@ -15378,6 +15379,83 @@ function verNominaHistDetalle(sem){
     '<div style="font-size:11px;color:var(--text3);margin-bottom:6px">Total: $'+(parseFloat(h.total_usd)||0).toLocaleString('es-VE')+' · '+(parseFloat(h.tasa)>0?('Bs '+(parseFloat(h.total_bs)||0).toLocaleString('es-VE')+' · tasa '+h.tasa):'<span style="color:var(--red);font-weight:700">⚠️ Sin tasa registrada</span>')+'</div>'+html+'</div>';
   document.body.appendChild(ov);
 }
+function abrirModalGuardarNominaHist(){
+  var semanasMap = {};
+  (REGS||[]).forEach(function(r){
+    if(!r.f) return;
+    try{
+      var lun = _isoLocal(_lunesSem(String(r.f).slice(0,10)));
+      if(!lun) return;
+      if(!semanasMap[lun]) semanasMap[lun] = { lunes: lun, planillas: 0 };
+      semanasMap[lun].planillas++;
+    }catch(_e){}
+  });
+  var guardadasLun = {};
+  (NOMINA_HIST||[]).forEach(function(h){
+    if(!h.fecha_desde) return;
+    try{ guardadasLun[_isoLocal(_lunesSem(String(h.fecha_desde).slice(0,10)))] = h; }catch(_e){}
+  });
+  var lista = Object.keys(semanasMap).sort(function(a,b){ return b.localeCompare(a); }).map(function(lun){
+    var wk = _semDeFecha(lun);
+    var ya = guardadasLun[lun] || null;
+    return { lunes: lun, label: wk?wk.label:lun, periodo: wk?wk.periodo:lun, planillas: semanasMap[lun].planillas, ya: ya };
+  });
+  if(!lista.length){ alert('No hay semanas con planillas cargadas para guardar en el historial.'); return; }
+  var selLun = '';
+  try{ if(_ultimaNomina && _ultimaNomina.fdesde) selLun = _isoLocal(_lunesSem(String(_ultimaNomina.fdesde).slice(0,10))); }catch(_e){}
+  if(!selLun || !semanasMap[selLun]){
+    var primeraPend = lista.find(function(x){ return !x.ya; });
+    selLun = primeraPend ? primeraPend.lunes : lista[0].lunes;
+  }
+  var tasaDef = (_ultimaNomina && parseFloat(_ultimaNomina.tasa)>0) ? parseFloat(_ultimaNomina.tasa) : (parseFloat(gv('nm-tasa')) || parseFloat((typeof TASAS!=='undefined'&&TASAS&&TASAS.bcvDolar)||0) || 0);
+  var opts = lista.map(function(s){
+    var tag = s.ya ? ' ✅ Guardada' : ' ⚠️ Pendiente';
+    return '<option value="'+s.lunes+'"'+(s.lunes===selLun?' selected':'')+'>'+_mEsc(s.label+' ('+s.periodo+') · '+s.planillas+' planillas'+tag)+'</option>';
+  }).join('');
+  openModal('💾 Guardar semana en Historial de Nómina',
+    '<div style="font-size:11px;color:var(--text2);margin-bottom:10px">Selecciona la semana y confirma la tasa Bs/$ con la que se pagó (o se va a pagar). Al guardar se actualiza el Gasto Acumulado.</div>'+
+    '<div class="fg"><label>Semana a guardar</label><select class="fc" id="nmh-sel-sem" onchange="_nmHistPreviewModal()">'+opts+'</select></div>'+
+    '<div class="fg"><label>Tasa Bs/$ de esa semana</label><input class="fc" type="number" step="0.01" id="nmh-sel-tasa" value="'+(tasaDef?tasaDef.toFixed(2):'')+'" oninput="_nmHistPreviewModal()" style="font-family:var(--m)" placeholder="Ej: 948.97"></div>'+
+    '<div id="nmh-sel-prev" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:11px;margin-bottom:10px">Calculando resumen…</div>'+
+    '<button class="btn btn-g" style="width:100%" onclick="_nmHistConfirmarModal()">💾 Guardar semana seleccionada en historial</button>'
+  );
+  _nmHistPreviewModal();
+}
+
+function _nmHistPreviewModal(){
+  var lun = gv('nmh-sel-sem');
+  var tasa = parseFloat(gv('nmh-sel-tasa')) || 0;
+  var box = g('nmh-sel-prev');
+  if(!lun || !box) return;
+  try{
+    if(typeof irASemanaNomina==='function') irASemanaNomina(lun);
+    if(tasa > 0 && g('nm-tasa')){ sv('nm-tasa', tasa); if(typeof calcNom==='function') calcNom(); }
+  }catch(_e){}
+  var n = _ultimaNomina;
+  if(!n){ box.innerHTML='<span style="color:var(--amber)">Sin cálculo disponible para esa semana.</span>'; return; }
+  var totUsd = Math.round(((n.totCh||0)+(n.totAy||0)+(n.totAdm||0)+(n.totImau||0)+(n.totExtras||0))*100)/100;
+  var totBs = tasa > 0 ? Math.round(totUsd * tasa * 100)/100 : (n.totBs||0);
+  box.innerHTML = '<div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">'+
+    '<div>Choferes: <b>'+(n.choferes?n.choferes.length:0)+'</b> · Ayudantes: <b>'+(n.ayudantes?n.ayudantes.length:0)+'</b></div>'+
+    '<div>Tasa: <b style="font-family:var(--m);color:var(--teal)">'+(tasa>0?('Bs '+tasa.toLocaleString('es-VE',{minimumFractionDigits:2})):'⚠️ Sin tasa')+'</b></div>'+
+    '<div>Total USD: <b style="font-family:var(--m);color:var(--green)">$'+totUsd.toLocaleString('es-VE',{minimumFractionDigits:2})+'</b></div>'+
+    '<div>Total Bs: <b style="font-family:var(--m);color:var(--yellow)">Bs '+totBs.toLocaleString('es-VE',{minimumFractionDigits:2})+'</b></div>'+
+  '</div>';
+}
+
+async function _nmHistConfirmarModal(){
+  var lun = gv('nmh-sel-sem');
+  var tasa = parseFloat(gv('nmh-sel-tasa')) || 0;
+  if(!lun){ alert('Selecciona una semana.'); return; }
+  if(!(tasa > 0)){ alert('Indica la tasa Bs/$ de la semana para guardar los bolívares correctamente.'); return; }
+  if(typeof irASemanaNomina==='function') irASemanaNomina(lun);
+  if(g('nm-tasa')) sv('nm-tasa', tasa);
+  if(typeof calcNom==='function') calcNom();
+  if(_ultimaNomina){ _ultimaNomina.tasa = tasa; _ultimaNomina.totBs = Math.round(((_ultimaNomina.totCh||0)+(_ultimaNomina.totAy||0)+(_ultimaNomina.totAdm||0)+(_ultimaNomina.totImau||0)+(_ultimaNomina.totExtras||0)) * tasa * 100)/100; }
+  if(typeof closeModal==='function') closeModal();
+  await guardarNominaHist();
+}
+
 // Guardar la nómina calculada (último calcNom) en el historial → nutre nomina_historial.
 async function guardarNominaHist(){
   if(!_ultimaNomina||(!_ultimaNomina.sem&&!_ultimaNomina.fdesde)){alert('Calcula la nómina y elegí una semana (SEM-N) o un rango de fechas primero.');return;}
@@ -21130,6 +21208,24 @@ function _costoPromedioTanqueGalpon(){
   if(sumL>0&&sumU>0) return Math.round((sumU/sumL)*10000)/10000;
   return (typeof tankCostoLitro!=='undefined'&&parseFloat(tankCostoLitro)>0)?parseFloat(tankCostoLitro):0;
 }
+function _surHoraMostrar(s){
+  if(!s) return '—';
+  if(s.hora && String(s.hora).trim()) return String(s.hora).trim();
+  if(s.created_at){
+    try{
+      var d = new Date(s.created_at);
+      if(!isNaN(d.getTime())) return d.toLocaleTimeString('es-VE',{timeZone:'America/Caracas',hour:'2-digit',minute:'2-digit',hour12:false});
+    }catch(_e){}
+  }
+  return '—';
+}
+function _surQuienMostrar(s){
+  if(!s) return '—';
+  if(s.chofer && String(s.chofer).trim()) return String(s.chofer).trim();
+  var m = String(s.nota||'').match(/^\[([^\]]+)\]/);
+  if(m) return '🏢 ' + m[1].trim();
+  return s.origen==='oficina' ? '🏢 Oficina' : '—';
+}
 function _scCostoUsd(s){ return (_surEsExterna(s)&&!s.costo_definido)?0:(parseFloat(s.costo_usd)||0); }
 function renderSurtidasCosteo(){
   var cont=g('sc-body'); if(!cont)return;
@@ -21200,7 +21296,8 @@ function renderSurtidasCosteo(){
     var gpsBadge = (s.ubicacion_como==='contradice_gps')
       ? ' <span style="background:rgba(255,107,107,.18);color:#ff6b6b;border:1px solid rgba(255,107,107,.4);border-radius:6px;padding:1px 5px;font-size:10px;font-weight:700" title="El lugar elegido por el chofer no coincide con el GPS">⚠️ contradice GPS</span>'
       : (s.ubicacion_como==='en_base' ? ' <span style="color:#7dc941;font-size:10px" title="Confirmado en Patio Betangar por GPS">📍 patio</span>' : '');
-    return '<tr><td>'+formatFecha(s.fecha)+'</td><td style="font-weight:700">'+_surEsc(s.cam||'')+'</td><td>'+_surEsc(_surLbl(s.tanque))+gpsBadge+fotoBtn+'</td><td style="text-align:right;font-family:var(--m)">'+l.toLocaleString('es-VE')+'</td><td style="text-align:right;font-family:var(--m)">'+cl+'</td><td style="text-align:right;font-family:var(--m)">'+co+'</td><td>'+est+'</td></tr>';
+    var hTxt=_surHoraMostrar(s), qTxt=_surQuienMostrar(s);
+    return '<tr><td>'+formatFecha(s.fecha)+'</td><td style="font-weight:700">'+_surEsc(s.cam||'')+'<div style="font-size:9.5px;font-weight:400;color:var(--text3)"><span style="font-family:var(--m)">'+_surEsc(hTxt)+'</span> · '+_surEsc(qTxt)+'</div></td><td>'+_surEsc(_surLbl(s.tanque))+gpsBadge+fotoBtn+'</td><td style="text-align:right;font-family:var(--m)">'+l.toLocaleString('es-VE')+'</td><td style="text-align:right;font-family:var(--m)">'+cl+'</td><td style="text-align:right;font-family:var(--m)">'+co+'</td><td>'+est+'</td></tr>';
   }).join('');
   // Períodos
   var tp=g('sc-periodos'); if(tp){ if(!(COMB_PERIODOS||[]).length){ tp.innerHTML='<tr><td colspan="6" style="text-align:center;color:#9fb3c8">Ninguno todavía.</td></tr>'; }
@@ -21315,11 +21412,13 @@ function abrirModalSurtidaOficina(camPre, fechaPre){
   var hoy=(fechaPre&&/^\d{4}-\d{2}-\d{2}/.test(String(fechaPre)))?String(fechaPre).slice(0,10):fechaVE();
   var cams=Array.from(new Set((typeof UNIDADES!=='undefined'&&UNIDADES?UNIDADES.map(function(u){return u.cam;}):[])
             .concat((SURT_ADMIN||[]).map(function(s){return s.cam;})).concat(camPre?[camPre]:[]).filter(Boolean))).sort();
+  var horaDef = new Date().toLocaleTimeString('es-VE',{timeZone:'America/Caracas',hour:'2-digit',minute:'2-digit',hour12:false});
   var body=''
     +'<div style="font-size:11px;color:var(--text3);margin-bottom:8px">Para cuando el chofer surtió y no lo registró. '
-    +'Queda marcada como cargada por la oficina y con el motivo escrito — no se confunde nunca con una del chofer.</div>'
-    +'<div class="fr2">'
+    +'Queda marcada como cargada por la oficina, con tu nombre, hora y motivo — no se confunde nunca con una del chofer.</div>'
+    +'<div class="fr3">'
       +'<div class="fg"><label>Fecha de la surtida</label><input class="fc" id="so-fecha" type="date" value="'+hoy+'" onchange="_soSugerir()"></div>'
+      +'<div class="fg"><label>Hora</label><input class="fc" id="so-hora" type="time" value="'+horaDef+'"></div>'
       +'<div class="fg"><label>Unidad</label><select class="fc" id="so-cam" onchange="_soSugerir()"><option value="">Elegí…</option>'
         +cams.map(function(c){return '<option value="'+_surEscC(c)+'"'+(camPre&&c===camPre?' selected':'')+'>'+_surEsc(c)+'</option>';}).join('')+'</select></div>'
     +'</div>'
@@ -21371,7 +21470,7 @@ async function _soGuardar(){
       +'Va a quedar registrada como cargada por la oficina, con tu nombre y el motivo.')) return;
   if(!(DB_READY&&supabase)){ mostrarToast('Sin conexión a la base: esto no se puede encolar, hay que hacerlo en línea.','error'); return; }
   var res=await supabase.rpc('surtida_agregar_oficina',{ p:{
-    cam:cam, fecha:f, litros:lit, nota:nota,
+    cam:cam, fecha:f, hora:(gv('so-hora')||'').trim()||null, litros:lit, nota:nota,
     estacion_nombre:(gv('so-est')||'').trim()||null,
     quien:((typeof SESION!=='undefined'&&SESION)?SESION.nombre:'')||'oficina'
   }});
@@ -22157,14 +22256,14 @@ function _renderCotejoSurtidasEn(opts){
     var btnFoto=(s.foto_url || (s.foto_url === undefined && s.id))
       ? '<a href="#" onclick="_surVerFoto(\''+_mEsc(s.foto_url)+'\');return false" style="color:var(--teal);text-decoration:none;font-weight:700;font-size:11px" title="Abrir foto subida por el chofer">📷 Ver</a>'
       : '<span style="color:var(--text3);font-size:10px">—</span>';
-    return '<tr'+(_anulada?' style="opacity:.55"':'')+'><td style="font-size:11px">'+(s.hora||'')+'</td><td style="font-weight:700;font-size:11px">'+(s.cam||'')+'</td><td style="font-size:11px">'+_surLbl(s.tanque)+'</td><td style="font-family:var(--m);text-align:right'+(_anulada?';text-decoration:line-through':'')+'">'+l.toLocaleString('es-VE')+' L'+corr+'</td>'+(verPlata?('<td style="font-family:var(--m);text-align:right;color:var(--green)">$'+cu.toFixed(2)+'</td>'):'')+'<td style="text-align:center">'+btnFoto+btnCor+'</td></tr>';
+    return '<tr'+(_anulada?' style="opacity:.55"':'')+'><td style="font-size:11px;font-family:var(--m)">'+_surEsc(_surHoraMostrar(s))+'</td><td style="font-weight:700;font-size:11px">'+(s.cam||'')+'</td><td style="font-size:10px;color:var(--text2)">'+_surEsc(_surQuienMostrar(s))+'</td><td style="font-size:11px">'+_surLbl(s.tanque)+'</td><td style="font-family:var(--m);text-align:right'+(_anulada?';text-decoration:line-through':'')+'">'+l.toLocaleString('es-VE')+' L'+corr+'</td>'+(verPlata?('<td style="font-family:var(--m);text-align:right;color:var(--green)">$'+cu.toFixed(2)+'</td>'):'')+'<td style="text-align:center">'+btnFoto+btnCor+'</td></tr>';
   }).join('');
   var wrapStyle=opts.maxH?(' style="overflow-x:auto;max-height:'+opts.maxH+'px;overflow-y:auto"'):' style="overflow-x:auto"';
   cont.innerHTML=bloqueCotejo+
     '<div style="margin-bottom:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">'+chipsOrigen+
       (verPlata&&cot.totUsd>0?'<span style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:3px 8px;font-size:11px">Costo: <b style="color:var(--green)">$'+cot.totUsd.toFixed(2)+'</b>'+(tasa?' ≈ Bs '+(cot.totUsd*tasa).toLocaleString('es-VE',{maximumFractionDigits:0}):'')+'</span>':'')+
     '</div>'+
-    '<div'+wrapStyle+'><table style="width:100%"><thead><tr><th>Hora</th><th>Unidad</th><th>Origen</th><th style="text-align:right">Litros</th>'+(verPlata?'<th style="text-align:right">Costo</th>':'')+'<th>Foto</th></tr></thead><tbody>'+filas+'</tbody></table></div>';
+    '<div'+wrapStyle+'><table style="width:100%"><thead><tr><th>Hora</th><th>Unidad</th><th>Cargó / Chofer</th><th>Origen</th><th style="text-align:right">Litros</th>'+(verPlata?'<th style="text-align:right">Costo</th>':'')+'<th>Foto</th></tr></thead><tbody>'+filas+'</tbody></table></div>';
 }
 function renderSurtidasHoy(){
   _renderCotejoSurtidasEn({

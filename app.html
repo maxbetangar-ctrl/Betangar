@@ -2217,7 +2217,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       <div class="st">📚 Historial de Nómina — gasto total acumulado</div>
       <div style="display:flex;gap:8px;align-items:center">
         <div id="nm-hist-total" style="font-size:12px;color:var(--yellow);font-weight:700"></div>
-        <button class="btn btn-g btn-sm" onclick="guardarNominaHist()">💾 Guardar esta semana</button>
+        <button class="btn btn-g btn-sm" onclick="abrirModalGuardarNominaHist()">💾 Guardar semana…</button>
         <button class="btn btn-s btn-sm" onclick="renderNominaHist()">↻</button>
       </div>
     </div>
@@ -3669,7 +3669,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261223-1526"></script>
+<script src="app.js?v=20261223-1558"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">
