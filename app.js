@@ -24957,17 +24957,17 @@ function _btnComprobante(f,tipo){
   var hay=(tipo==='ISLR')?Number(f.ret_islr_bs||0)>0:Number(f.ret_iva_bs||0)>0;
   if(!hay)return'';
   var num=(tipo==='ISLR')?f.comp_islr:f.comp_iva;
-  // Si ya tiene retención firmada vigente enlazada (ej. sellada vía WhatsApp/GALAC) y no fue emitida por el ERP,
-  // no mostrar botón de emitir duplicado: ya aparece el botón verde 🖋️ IVA / 🖋️ ISLR al lado.
-  if(!num && typeof _retfBuscarPorFactura==='function'){
+  // Si ya fue emitida (num) o ya tiene retención firmada archivada, se abre desde el botón único 📎 Expediente
+  // para no duplicar botones ni abrir una retención aislada sin su factura y pareja.
+  if(num) return '';
+  if(typeof _retfBuscarPorFactura==='function'){
     var yaFirm = _retfBuscarPorFactura(f).some(function(rf){ return rf.tipo===tipo; });
     if(yaFirm) return '';
   }
   var color=(tipo==='ISLR')?'#ccfbf1;color:#115e59':'#dbeafe;color:#1e40af';
   return '<button class="btn btn-xs" style="background:'+color+';margin-right:3px" '+
-    'onclick="emitirComprobanteRet(\''+f.id+'\',\''+tipo+'\')" title="'+
-    (num?('Ya emitido: '+num+' — vuelve a imprimirlo'):('Emitir comprobante de retención de '+tipo))+'">'+
-    (num?'🖨️ ':'')+tipo+'</button>';
+    'onclick="emitirComprobanteRet(\''+f.id+'\',\''+tipo+'\')" title="Emitir comprobante de retención de '+tipo+'">'+
+    'Emitir '+tipo+'</button>';
 }
 
 // ══════════ EMITIR EL COMPROBANTE DE RETENCIÓN (el legal, en Bs) ══════════
@@ -45819,11 +45819,14 @@ function renderRetencionesFirmadas(){
     var idEsc = String(r.id).replace(/'/g,"\\'");
     var montoTxt = (parseFloat(r.monto_bs)||0)>0 ? ('Bs '+Number(r.monto_bs).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2})) : '—';
     var partesExp = [r.tipo];
-    comps.forEach(function(c){ if(partesExp.indexOf(c.tipo)<0) partesExp.push(c.tipo); });
+    comps.forEach(function(c){
+      var tagC = c.tipo + (c.correlativo_num!=null ? (' #'+c.correlativo_num) : '');
+      if(partesExp.indexOf(tagC)<0) partesExp.push(tagC);
+    });
     if(enCxp) partesExp.push(tieneFotoFac ? 'Factura 📷' : 'Factura');
     var cxpCell = enCxp
       ? '<span style="color:var(--green);cursor:pointer;font-weight:600" onclick="verExpedienteFiscal({rfId:\''+idEsc+'\'})" title="Abrir expediente completo: '+_mEsc(partesExp.join(' + '))+'">📎 '+_mEsc(partesExp.join(' + '))+'</span>'
-      : '<span style="color:var(--amber);cursor:pointer" onclick="verExpedienteFiscal({rfId:\''+idEsc+'\'})" title="Abrir expediente (falta enlazar factura en CxP)">⚠️ Falta CxP'+(comps.length?(' ('+partesExp.join('+')+')'):'')+'</span>';
+      : '<span style="color:var(--amber);cursor:pointer" onclick="verExpedienteFiscal({rfId:\''+idEsc+'\'})" title="Abrir expediente (falta enlazar factura en CxP)">⚠️ Falta CxP'+(comps.length?(' · +'+_mEsc(comps.map(function(c){return c.tipo+(c.correlativo_num!=null?' #'+c.correlativo_num:'');}).join(', '))):'')+'</span>';
     return '<tr'+(r.estado!=='vigente'?' style="opacity:.62"':'')+'>'+
       '<td style="font-family:var(--m);font-weight:700;font-size:11px">'+_mEsc(r.numero)+verTag+(r.correlativo_num!=null?'<div style="font-size:9px;color:var(--text3)">#'+r.correlativo_num+'</div>':'')+'</td>'+
       '<td>'+tipoBadge+'</td>'+
@@ -46074,7 +46077,7 @@ function _retfGenerarHtmlComprobante(r, fac, sello){
   }catch(_e){ return ''; }
 }
 
-function _retfRenderVisorDoc(url, pathStr, lblBtnPdf, lblBtnImg, btnCls, htmlLive, facId, tipoRet){
+function _retfRenderVisorDoc(url, pathStr, lblBtnPdf, lblBtnImg, btnCls, htmlLive, facId, tipoRet, rfIdSubir){
   if(url){
     var esPdf = /\.pdf($|\?)/i.test(String(pathStr||''));
     if(esPdf){
@@ -46091,7 +46094,10 @@ function _retfRenderVisorDoc(url, pathStr, lblBtnPdf, lblBtnImg, btnCls, htmlLiv
       : '';
     return '<div style="background:#fff;border-radius:8px;padding:4px;border:1px solid var(--border)"><iframe srcdoc="'+escSrc+'" style="width:100%;height:54vh;border:none;border-radius:4px;background:#fff"></iframe></div>'+btnAcc;
   }
-  return '<div style="padding:18px;text-align:center;color:var(--text3);border:1px dashed var(--border);border-radius:8px;font-size:11px">Sin archivo adjunto en el repositorio.<br><span style="font-size:10px">Puedes subir el PDF o imagen desde ✏️ en Retenciones Firmadas.</span></div>';
+  var btnUp = rfIdSubir
+    ? '<div style="margin-top:10px"><label class="btn btn-g btn-sm" style="cursor:pointer;display:inline-block">📎 Subir PDF o foto firmada<input type="file" accept="image/*,.pdf" style="display:none" onchange="_expSubirArchivoRet(\''+String(rfIdSubir).replace(/'/g,"\\'")+'\',\''+String(facId||'').replace(/'/g,"\\'")+'\',this)"></label></div>'
+    : '';
+  return '<div style="padding:18px;text-align:center;color:var(--text3);border:1px dashed var(--border);border-radius:8px;font-size:11px">Sin archivo adjunto en el repositorio.'+btnUp+'</div>';
 }
 
 async function verExpedienteFiscal(opts){
@@ -46156,15 +46162,17 @@ async function verExpedienteFiscal(opts){
   }
 
   var paneles = [];
+  var htmlMap = {};
 
-  // 1) Panel de Factura (siempre primero: si existe en CxP muestra su foto/PDF; si falta enlazar, permite enlazarla en 1 clic)
+  // 1) Panel de Factura (siempre primero: foto/PDF o botón directo para subirla; si falta enlazar, selector priorizado por coincidencia)
   if(fac){
+    var facIdEsc = String(fac.id).replace(/'/g,"\\'");
     var facVisor = facImgUrl
       ? _retfRenderVisorDoc(facImgUrl, fac.foto, '🧾 Abrir PDF de factura', '🧾 Abrir foto de factura', 'btn-s')
-      : '<div style="padding:18px;text-align:center;color:var(--text3);border:1px dashed var(--border);border-radius:8px;font-size:11px">Factura registrada en CxP sin foto adjunta.</div>';
+      : '<div style="padding:18px;text-align:center;color:var(--text3);border:1px dashed var(--border);border-radius:8px;font-size:11px">Factura registrada en CxP sin foto adjunta.<div style="margin-top:10px"><label class="btn btn-g btn-sm" style="cursor:pointer;display:inline-block">📷 Subir foto / PDF de factura<input type="file" accept="image/*,.pdf" style="display:none" onchange="_expSubirFotoFactura(\''+facIdEsc+'\',this)"></label></div></div>';
     paneles.push(
       '<div style="display:flex;flex-direction:column;gap:6px">'+
-        '<div style="font-size:11px;font-weight:700;color:var(--teal);display:flex;justify-content:space-between;align-items:center;gap:6px">'+
+        '<div style="font-size:11px;font-weight:700;color:var(--teal);display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">'+
           '<span>🧾 Factura '+_mEsc(fac.nro_factura||'s/n')+'</span>'+
           '<span style="font-family:var(--m);color:var(--text2);font-weight:400">'+(fac.fecha?formatFecha(fac.fecha):'')+' · Neto Bs '+_bs2(fac.neto_bs)+'</span>'+
         '</div>'+
@@ -46174,15 +46182,31 @@ async function verExpedienteFiscal(opts){
   } else if(rfs.length && typeof CXP_FACTURAS!=='undefined' && Array.isArray(CXP_FACTURAS) && CXP_FACTURAS.length){
     var rfBase = r || rfs[0];
     var rfIdsJson = encodeURIComponent(JSON.stringify(rfs.map(function(x){ return x.id; })));
-    var optsFac = CXP_FACTURAS.slice().sort(function(a,b){ return String(b.fecha||'').localeCompare(String(a.fecha||'')); }).slice(0, 80).map(function(cf){
-      return '<option value="'+String(cf.id)+'">'+_mEsc((cf.fecha||'')+' · '+(cf.nro_factura||'s/n')+' · '+(cf.prov_nombre||''))+(cf.foto?' 📷':'')+'</option>';
+    var tBase = _retfTokensProv(rfBase.proveedor);
+    var fBaseCore = _retfNormFact(rfBase.factura);
+    var candsFac = CXP_FACTURAS.map(function(cf){
+      var sc = 0;
+      var cfCore = _retfNormFact(cf.nro_factura);
+      if(fBaseCore && cfCore && fBaseCore===cfCore) sc += 100;
+      if(_retfTokensCoinciden(tBase, _retfTokensProv(cf.prov_nombre))) sc += 50;
+      var dd = _retfDiasDiff(rfBase.fecha_emision||rfBase.fecha_firma, cf.fecha);
+      if(dd !== null && dd <= 45) sc += 20;
+      return { cf: cf, sc: sc };
+    }).sort(function(a,b){
+      if(b.sc !== a.sc) return b.sc - a.sc;
+      return String(b.cf.fecha||'').localeCompare(String(a.cf.fecha||''));
+    });
+    var optsFac = candsFac.map(function(o){
+      var cf = o.cf;
+      var star = o.sc >= 50 ? '⭐ ' : '';
+      return '<option value="'+String(cf.id)+'">'+star+_mEsc((cf.fecha||'')+' · '+(cf.nro_factura||'s/n')+' · '+(cf.prov_nombre||''))+(cf.foto?' 📷':'')+'</option>';
     }).join('');
     paneles.push(
       '<div style="display:flex;flex-direction:column;gap:6px">'+
         '<div style="font-size:11px;font-weight:700;color:var(--amber)">🧾 Factura no enlazada aún</div>'+
         '<div style="padding:14px;background:var(--bg3);border:1px dashed rgba(245,158,11,.45);border-radius:8px;font-size:11px">'+
-          '<p style="margin:0 0 8px;color:var(--text2)">Esta retención todavía no está enlazada a una factura de CxP. Si ya la cargaste, enlázala aquí para ver la factura + IVA + ISLR siempre juntos:</p>'+
-          '<select class="fc" id="exp-enlazar-fac" style="margin-bottom:8px;font-size:11px"><option value="">— Seleccionar factura de CxP —</option>'+optsFac+'</select>'+
+          '<p style="margin:0 0 8px;color:var(--text2)">Esta retención todavía no está enlazada a una factura de CxP. Las mejores coincidencias salen arriba (⭐):</p>'+
+          '<select class="fc" id="exp-enlazar-fac" style="margin-bottom:8px;font-size:11px"><option value="">— Seleccionar factura de CxP ('+candsFac.length+') —</option>'+optsFac+'</select>'+
           '<button class="btn btn-g btn-sm" style="width:100%" onclick="_expEnlazarFactura(\''+rfIdsJson+'\',\''+String(rfBase.id).replace(/'/g,"\\'")+'\')">🔗 Enlazar al expediente</button>'+
         '</div>'+
       '</div>'
@@ -46193,14 +46217,16 @@ async function verExpedienteFiscal(opts){
   rfs.forEach(function(item){
     var u = urls[item.id] || '';
     var hLive = (!u && fac) ? _retfGenerarHtmlComprobante(item, fac, sello) : '';
+    if(hLive) htmlMap[item.id] = hLive;
     var colTit = item.tipo==='ISLR' ? '#a78bfa' : 'var(--green)';
+    var rfIdSub = (String(item.id||'').indexOf('SYS-')!==0) ? item.id : '';
     paneles.push(
       '<div style="display:flex;flex-direction:column;gap:6px">'+
-        '<div style="font-size:11px;font-weight:700;color:'+colTit+';display:flex;justify-content:space-between;align-items:center;gap:6px">'+
+        '<div style="font-size:11px;font-weight:700;color:'+colTit+';display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">'+
           '<span>🖋️ Retención '+_mEsc(item.tipo)+' #'+_mEsc(item.numero)+(item.version>1?' (v'+item.version+')':'')+'</span>'+
           '<span style="font-family:var(--m);color:var(--yellow)">Bs '+(Number(item.monto_bs)||0).toLocaleString('es-VE',{minimumFractionDigits:2})+'</span>'+
         '</div>'+
-        _retfRenderVisorDoc(u, item.imagen_path, '📄 Abrir PDF '+item.tipo, '🔍 Abrir '+item.tipo+' completa', 'btn-g', hLive, fac?fac.id:null, item.tipo)+
+        _retfRenderVisorDoc(u, item.imagen_path, '📄 Abrir PDF '+item.tipo, '🔍 Abrir '+item.tipo+' completa', 'btn-g', hLive, fac?fac.id:null, item.tipo, rfIdSub)+
       '</div>'
     );
   });
@@ -46248,9 +46274,8 @@ async function verExpedienteFiscal(opts){
   }
 
   var multi = paneles.length > 1;
-  var minCol = paneles.length >= 3 ? '310px' : '360px';
   var visoresHtml = multi
-    ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax('+minCol+',1fr));gap:12px;align-items:start">'+paneles.join('')+'</div>'
+    ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:12px;align-items:start">'+paneles.join('')+'</div>'
     : paneles[0];
 
   var resumenExp = [];
@@ -46264,8 +46289,17 @@ async function verExpedienteFiscal(opts){
   var emTxt   = (refRf&&refRf.fecha_emision) ? formatFecha(refRf.fecha_emision) : (fac&&fac.fecha ? formatFecha(fac.fecha) : '—');
   var tituloModal = '📎 Expediente Fiscal ('+paneles.length+' '+(paneles.length===1?'doc':'docs')+') · '+factTxt;
 
+  window._EXP_FISCAL_CTX = {
+    fac: fac, rfs: rfs, urls: urls, facImgUrl: facImgUrl, htmlMap: htmlMap,
+    provTxt: provTxt, rifTxt: rifTxt, factTxt: factTxt, ctrlTxt: ctrlTxt, emTxt: emTxt, resumenTxt: resumenExp.join(' + ')
+  };
+  var hayImprimible = Boolean(facImgUrl || Object.keys(urls).length || Object.keys(htmlMap).length);
+  var btnImprExp = hayImprimible
+    ? '<div style="margin-bottom:8px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap"><button class="btn btn-g btn-sm" onclick="_expImprimirCompleto()">🖨️ Imprimir / Guardar Expediente Completo</button></div>'
+    : '';
+
   openModal(tituloModal,
-    '<div style="font-size:12px;margin-bottom:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg3);padding:8px 10px;border-radius:8px">'+
+    '<div style="font-size:12px;margin-bottom:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:6px;background:var(--bg3);padding:8px 10px;border-radius:8px">'+
       '<div><b>Proveedor:</b> '+_mEsc(provTxt)+'</div>'+
       '<div><b>RIF:</b> '+_mEsc(rifTxt)+'</div>'+
       '<div><b>Factura:</b> '+_mEsc(factTxt)+(ctrlTxt?' · Ctrl '+_mEsc(ctrlTxt):'')+(fac?' <span style="color:var(--green);font-weight:700">✅ En CxP</span>':' <span style="color:var(--amber)">⚠️ Falta cargar factura en CxP</span>')+'</div>'+
@@ -46273,10 +46307,134 @@ async function verExpedienteFiscal(opts){
       '<div><b>Fecha:</b> '+emTxt+'</div>'+
       '<div><b>Estado / Origen:</b> '+(refRf?(_mEsc(refRf.estado)+' · '+_mEsc(refRf.origen)):'CxP')+'</div>'+
     '</div>'+
+    btnImprExp+
     visoresHtml+
     verHist,
     multi ? { maxWidth: paneles.length >= 3 ? '1320px' : '1140px' } : null
   );
+}
+
+async function _expSubirFotoFactura(facId, inp){
+  var file = inp && inp.files && inp.files[0];
+  if(!file || !(DB_READY && supabase)) return;
+  try{
+    mostrarToast('⏳ Subiendo soporte de factura…','ok');
+    var esPdf = /\.pdf$/i.test(file.name||'') || file.type==='application/pdf';
+    var blob = file, ext = 'pdf', ctype = 'application/pdf';
+    if(!esPdf && typeof comprimirImagen==='function'){
+      var dataUrl = await comprimirImagen(file, 1500, 0.86);
+      blob = await (await fetch(dataUrl)).blob();
+      ext = 'jpg'; ctype = 'image/jpeg';
+    }
+    var fHoy = (typeof fechaVE==='function'?fechaVE():new Date().toISOString().slice(0,10));
+    var dest = 'factura/'+fHoy+'/'+Date.now()+'_'+Math.random().toString(36).slice(2,7)+'.'+ext;
+    var up = await supabase.storage.from('facturas').upload(dest, blob, { upsert:true, contentType:ctype });
+    if(up && up.error){ mostrarToast('Error subiendo factura: '+up.error.message,'error'); return; }
+    var res = await supabase.from('cxp_facturas').update({ foto: dest }).eq('id', facId).select('id,foto');
+    if((res&&res.error) || !(res&&res.data&&res.data.length)){ mostrarToast('No se pudo guardar en cxp_facturas ('+((res&&res.error&&res.error.message)||'RLS')+')','error'); return; }
+    var fLoc = (CXP_FACTURAS||[]).find(function(x){ return String(x.id)===String(facId); });
+    if(fLoc) fLoc.foto = dest;
+    if(typeof audit==='function') audit('Soporte de factura cargado desde Expediente', 'Factura CxP #'+facId);
+    mostrarToast('✅ Factura cargada en el expediente','exito');
+    if(typeof renderRetenciones==='function') renderRetenciones();
+    if(typeof renderRetencionesFirmadas==='function') renderRetencionesFirmadas();
+    verExpedienteFiscal({ facId: facId });
+  }catch(e){
+    mostrarToast('Error al subir soporte: '+(e&&e.message||e),'error');
+  }
+}
+
+async function _expSubirArchivoRet(rfId, facId, inp){
+  var file = inp && inp.files && inp.files[0];
+  if(!file || !(DB_READY && supabase)) return;
+  var r = (RET_FIRMADAS||[]).find(function(x){ return x.id===rfId; });
+  if(!r) return;
+  try{
+    mostrarToast('⏳ Subiendo comprobante firmado…','ok');
+    var esPdf = /\.pdf$/i.test(file.name||'') || file.type==='application/pdf';
+    var blob = file, ext = 'pdf', ctype = 'application/pdf';
+    if(!esPdf && typeof comprimirImagen==='function'){
+      var dataUrl = await comprimirImagen(file, 1500, 0.86);
+      blob = await (await fetch(dataUrl)).blob();
+      ext = 'jpg'; ctype = 'image/jpeg';
+    }
+    var sub = String(r.fecha_emision||new Date().toISOString().slice(0,10)).slice(0,7);
+    var dest = sub+'/'+r.id+'.'+ext;
+    var up = await supabase.storage.from('retenciones-firmadas').upload(dest, blob, { upsert:true, contentType:ctype });
+    if(up && up.error){ mostrarToast('Error subiendo comprobante: '+up.error.message,'error'); return; }
+    var res = await supabase.from('retenciones_firmadas').update({ imagen_path: dest }).eq('id', r.id).select('id,imagen_path');
+    if((res&&res.error) || !(res&&res.data&&res.data.length)){ mostrarToast('No se pudo actualizar el comprobante ('+((res&&res.error&&res.error.message)||'RLS')+')','error'); return; }
+    r.imagen_path = dest;
+    if(typeof audit==='function') audit('Archivo de retención cargado desde Expediente', r.id);
+    mostrarToast('✅ Comprobante archivado en el expediente','exito');
+    if(typeof renderRetencionesFirmadas==='function') renderRetencionesFirmadas();
+    verExpedienteFiscal(facId ? { facId: facId } : { rfId: r.id });
+  }catch(e){
+    mostrarToast('Error al subir archivo: '+(e&&e.message||e),'error');
+  }
+}
+
+function _expImprimirCompleto(){
+  var ctx = window._EXP_FISCAL_CTX;
+  if(!ctx) return;
+  var esc = function(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
+  var _logoRel = (BTG_CONFIG && BTG_CONFIG.logo) ? BTG_CONFIG.logo : 'logo.png';
+  var _logoAbs = _logoRel;
+  try{ if(typeof location!=='undefined' && !/^https?:|^data:/i.test(_logoRel)) _logoAbs = new URL(_logoRel, location.href).href; }catch(_e){}
+  var pages = [];
+  var retStyles = '';
+  // Carátula compacta + Factura
+  if(ctx.facImgUrl){
+    var esPdfFac = /\.pdf($|\?)/i.test(String((ctx.fac&&ctx.fac.foto)||''));
+    pages.push('<div class="exp-page">'
+      + '<div class="exp-hdr"><img src="'+_logoAbs+'" style="height:30px;background:#fff;border-radius:5px;padding:2px" onerror="this.style.display=\'none\'"><div><b>'+brandNomUp()+' · EXPEDIENTE FISCAL</b><div style="font-size:10px;opacity:.85">'+esc(ctx.provTxt)+' · Factura '+esc(ctx.factTxt)+(ctx.ctrlTxt?' · Ctrl '+esc(ctx.ctrlTxt):'')+' · '+esc(ctx.resumenTxt)+'</div></div></div>'
+      + '<div class="exp-tag">🧾 FACTURA '+esc(ctx.factTxt)+'</div>'
+      + (esPdfFac
+          ? '<div class="exp-note">La factura está archivada en formato PDF. <a href="'+ctx.facImgUrl+'" target="_blank">Abrir PDF de factura</a></div>'
+          : '<div style="text-align:center"><img src="'+ctx.facImgUrl+'" class="exp-img" alt="Factura"></div>')
+      + '</div>');
+  }
+  (ctx.rfs||[]).forEach(function(item){
+    var u = (ctx.urls||{})[item.id] || '';
+    var hLive = (ctx.htmlMap||{})[item.id] || '';
+    if(u){
+      var esPdfR = /\.pdf($|\?)/i.test(String(item.imagen_path||''));
+      pages.push('<div class="exp-page">'
+        + '<div class="exp-tag">🖋️ RETENCIÓN '+esc(item.tipo)+' N° '+esc(item.numero)+' · '+esc(ctx.provTxt)+' · Fact. '+esc(ctx.factTxt)+'</div>'
+        + (esPdfR
+            ? '<div class="exp-note">Esta retención está archivada en formato PDF. <a href="'+u+'" target="_blank">Abrir PDF '+esc(item.tipo)+' #'+esc(item.numero)+'</a></div>'
+            : '<div style="text-align:center"><img src="'+u+'" class="exp-img" alt="'+esc(item.numero)+'"></div>')
+        + '</div>');
+    } else if(hLive){
+      var ms = hLive.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
+      var mbt = hLive.match(/<body([^>]*)>/i);
+      var mbs = mbt ? mbt[1].match(/style="([^"]*)"/i) : null;
+      var mb = hLive.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
+      if(ms && !retStyles) retStyles = ms[1].replace(/(^|[}\s,])body(?=\s*\{)/gi, '$1.exp-ret-root');
+      pages.push('<div class="exp-page"><div class="exp-ret-root" style="'+(mbs?mbs[1]:'')+'">'+(mb?mb[1]:hLive)+'</div></div>');
+    }
+  });
+  if(!pages.length){ alert('No hay documentos imprimibles en este expediente.'); return; }
+  var w = window.open('','_blank');
+  if(!w){ alert('El navegador bloqueó la ventana emergente. Habilítala para imprimir el expediente.'); return; }
+  w.document.write('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Expediente Fiscal '+esc(ctx.factTxt)+'</title><style>'
+    + '@page{size:letter portrait;margin:8mm;}'
+    + 'body{font-family:Arial,Helvetica,sans-serif;margin:0;padding:0;background:#fff;color:#0f172a;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
+    + '.exp-page{page-break-after:always;padding:4mm 2mm}.exp-page:last-child{page-break-after:auto}'
+    + '.exp-hdr{background:linear-gradient(135deg,#0f2544,#1e3a5f);color:#fff;padding:10px 14px;border-radius:6px;border-bottom:3px solid #7dc941;display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px}'
+    + '.exp-tag{font-size:10px;font-weight:700;color:#1e3a5f;border-bottom:1.5px solid #cbd5e1;padding-bottom:3px;margin-bottom:8px;font-family:monospace}'
+    + '.exp-img{max-width:100%;max-height:230mm;object-fit:contain;border:1px solid #e2e8f0;border-radius:4px}'
+    + '.exp-note{padding:24px;border:1px dashed #94a3b8;border-radius:8px;text-align:center;font-size:12px;color:#334155}'
+    + '.no-print{position:sticky;top:0;background:#0f2544;color:#fff;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;z-index:99}'
+    + '@media print{.no-print{display:none!important}}'
+    + retStyles
+    + '</style></head><body>'
+    + '<div class="no-print"><span><b>📎 Expediente Fiscal · Factura '+esc(ctx.factTxt)+'</b> ('+pages.length+' pág.)</span><button onclick="window.print()" style="background:#7dc941;color:#0f2544;border:none;border-radius:6px;padding:6px 14px;font-weight:700;cursor:pointer">🖨️ Imprimir / Guardar PDF</button></div>'
+    + pages.join('')
+    + '<script>window.onload=function(){var imgs=Array.prototype.slice.call(document.images);Promise.all(imgs.map(function(i){return i.complete?Promise.resolve():new Promise(function(r){i.onload=r;i.onerror=r;setTimeout(r,3000);});})).then(function(){setTimeout(function(){window.print();},250);});};<\/script>'
+    + '</body></html>');
+  w.document.close();
+  if(typeof audit==='function') audit('Expediente fiscal impreso', 'Factura '+ctx.factTxt+' · '+ctx.resumenTxt);
 }
 
 async function _expEnlazarFactura(rfIdsEnc, mainRfId){
