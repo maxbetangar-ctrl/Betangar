@@ -16022,7 +16022,7 @@ async function exportNomExcel(){
   await _xlGuardar(wb2,filename);
   audit('Nómina exportada a Excel',periodoTxt);
 }
-function imprimirNomina(){
+async function imprimirNomina(){
   // ⛔ Siempre imprime desde `_ultimaNomina` (fuente única) con formato corporativo Betangar,
   //    nunca raspando el DOM de la pantalla (que metía botones, iconos y montos sin separadores).
   var n=(typeof _ultimaNomina!=='undefined')?_ultimaNomina:null;
@@ -16189,7 +16189,16 @@ function imprimirNomina(){
       + '</tbody></table>';
   }
 
-  // Resumen Consolidado + Firmas
+  var _nomPersonalCnt = (n.choferes||[]).length + (n.ayudantes||[]).length + (n.adm||[]).length + (n.imau||[]).length;
+  var _nomHuella = (typeof _docHuella==='function') ? _docHuella(['nomina', n.fdesde||mes, n.fhasta||sem, _nomPersonalCnt, totGen.toFixed(2), tasa.toFixed(2)].join('|')) : '';
+  var _nomQrCod = (typeof registrarDocVerificacion==='function' && _nomHuella)
+    ? await registrarDocVerificacion('nomina', _nomHuella, 'Relación de Pago de Nómina',
+        (n.fdesde&&n.fhasta)?('Del '+fmtFechaCorta(n.fdesde)+' al '+fmtFechaCorta(n.fhasta)):((mes+' '+sem).trim()||'Nómina Semanal'),
+        { personal: _nomPersonalCnt, tasa_bcv: Math.round(tasa*100)/100, total_usd: totGen, total_bs: totBs })
+    : '';
+  var _nomQrHtml = (_nomQrCod && typeof _docQrBloque==='function') ? _docQrBloque(_nomQrCod, 'Autenticación oficial de nómina', 58) : '';
+
+  // Resumen Consolidado + Firmas + QR de autenticación
   body += '<div style="margin-top:18px;border:1.5px solid #0f2544;border-radius:8px;overflow:hidden;page-break-inside:avoid">'
     + '<div style="background:#0f2544;color:#fff;padding:7px 14px;font-size:10.5px;font-weight:800;letter-spacing:.5px">RESUMEN CONSOLIDADO DE PAGO · TASA BCV '+n2(tasa)+' Bs/$</div>'
     + '<table><tbody>'
@@ -16202,7 +16211,8 @@ function imprimirNomina(){
     + '<div style="margin-top:34px;display:flex;justify-content:space-around;gap:30px;page-break-inside:avoid">'
     +   '<div style="text-align:center;min-width:210px"><div style="border-top:1px solid #0f2544;padding-top:5px;font-size:10px;font-weight:700;color:#0f2544">Elaborado por RRHH</div><div style="font-size:8.5px;color:#64748b">'+brandNomUp()+'</div></div>'
     +   '<div style="text-align:center;min-width:210px"><div style="border-top:1px solid #0f2544;padding-top:5px;font-size:10px;font-weight:700;color:#0f2544">Aprobado por Gerencia</div><div style="font-size:8.5px;color:#64748b">'+brandNomUp()+'</div></div>'
-    + '</div>';
+    + '</div>'
+    + _nomQrHtml;
 
   abrirImpresionPremium('Relación de Pago de Nómina', subtitulo, stats, body);
 }
@@ -16824,6 +16834,65 @@ function _osPieVerificacion(o){
       '<div style="color:#666;line-height:1.4">Escanee el código o entre a '+_mEsc(location.host)+'/verificar.html</div>'+
       '<div style="color:#666;line-height:1.4">Confirme que la orden sigue vigente: una orden <b>cancelada</b> no autoriza ningún trabajo ni ninguna compra.</div>'+
     '</div></div>';
+}
+
+// ── AUTENTICACIÓN QR COMPACTA PARA DOCUMENTOS OFICIALES (Retenciones · Alcaldía · Nómina) ──
+var _DOC_QR_CACHE = {};
+function _docHuella(str){
+  var s = String(str||''), h1 = 0xdeadbeef ^ s.length, h2 = 0x41c6ce57 ^ s.length;
+  for(var i=0; i<s.length; i++){
+    var ch = s.charCodeAt(i);
+    h1 = Math.imul(h1 ^ ch, 2654435761);
+    h2 = Math.imul(h2 ^ ch, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1>>>16), 2246822507) ^ Math.imul(h2 ^ (h2>>>13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2>>>16), 2246822507) ^ Math.imul(h1 ^ (h1>>>13), 3266489909);
+  return ('00000000'+(h2>>>0).toString(16)).slice(-8) + ('00000000'+(h1>>>0).toString(16)).slice(-8);
+}
+function _docQrUrl(cod){
+  var base = (typeof location!=='undefined' && /^https?:/i.test(location.origin||'')) ? location.origin : 'https://betangar.com';
+  return base + '/verificar.html?c=' + encodeURIComponent(cod);
+}
+function _docQrSvg(cod, size){
+  if(!cod) return '';
+  var sz = size || 58;
+  var svg = '';
+  try{ svg = (window.MaxQR && MaxQR.svg(_docQrUrl(cod), { width: sz })) || ''; }catch(e){ svg = ''; }
+  if(svg) svg = svg.replace('<svg', '<svg style="width:100%;height:auto;display:block"');
+  return svg;
+}
+function _docQrBloque(cod, etiqueta, size){
+  if(!cod) return '';
+  var sz = size || 58;
+  var svg = _docQrSvg(cod, sz);
+  var host = (typeof location!=='undefined' && location.host) ? (location.host + '/verificar.html') : 'betangar.com/verificar.html';
+  return '<div style="margin-top:14px;padding-top:8px;border-top:1px dashed #cbd5e1;display:flex;align-items:center;gap:10px;font-size:8.5px;color:#475569;page-break-inside:avoid">'
+    + (svg ? '<div style="width:'+sz+'px;height:'+sz+'px;flex:0 0 '+sz+'px;background:#fff;padding:2px;border:1px solid #cbd5e1;border-radius:4px;overflow:hidden">'+svg+'</div>' : '')
+    + '<div style="line-height:1.35"><div style="font-family:monospace;font-size:11px;font-weight:800;color:#0f2544;letter-spacing:.9px">'+_mEsc(cod)+'</div>'
+    + '<div><b>'+_mEsc(etiqueta||'Verificación de autenticidad')+':</b> escanee el QR o ingrese a '+_mEsc(host)+'</div></div></div>';
+}
+async function registrarDocVerificacion(tipo, huella, titulo, referencia, resumen){
+  if(!tipo || !huella) return '';
+  var ck = tipo + '|' + huella;
+  if(_DOC_QR_CACHE[ck]) return _DOC_QR_CACHE[ck];
+  try{
+    if((!supabase || typeof supabase.rpc!=='function') && typeof initSupabaseClient==='function') initSupabaseClient();
+    if(!supabase || typeof supabase.rpc!=='function') return '';
+    var quien = (typeof SESION!=='undefined' && SESION && (SESION.nombre||SESION.usuario)) || 'oficina';
+    var r = await supabase.rpc('registrar_documento_verificacion', {
+      p_tipo: tipo,
+      p_huella: huella,
+      p_titulo: titulo || tipo,
+      p_referencia: referencia || '',
+      p_resumen: resumen || {},
+      p_emitido_por: quien
+    });
+    if(r && !r.error && r.data){
+      _DOC_QR_CACHE[ck] = String(r.data);
+      return _DOC_QR_CACHE[ck];
+    }
+  }catch(e){ console.warn('qr-verif:', e && e.message); }
+  return '';
 }
 function _osImprimirOrden(o){
   // ⚠️ DONDE LA FIRMA ES OBLIGATORIA, NO SE IMPRIME SIN ELLA. Este papel es el que
@@ -24973,6 +25042,14 @@ function _mostrarModalRetencionPreview(){
   if(!ctx) return;
   var f = ctx.f, prov = ctx.prov, tipo = ctx.tipo, d = ctx.d, numero = ctx.numero;
   var emitida = Boolean(numero);
+  if(emitida && !d.codigo_verificacion && typeof RET_FIRMADAS!=='undefined' && Array.isArray(RET_FIRMADAS)){
+    var rfHit = RET_FIRMADAS.find(function(x){ return x.tipo===tipo && String(x.numero)===String(numero) && x.estado==='vigente' && x.codigo_verificacion; });
+    if(rfHit) d.codigo_verificacion = rfHit.codigo_verificacion;
+  }
+  if(d.codigo_verificacion && typeof _docQrSvg==='function'){
+    d.qr_svg = _docQrSvg(d.codigo_verificacion, 54);
+    d.verificar_host = (typeof location!=='undefined' && location.host) ? (location.host + '/verificar.html') : 'betangar.com/verificar.html';
+  }
   var numVis = emitida ? numero : 'VISTA PREVIA (SIN ASIGNAR)';
   var htmlDoc = (tipo==='ISLR') ? retHtmlISLR(d, numVis) : retHtmlIVA(d, numVis);
   ctx.htmlDoc = htmlDoc;
@@ -25060,7 +25137,11 @@ async function _aprobarEmitirRetencion(){
       creado_por: (typeof SESION!=='undefined'&&SESION&&SESION.nombre)?SESION.nombre:'sistema'
     };
     ctx.rfId = _rfRow.id;
-    await supabase.from('retenciones_firmadas').upsert([_rfRow], { onConflict:'id' });
+    var rfUp = await supabase.from('retenciones_firmadas').upsert([_rfRow], { onConflict:'id' }).select('id,codigo_verificacion').maybeSingle();
+    if(rfUp && rfUp.data && rfUp.data.codigo_verificacion){
+      _rfRow.codigo_verificacion = rfUp.data.codigo_verificacion;
+      d.codigo_verificacion = rfUp.data.codigo_verificacion;
+    }
     if(typeof RET_FIRMADAS!=='undefined' && Array.isArray(RET_FIRMADAS) && !RET_FIRMADAS.some(function(x){ return x.id===_rfRow.id; })){
       RET_FIRMADAS.unshift(_rfRow);
     }
@@ -25094,7 +25175,7 @@ function _cargarHtml2Pdf(){
 
 async function _retGenerarPdfBlob(ctx){
   var h2p = await _cargarHtml2Pdf();
-  var docHtml = String((ctx && ctx.html) || '');
+  var docHtml = String((ctx && (ctx.htmlDoc || ctx.html)) || '');
   var mStyle = docHtml.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
   var mBodyTag = docHtml.match(/<body([^>]*)>/i);
   var mBodyStyle = mBodyTag ? mBodyTag[1].match(/style="([^"]*)"/i) : null;
@@ -39486,9 +39567,12 @@ async function genRelacionCamiones(){
             ? '<div class="rel-cam-inactivas" style="margin-top:5px;padding:3px 8px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:4px;font-size:8px;color:#475569"><b>Unidades sin actividad en la semana:</b> '+esc(S.inactivas.join(', '))+' (0 viajes)</div>'
             : '')
 
-      // ── Firma / Sello Autorizado (con sello húmedo + firma oficial Betangar) ──
-      +   '<div style="margin-top:'+(selloAttr?'56px':'18px')+';display:flex;justify-content:space-between;align-items:flex-end;padding:0 10px">'
-      +     '<div style="font-size:8.5px;color:#5b6472">'+brandNom()+' · RIF '+brandRif()+' · '+brandCiudad()+'<br>Generado: '+gen+'</div>'
+      // ── Firma / Sello Autorizado (con sello húmedo + firma oficial Betangar + slot QR) ──
+      +   '<div style="margin-top:'+(selloAttr?'56px':'18px')+';display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:0 10px">'
+      +     '<div style="display:flex;align-items:flex-end;gap:10px">'
+      +       '<div class="rel-qr-slot" data-sem-idx="'+li+'"></div>'
+      +       '<div style="font-size:8.5px;color:#5b6472">'+brandNom()+' · RIF '+brandRif()+' · '+brandCiudad()+'<br>Generado: '+gen+'</div>'
+      +     '</div>'
       +     '<div style="position:relative;text-align:center;min-width:250px">'
       +       (selloAttr ? '<img src="'+selloAttr+'" alt="Sello y Firma Autorizada" style="position:absolute;left:50%;bottom:20px;transform:translateX(-50%);height:62px;width:auto;pointer-events:none;-webkit-print-color-adjust:exact;print-color-adjust:exact">' : '')
       +       '<div style="border-top:1px solid #0f2544;padding-top:4px;font-size:9.5px;font-weight:700;color:#0f2544">Firma / Sello Autorizado</div>'
@@ -39496,6 +39580,13 @@ async function genRelacionCamiones(){
       +     '</div>'
       +   '</div>'
       + '</div></section>';
+    window._REL_CAM_SEMANAS = window._REL_CAM_SEMANAS || [];
+    if(li === 0) window._REL_CAM_SEMANAS = [];
+    window._REL_CAM_SEMANAS.push({
+      huella: (typeof _docHuella==='function') ? _docHuella(['alcaldia_viajes', L, dom, totV, S.totD.v, S.totN.v, totM.toFixed(2), totProforma.toFixed(2)].join('|')) : '',
+      referencia: 'Del ' + fmtFechaCorta(L) + ' al ' + fmtFechaCorta(dom),
+      resumen: { viajes_total: totV, viajes_diurno: S.totD.v, viajes_nocturno: S.totN.v, subtotal_usd: totM, iva_usd: iva, total_proforma_usd: totProforma }
+    });
   });
 
   if(lunes.length > 1){
@@ -39525,9 +39616,27 @@ async function genRelacionCamiones(){
   }catch(e){}
 }
 
-function printRelacionCamiones(){
+async function printRelacionCamiones(){
   var el = document.getElementById('rel-cam-area');
   if(!el || el.querySelector('[data-vacio]')){ alert('Primero genera la relación'); return; }
+  // Registrar / reusar código QR de verificación por cada semana antes de imprimir (cero basura al previsualizar).
+  var metaList = Array.isArray(window._REL_CAM_SEMANAS) ? window._REL_CAM_SEMANAS : [];
+  if(metaList.length && typeof registrarDocVerificacion==='function'){
+    var slots = el.querySelectorAll('.rel-qr-slot');
+    for(var si=0; si<slots.length; si++){
+      var idx = parseInt(slots[si].getAttribute('data-sem-idx'), 10);
+      var m = metaList[idx];
+      if(!m || !m.huella) continue;
+      var cod = await registrarDocVerificacion('alcaldia_viajes', m.huella, 'Relación de Viajes por Unidad', m.referencia, m.resumen);
+      if(cod){
+        var svg = _docQrSvg(cod, 54);
+        slots[si].innerHTML = '<div style="display:flex;align-items:center;gap:6px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:5px;background:#fff">'
+          + (svg ? '<div style="width:48px;height:48px;flex:0 0 48px;overflow:hidden">'+svg+'</div>' : '')
+          + '<div style="font-size:7px;color:#475569;line-height:1.25"><div style="font-family:monospace;font-size:8.5px;font-weight:800;color:#0f2544">'+_mEsc(cod)+'</div>'
+          + '<div>Verificar autenticidad<br>betangar.com/verificar.html</div></div></div>';
+      }
+    }
+  }
   var css = '*{box-sizing:border-box;margin:0;padding:0}'
     + 'body{font-family:Segoe UI,Arial,sans-serif;background:#fff;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     + '.rel-cam-scroll{overflow:visible!important}#rel-cam-print{min-width:0!important}'
@@ -45762,7 +45871,10 @@ async function imprimirLoteRetenciones(){
           prov_rif: prov.rif || fac.prov_rif || r.rif || '',
           prov_dir: prov.direccion || '',
           agente_nombre: brandNomUp(), agente_rif: brandRif(), agente_dir: brandDir(),
-          logo: _logoAbs, sello: sello
+          logo: _logoAbs, sello: sello,
+          codigo_verificacion: r.codigo_verificacion || '',
+          qr_svg: (r.codigo_verificacion && typeof _docQrSvg==='function') ? _docQrSvg(r.codigo_verificacion, 54) : '',
+          verificar_host: (typeof location!=='undefined' && location.host) ? (location.host + '/verificar.html') : 'betangar.com/verificar.html'
         };
         var fullH = (r.tipo==='ISLR') ? retHtmlISLR(d, r.numero) : retHtmlIVA(d, r.numero);
         var ms = fullH.match(/<style[^>]*>([\s\S]*?)<\/style>/i);

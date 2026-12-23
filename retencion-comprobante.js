@@ -192,6 +192,10 @@ var RET_CSS =
   '.raya{border-top:1.2px solid #334155;width:62%;margin:0 auto 4px}' +
   '.firmas td.sellada{position:relative}' +
   '.sello{position:absolute;left:50%;top:-116px;transform:translateX(-50%);height:128px;width:auto;pointer-events:none}' +
+  '.qr-auth{margin-top:14px;padding-top:8px;border-top:1px dashed #cbd5e1;display:flex;align-items:center;gap:10px;font-size:7.6px;color:#475569;page-break-inside:avoid}' +
+  '.qr-auth .qr-box{width:54px;height:54px;flex:0 0 54px;background:#fff;padding:2px;border:1px solid #cbd5e1;border-radius:4px;overflow:hidden}' +
+  '.qr-auth .qr-box svg{width:100%;height:auto;display:block}' +
+  '.qr-auth .qr-cod{font-family:"Consolas","Courier New",monospace;font-size:10px;font-weight:800;color:#0f2544;letter-spacing:.8px}' +
   '@media print{body{margin:0;padding:0}.sello,.top-bar,.doc-box-hdr,.doc-num,.t th,.ret-col,.total-pill{-webkit-print-color-adjust:exact;print-color-adjust:exact}}';
 
 function _retCorpVars(d) {
@@ -239,6 +243,18 @@ function retCabecera(d, titulo, numero, meta1Lbl, meta1Val, meta3Val, subProv) {
       '<div class="card-row">' + subProv + '</div>' +
     '</div>' +
   '</div>';
+}
+
+function retPieQR(d) {
+  var cod = d && d.codigo_verificacion;
+  var svg = d && d.qr_svg;
+  if (!cod) return '';
+  var host = (d && d.verificar_host) || 'betangar.com/verificar.html';
+  return '<div class="qr-auth">' +
+    (svg ? '<div class="qr-box">' + svg + '</div>' : '') +
+    '<div><div class="qr-cod">' + retEsc(cod) + '</div>' +
+      '<div><b>Verificación de autenticidad:</b> escanee el código QR o ingrese en ' + retEsc(host) + ' para confirmar vigencia y monto oficial.</div>' +
+    '</div></div>';
 }
 
 function retFirmas(izq, der, sello) {
@@ -319,6 +335,7 @@ function retHtmlIVA(d, numero) {
     '<div class="total-pill"><div class="lbl">Total I.V.A. Retenido</div><div class="amt">Bs. ' + retBs(ret) + '</div></div>' +
   '</div>' +
   retFirmas('Agente de Retención (Fecha de Entrega)', 'Sujeto Retenido (Fecha de Recepción)', d.sello) +
+  retPieQR(d) +
   '</body></html>';
 }
 
@@ -376,6 +393,7 @@ function retHtmlISLR(d, numero) {
     '<div class="total-pill"><div class="lbl">Total I.S.L.R. Retenido</div><div class="amt">Bs. ' + retBs(ret) + '</div></div>' +
   '</div>' +
   retFirmas('Firma y Sello<br>Agente de Retención', 'Firma<br>Sujeto Retenido', d.sello) +
+  retPieQR(d) +
   '</body></html>';
 }
 
