@@ -1019,19 +1019,19 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
           <div style="margin-top:6px;border-top:1px solid var(--border);padding-top:6px">NETO A PAGAR AL PROVEEDOR: <b id="fc-neto" style="font-family:var(--m);font-size:13px;color:var(--green)">Bs 0</b></div>
           <div id="fac-preview-btns" style="display:none;gap:6px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px dashed var(--border)"></div>
         </div>
-        <!-- Pago inmediato: factura ≈ pago (negocio chico). Al marcar, salda la deuda y queda en el Historial. -->
+        <!-- Pago inmediato opcional: por defecto se factura y emite retención sin esperar transferencia; BNC carga la referencia sola al conciliar. -->
         <div class="fg" id="fac-pago-wrap" style="background:rgba(125,201,65,.08);border:1px solid rgba(125,201,65,.35);border-radius:8px;padding:8px 10px;margin:2px 0 8px">
           <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:12px;margin:0">
-            <input type="checkbox" id="fac-pagar-ya" checked onchange="calcFac()" style="width:16px;height:16px">
-            <span>💵 Registrar ahora el pago de <b>las órdenes marcadas</b> (quedan <b>SALDADAS</b> y pasan al Historial)</span>
+            <input type="checkbox" id="fac-pagar-ya" onchange="calcFac()" style="width:16px;height:16px">
+            <span>💵 Ya se transfirió / pagó ahora <span style="font-size:10px;color:var(--text3)">(opcional — si lo dejas sin marcar, emites la retención ya y el BNC carga la referencia sola)</span></span>
           </label>
-          <div class="fr2" id="fac-pago-detalle" style="margin-top:6px">
+          <div class="fr2" id="fac-pago-detalle" style="margin-top:6px;display:none">
             <div class="fg" style="margin-bottom:0"><label>Método de pago</label>
               <select class="fc" id="fac-pago-metodo"><option value="bnc">Transferencia BNC (nuestro banco)</option><option value="transferencia">Transferencia otro banco</option><option value="pagomovil">Pago móvil</option><option value="efectivo">Efectivo Bs (no pasa por banco)</option><option value="divisas">Divisas $ (no pasa por banco)</option></select>
             </div>
-            <div class="fg" style="margin-bottom:0"><label>Referencia / Nº</label><input class="fc" id="fac-pago-ref" placeholder="Ref bancaria" style="font-family:var(--m)"></div>
+            <div class="fg" style="margin-bottom:0"><label>Referencia / Nº (opcional)</label><input class="fc" id="fac-pago-ref" placeholder="BNC la carga sola al conciliar" style="font-family:var(--m)"></div>
           </div>
-          <div id="fac-pago-hint" style="font-size:10px;color:var(--text3);margin-top:4px"></div>
+          <div id="fac-pago-hint" style="font-size:10px;color:var(--text3);margin-top:4px">⏳ Quedará lista para transferir · podrás emitir la retención al instante y la referencia se cargará desde el BNC (o manual).</div>
         </div>
         <!-- ══ FOTO DE LA FACTURA (2026-08-18) ═══════════════════════════════════════════════
              Va ACÁ y no en la cuenta por pagar: la CxP se lleva en dólares y nace SIN factura
@@ -1040,11 +1040,11 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
              ⛔ Sube al bucket PRIVADO `facturas`, nunca a `entregas` (que es público): una
              factura trae RIF, montos y nº de control fiscal. ══ -->
         <div class="fg" style="border:1px dashed var(--border);border-radius:8px;padding:8px 10px;margin:2px 0 8px">
-          <label style="font-size:12px;margin:0 0 6px;display:block">📎 Soporte del pago <span style="color:var(--red)">*</span> <span style="color:var(--text3);font-weight:400">— factura, nota de crédito o el recibo que tengas</span></label>
+          <label style="font-size:12px;margin:0 0 6px;display:block">🧾 Foto / PDF de la Factura <span style="color:var(--red)">*</span> <span style="color:var(--text3);font-weight:400">— solo la factura fiscal (no hace falta capture de transferencia)</span></label>
           <input type="file" id="fac-foto" accept="image/*,application/pdf" onchange="facFotoElegida(this)" style="font-size:11px;width:100%">
-          <div id="fac-foto-estado" style="font-size:11px;color:var(--text3);margin-top:4px">Sin soporte todavía. Sin esto no se puede cerrar el pago.</div>
+          <div id="fac-foto-estado" style="font-size:11px;color:var(--text3);margin-top:4px">Sube la foto o PDF de la factura fiscal para emitir la retención.</div>
           <div style="text-align:right;margin-top:6px">
-            <button type="button" class="btn btn-s btn-xs" onclick="facSinSoporte()" style="font-size:10px">Este pago no lleva soporte…</button>
+            <button type="button" class="btn btn-s btn-xs" onclick="facSinSoporte()" style="font-size:10px">Esta factura no lleva foto…</button>
           </div>
           <div id="fac-sin-soporte-box" style="display:none;font-size:11px;color:var(--yellow);background:rgba(255,193,7,.08);border:1px solid rgba(255,193,7,.3);border-radius:6px;padding:6px 8px;margin-top:6px"></div>
         </div>
@@ -1055,7 +1055,12 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
           <div class="st">Libro de Retenciones (Bs)</div>
-          <div style="display:flex;gap:6px;align-items:center">
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+            <select class="fc" id="ret-pago-est" onchange="renderRetenciones()" style="padding:4px 6px;font-size:11px;width:auto">
+              <option value="">Todos los pagos</option>
+              <option value="pendiente">⏳ Por transferir</option>
+              <option value="pagada">✅ Pagadas</option>
+            </select>
             <input type="month" class="fc" id="ret-mes" onchange="renderRetenciones()" style="padding:4px 6px;font-size:11px">
             <button class="btn btn-s btn-xs" onclick="exportRetenciones()">⬇️ Excel</button>
             <!-- ⛔ Esto NO da de alta facturas: les COMPLETA el número de control, que
@@ -1069,7 +1074,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
         <div id="ret-resumen"></div>
       </div>
     </div>
-    <div class="tw"><table><thead><tr><th>Fecha</th><th>Proveedor</th><th>Factura</th><th>Órdenes</th><th>Concepto</th><th>Base Bs</th><th>IVA Bs</th><th>%Ret</th><th>Ret. IVA Bs</th><th>%ISLR</th><th>Ret. ISLR Bs</th><th>Neto Bs</th><th></th></tr></thead><tbody id="tb-ret"></tbody></table></div>
+    <div class="tw"><table><thead><tr><th>Fecha</th><th>Proveedor</th><th>Factura</th><th>Órdenes</th><th>Concepto</th><th>Base Bs</th><th>IVA Bs</th><th>%Ret</th><th>Ret. IVA Bs</th><th>%ISLR</th><th>Ret. ISLR Bs</th><th>Neto Bs</th><th>Pago / Ref</th><th></th></tr></thead><tbody id="tb-ret"></tbody></table></div>
   </div>
   <!-- TAB RETENCIONES FIRMADAS (Historial unificado WhatsApp + Sistema) -->
   <div id="tab-prov-firmadas" style="display:none">
@@ -3660,7 +3665,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261223-1414"></script>
+<script src="app.js?v=20261223-1435"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">
