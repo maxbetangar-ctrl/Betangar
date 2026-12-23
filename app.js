@@ -24494,9 +24494,20 @@ function facSinSoporte(){
 // abre la ventana ANTES del await para que el navegador del teléfono no la bloquee.
 // ⚠️ Recibe el ID de la factura, no la ruta: la ruta lleva barras y no tiene por qué viajar
 //    dentro de un atributo HTML.
-function facVerFotoDe(idFactura){
+async function facVerFotoDe(idFactura){
   var f=(typeof CXP_FACTURAS!=='undefined'?CXP_FACTURAS:[]).find(function(x){return String(x.id)===String(idFactura);});
-  if(!f||!f.foto){ if(typeof mostrarToast==='function')mostrarToast('Esa factura no tiene soporte cargado','error'); return; }
+  if(!f){ if(typeof mostrarToast==='function')mostrarToast('No se encontró la factura','error'); return; }
+  // ⛔ NUNCA MOSTRAR LA FACTURA AISLADA SI TIENE RETENCIONES: abrir el Expediente Fiscal completo (Factura + IVA + ISLR juntos)
+  if(typeof verExpedienteFiscal==='function'){
+    if(!RET_FIRMADAS_CARGADAS && DB_READY && supabase){
+      try{ await cargarRetencionesFirmadas(false); }catch(_e){}
+    }
+    var tieneRets = Boolean(f.comp_iva || f.comp_islr || Number(f.ret_iva_bs||0)>0 || Number(f.ret_islr_bs||0)>0 || (typeof _retfBuscarPorFactura==='function' && _retfBuscarPorFactura(f).length>0));
+    if(tieneRets){
+      return verExpedienteFiscal({ facId: f.id });
+    }
+  }
+  if(!f.foto){ if(typeof mostrarToast==='function')mostrarToast('Esa factura no tiene soporte cargado','error'); return; }
   verFotoPrivada('facturas', f.foto);
 }
 
@@ -24829,7 +24840,7 @@ function renderRetenciones(){
       //    no se puede hacer nada—. Un dato que falta y no se puede cargar no es un pendiente:
       //    es una puerta cerrada. [[norma-arreglar-el-mecanismo-no-el-caso]]
       '<td style="font-family:var(--m);font-size:10px">'+_mEsc(f.nro_factura||'')+
-        (f.foto?' <span onclick="facVerFotoDe(\''+f.id+'\')" title="Ver foto de factura" style="cursor:pointer;color:var(--teal);text-decoration:underline;font-weight:700">📷</span>':'')+
+        (f.foto?' <span onclick="verExpedienteFiscal({facId:\''+f.id+'\'})" title="Ver expediente completo (factura + retenciones)" style="cursor:pointer;color:var(--teal);text-decoration:underline;font-weight:700">📷</span>':'')+
         (String(f.num_control||'').trim()
           ? '<div style="font-size:9px;color:var(--text3)">ctrl '+_mEsc(f.num_control)+'</div>'
           : '<button class="btn btn-xs" style="background:rgba(255,193,7,.15);color:var(--yellow);border:1px solid rgba(255,193,7,.35);margin-top:2px;font-size:9px;padding:1px 5px" '+
@@ -24845,12 +24856,14 @@ function renderRetenciones(){
       '<td style="font-family:var(--m);color:var(--red)">'+_bs2(f.ret_islr_bs)+'</td>'+
       '<td style="font-family:var(--m);font-weight:700;color:var(--green)">'+_bs2(f.neto_bs)+'</td>'+
       '<td style="white-space:nowrap">'+
-        (_retfBuscarPorFactura(f).map(function(rf){
-          var rfEsc = String(rf.id).replace(/'/g,"\\'");
-          return '<button class="btn btn-xs" style="background:rgba(16,185,129,.18);color:var(--green);border:1px solid rgba(16,185,129,.35);margin-right:3px" '+
-            'onclick="verRetencionFirmada(\''+rfEsc+'\')" title="Ver retención '+_mEsc(rf.tipo)+' N° '+_mEsc(rf.numero)+' firmada y archivada">🖋️ '+_mEsc(rf.tipo)+'</button>';
-        }).join(''))+
-        _btnComprobante(f,'IVA')+_btnComprobante(f,'ISLR')+
+        (function(){
+          var rfsF = _retfBuscarPorFactura(f);
+          var nDocs = (f.foto?1:0) + rfsF.length + (f.comp_iva && !rfsF.some(function(x){return x.tipo==='IVA';}) ? 1 : 0) + (f.comp_islr && !rfsF.some(function(x){return x.tipo==='ISLR';}) ? 1 : 0);
+          var btnExp = nDocs > 0
+            ? '<button class="btn btn-xs" style="background:rgba(16,185,129,.18);color:var(--green);border:1px solid rgba(16,185,129,.4);margin-right:3px;font-weight:700" onclick="verExpedienteFiscal({facId:\''+f.id+'\'})" title="Ver juntos la factura y todas sus retenciones (IVA + ISLR)">📎 Expediente'+(nDocs>1?' ('+nDocs+')':'')+'</button>'
+            : '';
+          return btnExp + _btnComprobante(f,'IVA') + _btnComprobante(f,'ISLR');
+        })()+
         '<button class="btn btn-xs" style="background:#fee2e2;color:#991b1b" onclick="borrarFactura(\''+f.id+'\')" title="Borrar">🗑️</button></td>'+
     '</tr>';
   }).join('')||'<tr><td colspan="13" style="text-align:center;color:var(--text3);padding:16px">Sin facturas cargadas en '+mes+'</td></tr>';
@@ -45552,16 +45565,47 @@ function _retfDiasDiff(f1, f2){
   if(!isFinite(t1) || !isFinite(t2)) return null;
   return Math.abs(t1 - t2) / 86400000;
 }
+function _retfLevMax2(a, b){
+  if(a===b) return 0;
+  var la=a.length, lb=b.length;
+  if(Math.abs(la-lb)>2) return 3;
+  var prev=[], cur=[];
+  for(var j=0;j<=lb;j++) prev[j]=j;
+  for(var i=1;i<=la;i++){
+    cur[0]=i;
+    var minRow=cur[0];
+    for(var j2=1;j2<=lb;j2++){
+      var cost=(a.charCodeAt(i-1)===b.charCodeAt(j2-1))?0:1;
+      cur[j2]=Math.min(prev[j2]+1, cur[j2-1]+1, prev[j2-1]+cost);
+      if(cur[j2]<minRow) minRow=cur[j2];
+    }
+    if(minRow>2) return 3;
+    var tmp=prev; prev=cur; cur=tmp;
+  }
+  return prev[lb];
+}
+function _retfTokensCoinciden(tA, tB){
+  if(!tA.length || !tB.length) return false;
+  return tA.some(function(w){
+    return tB.some(function(u){
+      if(w===u) return true;
+      if(w.length>=5 && u.length>=5 && _retfLevMax2(w, u)<=2) return true;
+      return false;
+    });
+  });
+}
 function _retfCoincideFactura(r, f){
   if(!r || !f) return false;
   if(r.cxp_factura_id && String(r.cxp_factura_id)===String(f.id)) return true;
+  if(r.tipo==='IVA' && f.comp_iva && String(f.comp_iva)===String(r.numero)) return true;
+  if(r.tipo==='ISLR' && f.comp_islr && String(f.comp_islr)===String(r.numero)) return true;
   var rf = _retfNormFact(r.factura);
   var ff = _retfNormFact(f.nro_factura||f.factura||f.num_factura||'');
   if(!rf || !ff || rf.length < 3 || rf !== ff) return false;
   // Ventana temporal máxima: ±45 días entre fecha de factura y fecha de emisión/firma de retención
   var dias = _retfDiasDiff(r.fecha_emision||r.fecha_firma, f.fecha);
   if(dias !== null && dias > 45) return false;
-  // Validación obligatoria de proveedor (RIF o palabra distintiva del nombre)
+  // Validación obligatoria de proveedor (RIF o palabra distintiva con tolerancia a 1-2 letras de error, ej. PACINNI vs PACCINI)
   var provs = (typeof PROVEEDORES!=='undefined' && Array.isArray(PROVEEDORES)) ? PROVEEDORES : [];
   var pr = provs.find(function(p){ return String(p.id)===String(f.prov_id)||String(p.nombre||'').toUpperCase()===String(f.prov_nombre||f.prov||'').toUpperCase(); });
   var rRif = _retfNormRif(r.rif);
@@ -45569,8 +45613,7 @@ function _retfCoincideFactura(r, f){
   if(rRif && fRif) return rRif === fRif;
   var tR = _retfTokensProv(r.proveedor);
   var tF = _retfTokensProv((f.prov_nombre||f.prov||'')+' '+(pr?(pr.nombre+' '+(pr.razon_social||'')):''));
-  if(!tR.length || !tF.length) return false;
-  return tR.some(function(w){ return tF.indexOf(w)>=0; });
+  return _retfTokensCoinciden(tR, tF);
 }
 
 function _retfBuscarFacturaCxp(r){
@@ -45765,6 +45808,7 @@ function renderRetencionesFirmadas(){
 
   tb.innerHTML = lista.map(function(r){
     var facCxp = _retfBuscarFacturaCxp(r);
+    var comps = _retfBuscarCompaneras(r, facCxp);
     var enCxp = Boolean(r.cxp_factura_id || facCxp);
     var tieneFotoFac = Boolean(facCxp && facCxp.foto);
     var origLbl = r.origen==='sistema'?'<span class="badge bg">Sistema</span>':(r.origen==='whatsapp'?'<span class="badge bt">WhatsApp</span>':'<span class="badge" style="background:var(--bg3);color:var(--text2)">Histórico</span>');
@@ -45774,9 +45818,12 @@ function renderRetencionesFirmadas(){
     var cerrada = r.periodo && _RET_SENIAT_CERRADAS[r.periodo];
     var idEsc = String(r.id).replace(/'/g,"\\'");
     var montoTxt = (parseFloat(r.monto_bs)||0)>0 ? ('Bs '+Number(r.monto_bs).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2})) : '—';
+    var partesExp = [r.tipo];
+    comps.forEach(function(c){ if(partesExp.indexOf(c.tipo)<0) partesExp.push(c.tipo); });
+    if(enCxp) partesExp.push(tieneFotoFac ? 'Factura 📷' : 'Factura');
     var cxpCell = enCxp
-      ? '<span style="color:var(--green);cursor:pointer;font-weight:600" onclick="verRetencionFirmada(\''+idEsc+'\')" title="'+_mEsc(facCxp?('Enlazada a factura '+(facCxp.nro_factura||'')+(tieneFotoFac?' (con foto en CxP)':'')):'Enlazada a CxP')+'">✅ En CxP'+(tieneFotoFac?' 📷':'')+'</span>'
-      : '<span style="color:var(--amber)">⚠️ Falta CxP</span>';
+      ? '<span style="color:var(--green);cursor:pointer;font-weight:600" onclick="verExpedienteFiscal({rfId:\''+idEsc+'\'})" title="Abrir expediente completo: '+_mEsc(partesExp.join(' + '))+'">📎 '+_mEsc(partesExp.join(' + '))+'</span>'
+      : '<span style="color:var(--amber);cursor:pointer" onclick="verExpedienteFiscal({rfId:\''+idEsc+'\'})" title="Abrir expediente (falta enlazar factura en CxP)">⚠️ Falta CxP'+(comps.length?(' ('+partesExp.join('+')+')'):'')+'</span>';
     return '<tr'+(r.estado!=='vigente'?' style="opacity:.62"':'')+'>'+
       '<td style="font-family:var(--m);font-weight:700;font-size:11px">'+_mEsc(r.numero)+verTag+(r.correlativo_num!=null?'<div style="font-size:9px;color:var(--text3)">#'+r.correlativo_num+'</div>':'')+'</td>'+
       '<td>'+tipoBadge+'</td>'+
@@ -45959,55 +46006,137 @@ async function imprimirLoteRetenciones(){
 
 function _retfBuscarCompaneras(r, fac){
   if(!r) return [];
+  var out = [];
+  var seen = {};
+  seen[r.id] = 1;
+  var add = function(x){ if(x && !seen[x.id]){ seen[x.id]=1; out.push(x); } };
   if(fac){
-    return _retfBuscarPorFactura(fac).filter(function(x){ return x.id !== r.id; });
+    _retfBuscarPorFactura(fac).forEach(add);
   }
   var rf = _retfNormFact(r.factura);
-  if(!rf || rf.length < 3) return [];
+  if(!rf || rf.length < 3) return out;
   var rRif = _retfNormRif(r.rif);
   var tR = _retfTokensProv(r.proveedor);
-  return (RET_FIRMADAS||[]).filter(function(x){
-    if(x.id===r.id || x.estado!=='vigente' || x.tipo===r.tipo) return false;
-    if(_retfNormFact(x.factura)!==rf) return false;
+  (RET_FIRMADAS||[]).forEach(function(x){
+    if(seen[x.id] || x.estado!=='vigente' || x.tipo===r.tipo) return;
+    if(_retfNormFact(x.factura)!==rf) return;
     var dias = _retfDiasDiff(r.fecha_emision||r.fecha_firma, x.fecha_emision||x.fecha_firma);
-    if(dias !== null && dias > 45) return false;
+    if(dias !== null && dias > 45) return;
     var xRif = _retfNormRif(x.rif);
-    if(rRif && xRif) return rRif === xRif;
+    if(rRif && xRif){
+      if(rRif === xRif) add(x);
+      return;
+    }
     var tX = _retfTokensProv(x.proveedor);
-    return tR.length > 0 && tX.length > 0 && tR.some(function(w){ return tX.indexOf(w)>=0; });
+    // Coincidencia de proveedor (exacta o con tolerancia a error de tipeo como PACINNI vs PACCINI)
+    if(_retfTokensCoinciden(tR, tX)){ add(x); return; }
+    // Si una vino sin RIF desde WhatsApp con apodo distinto (ej. GPS vs TRAKER, CONTADORA vs ESCARLI)
+    // pero tiene el mismo N° de factura exacto en una ventana estrecha (±10 días), emparejarla.
+    if(dias !== null && dias <= 10) add(x);
   });
+  return out;
 }
 
-function _retfRenderVisorDoc(url, pathStr, lblBtnPdf, lblBtnImg, btnCls){
-  if(!url) return '<div style="padding:18px;text-align:center;color:var(--text3);border:1px dashed var(--border);border-radius:8px;font-size:11px">Sin archivo adjunto en el repositorio.</div>';
-  var esPdf = /\.pdf($|\?)/i.test(String(pathStr||''));
-  if(esPdf){
-    return '<div style="background:#111;border-radius:8px;padding:6px;border:1px solid var(--border)"><iframe src="'+url+'" style="width:100%;height:54vh;border:none;border-radius:4px;background:#fff"></iframe></div>'+
-      '<div style="display:flex;gap:8px;margin-top:6px"><a class="btn '+btnCls+' btn-sm" style="flex:1;text-align:center;text-decoration:none" href="'+url+'" target="_blank" rel="noopener">'+lblBtnPdf+'</a></div>';
+function _retfGenerarHtmlComprobante(r, fac, sello){
+  if(!fac || !r || typeof retHtmlIVA!=='function' || typeof retHtmlISLR!=='function') return '';
+  try{
+    var prov = (PROVEEDORES||[]).find(function(p){ return String(p.id)===String(fac.prov_id)||String(p.nombre||'').toUpperCase()===String(fac.prov_nombre||'').toUpperCase(); })||{};
+    var _logoRel = (BTG_CONFIG && BTG_CONFIG.logo) ? BTG_CONFIG.logo : 'logo.png';
+    var _logoAbs = _logoRel;
+    try{ if(typeof location!=='undefined' && !/^https?:|^data:/i.test(_logoRel)) _logoAbs = new URL(_logoRel, location.href).href; }catch(_e){}
+    var d = {
+      fecha: fac.fecha || r.fecha_emision,
+      fecha_emision: r.fecha_emision || fac.fecha,
+      fecha_entrega: r.fecha_emision || fac.fecha,
+      nro_factura: fac.nro_factura || r.factura || '',
+      num_control: fac.num_control || r.control || '',
+      base_bs: fac.base_bs || 0,
+      exento_bs: Number(fac.exento_bs||0),
+      compras_sin_credito: Number(fac.exento_bs||0),
+      iva_pct: fac.iva_pct || 16,
+      iva_bs: fac.iva_bs || 0,
+      ret_iva_pct: fac.ret_iva_pct || 75,
+      ret_iva_bs: fac.ret_iva_bs || (r.tipo==='IVA'?(r.monto_bs||0):0),
+      islr_pct: fac.islr_pct || 0,
+      sustraendo_bs: fac.sustraendo_bs || 0,
+      ret_islr_bs: fac.ret_islr_bs || (r.tipo==='ISLR'?(r.monto_bs||0):0),
+      concepto: fac.concepto || 'Servicios',
+      prov_nombre: prov.nombre || fac.prov_nombre || r.proveedor || '',
+      prov_rif: prov.rif || fac.prov_rif || r.rif || '',
+      prov_dir: prov.direccion || '',
+      agente_nombre: brandNomUp(), agente_rif: brandRif(), agente_dir: brandDir(),
+      logo: _logoAbs, sello: sello || '',
+      codigo_verificacion: r.codigo_verificacion || '',
+      qr_svg: (r.codigo_verificacion && typeof _docQrSvg==='function') ? _docQrSvg(r.codigo_verificacion, 54) : '',
+      verificar_host: (typeof location!=='undefined' && location.host) ? (location.host + '/verificar.html') : 'betangar.com/verificar.html'
+    };
+    return (r.tipo==='ISLR') ? retHtmlISLR(d, r.numero) : retHtmlIVA(d, r.numero);
+  }catch(_e){ return ''; }
+}
+
+function _retfRenderVisorDoc(url, pathStr, lblBtnPdf, lblBtnImg, btnCls, htmlLive, facId, tipoRet){
+  if(url){
+    var esPdf = /\.pdf($|\?)/i.test(String(pathStr||''));
+    if(esPdf){
+      return '<div style="background:#111;border-radius:8px;padding:6px;border:1px solid var(--border)"><iframe src="'+url+'" style="width:100%;height:54vh;border:none;border-radius:4px;background:#fff"></iframe></div>'+
+        '<div style="display:flex;gap:8px;margin-top:6px"><a class="btn '+btnCls+' btn-sm" style="flex:1;text-align:center;text-decoration:none" href="'+url+'" target="_blank" rel="noopener">'+lblBtnPdf+'</a></div>';
+    }
+    return '<div style="text-align:center;background:#111;border-radius:8px;padding:8px;border:1px solid var(--border)"><img src="'+url+'" style="max-width:100%;max-height:54vh;border-radius:4px" alt="Documento"></div>'+
+      '<div style="display:flex;gap:8px;margin-top:6px"><a class="btn '+btnCls+' btn-sm" style="flex:1;text-align:center;text-decoration:none" href="'+url+'" target="_blank" rel="noopener">'+lblBtnImg+'</a></div>';
   }
-  return '<div style="text-align:center;background:#111;border-radius:8px;padding:8px;border:1px solid var(--border)"><img src="'+url+'" style="max-width:100%;max-height:54vh;border-radius:4px" alt="Documento"></div>'+
-    '<div style="display:flex;gap:8px;margin-top:6px"><a class="btn '+btnCls+' btn-sm" style="flex:1;text-align:center;text-decoration:none" href="'+url+'" target="_blank" rel="noopener">'+lblBtnImg+'</a></div>';
+  if(htmlLive){
+    var escSrc = htmlLive.replace(/&/g,'&amp;').replace(/"/g,'&quot;');
+    var btnAcc = (facId && tipoRet)
+      ? '<div style="display:flex;gap:8px;margin-top:6px"><button class="btn '+btnCls+' btn-sm" style="flex:1" onclick="emitirComprobanteRet(\''+String(facId).replace(/'/g,"\\'")+'\',\''+tipoRet+'\')">🖨️ Imprimir / Descargar PDF / Enviar WA</button></div>'
+      : '';
+    return '<div style="background:#fff;border-radius:8px;padding:4px;border:1px solid var(--border)"><iframe srcdoc="'+escSrc+'" style="width:100%;height:54vh;border:none;border-radius:4px;background:#fff"></iframe></div>'+btnAcc;
+  }
+  return '<div style="padding:18px;text-align:center;color:var(--text3);border:1px dashed var(--border);border-radius:8px;font-size:11px">Sin archivo adjunto en el repositorio.<br><span style="font-size:10px">Puedes subir el PDF o imagen desde ✏️ en Retenciones Firmadas.</span></div>';
 }
 
-async function verRetencionFirmada(id){
-  var r = (RET_FIRMADAS||[]).find(function(x){ return x.id===id; });
-  if(!r){ alert('No se encontró el comprobante.'); return; }
-  var versiones = (RET_FIRMADAS||[]).filter(function(x){ return x.tipo===r.tipo && x.numero===r.numero; }).sort(function(a,b){ return b.version-a.version; });
-  var fac = _retfBuscarFacturaCxp(r);
-  var companeras = _retfBuscarCompaneras(r, fac);
-  var imgUrl = '', facImgUrl = '';
-  var compUrls = {};
+async function verExpedienteFiscal(opts){
+  opts = opts || {};
+  if(!RET_FIRMADAS_CARGADAS && DB_READY && supabase){
+    try{ await cargarRetencionesFirmadas(false); }catch(_e){}
+  }
+  var r = opts.rfId ? (RET_FIRMADAS||[]).find(function(x){ return x.id===opts.rfId; }) : null;
+  var fac = opts.facId ? (CXP_FACTURAS||[]).find(function(x){ return String(x.id)===String(opts.facId); }) : null;
+  if(r && !fac) fac = _retfBuscarFacturaCxp(r);
+
+  // Reunir TODAS las retenciones vigentes asociadas (IVA + ISLR)
+  var rfs = [];
+  var seenRf = {};
+  var pushRf = function(x){ if(x && !seenRf[x.id]){ seenRf[x.id]=1; rfs.push(x); } };
+  if(r) pushRf(r);
+  if(fac) _retfBuscarPorFactura(fac).forEach(pushRf);
+  if(r) _retfBuscarCompaneras(r, fac).forEach(pushRf);
+  // Si alguna retención encontrada tiene compañera que aún no entró, agregarla también
+  rfs.slice().forEach(function(item){
+    _retfBuscarCompaneras(item, fac).forEach(pushRf);
+  });
+
+  // Si la factura tiene comp_iva o comp_islr emitido en sistema y no figuraba en rfs, sintetizarla para mostrarla
+  if(fac && fac.comp_iva && !rfs.some(function(x){ return x.tipo==='IVA'; })){
+    pushRf({ id:'SYS-IVA-'+fac.comp_iva, tipo:'IVA', numero:String(fac.comp_iva), fecha_emision:fac.comp_iva_fecha||fac.fecha, proveedor:fac.prov_nombre, factura:fac.nro_factura, control:fac.num_control, monto_bs:fac.ret_iva_bs||0, estado:'vigente', version:1, origen:'sistema', imagen_path:null });
+  }
+  if(fac && fac.comp_islr && !rfs.some(function(x){ return x.tipo==='ISLR'; })){
+    pushRf({ id:'SYS-ISLR-'+fac.comp_islr, tipo:'ISLR', numero:String(fac.comp_islr), fecha_emision:fac.comp_islr_fecha||fac.fecha, proveedor:fac.prov_nombre, factura:fac.nro_factura, control:fac.num_control, monto_bs:fac.ret_islr_bs||0, estado:'vigente', version:1, origen:'sistema', imagen_path:null });
+  }
+
+  if(!r && !fac && !rfs.length){ alert('No se encontraron documentos para mostrar.'); return; }
+  // Ordenar retenciones: IVA primero, luego ISLR
+  rfs.sort(function(a,b){ return (a.tipo==='IVA'?0:1) - (b.tipo==='IVA'?0:1); });
+
+  var urls = {};
+  var facImgUrl = '';
+  var sello = '';
+  var necesitaHtml = fac && rfs.some(function(x){ return !x.imagen_path; });
   if(DB_READY && supabase){
     var tasks = [];
-    if(r.imagen_path){
-      tasks.push(supabase.storage.from('retenciones-firmadas').createSignedUrl(r.imagen_path, 600).then(function(sr){
-        if(sr && !sr.error && sr.data && sr.data.signedUrl) imgUrl = sr.data.signedUrl;
-      }).catch(function(){}));
-    }
-    companeras.forEach(function(c){
-      if(c.imagen_path){
-        tasks.push(supabase.storage.from('retenciones-firmadas').createSignedUrl(c.imagen_path, 600).then(function(sr){
-          if(sr && !sr.error && sr.data && sr.data.signedUrl) compUrls[c.id] = sr.data.signedUrl;
+    rfs.forEach(function(x){
+      if(x.imagen_path){
+        tasks.push(supabase.storage.from('retenciones-firmadas').createSignedUrl(x.imagen_path, 600).then(function(sr){
+          if(sr && !sr.error && sr.data && sr.data.signedUrl) urls[x.id] = sr.data.signedUrl;
         }).catch(function(){}));
       }
     });
@@ -46020,86 +46149,158 @@ async function verRetencionFirmada(id){
         }).catch(function(){}));
       }
     }
+    if(necesitaHtml && typeof retTraerSello==='function'){
+      tasks.push(retTraerSello().then(function(s){ sello = s || ''; }).catch(function(){}));
+    }
     if(tasks.length) await Promise.all(tasks);
   }
-  var verHist = versiones.length > 1 ? (
-    '<div style="margin-top:10px;padding:8px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;font-size:11px">'+
-    '<div style="font-weight:700;margin-bottom:4px">📚 Historial de versiones ('+versiones.length+')</div>'+
-    versiones.map(function(v){
-      var vEsc = String(v.id).replace(/'/g,"\\'");
-      return '<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid var(--border)">'+
-        '<span><b>v'+v.version+'</b> · '+_mEsc(v.estado)+(v.motivo_cambio?' · <i style="color:var(--text3)">'+_mEsc(v.motivo_cambio)+'</i>':'')+'</span>'+
-        (v.id!==r.id?'<button class="btn btn-s btn-xs" onclick="verRetencionFirmada(\''+vEsc+'\')">Ver v'+v.version+'</button>':'<span style="color:var(--green);font-weight:700">Viendo</span>')+
-      '</div>';
-    }).join('')+'</div>'
-  ) : '';
 
   var paneles = [];
-  paneles.push(
-    '<div style="display:flex;flex-direction:column;gap:6px">'+
-      '<div style="font-size:11px;font-weight:700;color:var(--green);display:flex;justify-content:space-between;align-items:center">'+
-        '<span>🖋️ Retención '+_mEsc(r.tipo)+' #'+_mEsc(r.numero)+'</span>'+
-        '<span style="font-family:var(--m);color:var(--yellow)">Bs '+(Number(r.monto_bs)||0).toLocaleString('es-VE',{minimumFractionDigits:2})+'</span>'+
-      '</div>'+
-      _retfRenderVisorDoc(imgUrl, r.imagen_path, '📄 Abrir PDF '+r.tipo, '🔍 Abrir '+r.tipo+' completa', 'btn-g')+
-    '</div>'
-  );
 
-  companeras.forEach(function(c){
-    paneles.push(
-      '<div style="display:flex;flex-direction:column;gap:6px">'+
-        '<div style="font-size:11px;font-weight:700;color:#a78bfa;display:flex;justify-content:space-between;align-items:center">'+
-          '<span>🖋️ Retención '+_mEsc(c.tipo)+' #'+_mEsc(c.numero)+'</span>'+
-          '<span style="font-family:var(--m);color:var(--yellow)">Bs '+(Number(c.monto_bs)||0).toLocaleString('es-VE',{minimumFractionDigits:2})+'</span>'+
-        '</div>'+
-        _retfRenderVisorDoc(compUrls[c.id]||'', c.imagen_path, '📄 Abrir PDF '+c.tipo, '🔍 Abrir '+c.tipo+' completa', 'btn-g')+
-      '</div>'
-    );
-  });
-
+  // 1) Panel de Factura (siempre primero: si existe en CxP muestra su foto/PDF; si falta enlazar, permite enlazarla en 1 clic)
   if(fac){
     var facVisor = facImgUrl
       ? _retfRenderVisorDoc(facImgUrl, fac.foto, '🧾 Abrir PDF de factura', '🧾 Abrir foto de factura', 'btn-s')
-      : '<div style="padding:14px;text-align:center;color:var(--text3);border:1px dashed var(--border);border-radius:8px;font-size:11px">Factura registrada en CxP sin foto adjunta.</div>';
+      : '<div style="padding:18px;text-align:center;color:var(--text3);border:1px dashed var(--border);border-radius:8px;font-size:11px">Factura registrada en CxP sin foto adjunta.</div>';
     paneles.push(
       '<div style="display:flex;flex-direction:column;gap:6px">'+
-        '<div style="font-size:11px;font-weight:700;color:var(--teal);display:flex;justify-content:space-between;align-items:center">'+
-          '<span>🧾 Factura enlazada en CxP ('+_mEsc(fac.nro_factura||'s/n')+')</span>'+
+        '<div style="font-size:11px;font-weight:700;color:var(--teal);display:flex;justify-content:space-between;align-items:center;gap:6px">'+
+          '<span>🧾 Factura '+_mEsc(fac.nro_factura||'s/n')+'</span>'+
           '<span style="font-family:var(--m);color:var(--text2);font-weight:400">'+(fac.fecha?formatFecha(fac.fecha):'')+' · Neto Bs '+_bs2(fac.neto_bs)+'</span>'+
         '</div>'+
         facVisor+
       '</div>'
     );
+  } else if(rfs.length && typeof CXP_FACTURAS!=='undefined' && Array.isArray(CXP_FACTURAS) && CXP_FACTURAS.length){
+    var rfBase = r || rfs[0];
+    var rfIdsJson = encodeURIComponent(JSON.stringify(rfs.map(function(x){ return x.id; })));
+    var optsFac = CXP_FACTURAS.slice().sort(function(a,b){ return String(b.fecha||'').localeCompare(String(a.fecha||'')); }).slice(0, 80).map(function(cf){
+      return '<option value="'+String(cf.id)+'">'+_mEsc((cf.fecha||'')+' · '+(cf.nro_factura||'s/n')+' · '+(cf.prov_nombre||''))+(cf.foto?' 📷':'')+'</option>';
+    }).join('');
+    paneles.push(
+      '<div style="display:flex;flex-direction:column;gap:6px">'+
+        '<div style="font-size:11px;font-weight:700;color:var(--amber)">🧾 Factura no enlazada aún</div>'+
+        '<div style="padding:14px;background:var(--bg3);border:1px dashed rgba(245,158,11,.45);border-radius:8px;font-size:11px">'+
+          '<p style="margin:0 0 8px;color:var(--text2)">Esta retención todavía no está enlazada a una factura de CxP. Si ya la cargaste, enlázala aquí para ver la factura + IVA + ISLR siempre juntos:</p>'+
+          '<select class="fc" id="exp-enlazar-fac" style="margin-bottom:8px;font-size:11px"><option value="">— Seleccionar factura de CxP —</option>'+optsFac+'</select>'+
+          '<button class="btn btn-g btn-sm" style="width:100%" onclick="_expEnlazarFactura(\''+rfIdsJson+'\',\''+String(rfBase.id).replace(/'/g,"\\'")+'\')">🔗 Enlazar al expediente</button>'+
+        '</div>'+
+      '</div>'
+    );
+  }
+
+  // 2) Paneles de Retenciones (IVA y/o ISLR)
+  rfs.forEach(function(item){
+    var u = urls[item.id] || '';
+    var hLive = (!u && fac) ? _retfGenerarHtmlComprobante(item, fac, sello) : '';
+    var colTit = item.tipo==='ISLR' ? '#a78bfa' : 'var(--green)';
+    paneles.push(
+      '<div style="display:flex;flex-direction:column;gap:6px">'+
+        '<div style="font-size:11px;font-weight:700;color:'+colTit+';display:flex;justify-content:space-between;align-items:center;gap:6px">'+
+          '<span>🖋️ Retención '+_mEsc(item.tipo)+' #'+_mEsc(item.numero)+(item.version>1?' (v'+item.version+')':'')+'</span>'+
+          '<span style="font-family:var(--m);color:var(--yellow)">Bs '+(Number(item.monto_bs)||0).toLocaleString('es-VE',{minimumFractionDigits:2})+'</span>'+
+        '</div>'+
+        _retfRenderVisorDoc(u, item.imagen_path, '📄 Abrir PDF '+item.tipo, '🔍 Abrir '+item.tipo+' completa', 'btn-g', hLive, fac?fac.id:null, item.tipo)+
+      '</div>'
+    );
+  });
+
+  // 3) Si la factura en CxP tiene retención IVA o ISLR calculada pero aún SIN comprobante emitido/archivado, mostrar aviso accionable
+  if(fac && Number(fac.ret_iva_bs||0)>0 && !rfs.some(function(x){ return x.tipo==='IVA'; })){
+    paneles.push(
+      '<div style="display:flex;flex-direction:column;gap:6px">'+
+        '<div style="font-size:11px;font-weight:700;color:var(--amber)">⚠️ Retención IVA pendiente (Bs '+_bs2(fac.ret_iva_bs)+')</div>'+
+        '<div style="padding:18px;text-align:center;color:var(--text2);border:1px dashed rgba(245,158,11,.45);border-radius:8px;font-size:11px">'+
+          'Esta factura tiene retención de IVA calculada pero todavía no tiene comprobante emitido ni archivado.<br><br>'+
+          '<button class="btn btn-g btn-sm" onclick="emitirComprobanteRet(\''+String(fac.id).replace(/'/g,"\\'")+'\',\'IVA\')">🖋️ Emitir Retención IVA ahora</button>'+
+        '</div>'+
+      '</div>'
+    );
+  }
+  if(fac && Number(fac.ret_islr_bs||0)>0 && !rfs.some(function(x){ return x.tipo==='ISLR'; })){
+    paneles.push(
+      '<div style="display:flex;flex-direction:column;gap:6px">'+
+        '<div style="font-size:11px;font-weight:700;color:var(--amber)">⚠️ Retención ISLR pendiente (Bs '+_bs2(fac.ret_islr_bs)+')</div>'+
+        '<div style="padding:18px;text-align:center;color:var(--text2);border:1px dashed rgba(245,158,11,.45);border-radius:8px;font-size:11px">'+
+          'Esta factura tiene retención de ISLR calculada pero todavía no tiene comprobante emitido ni archivado.<br><br>'+
+          '<button class="btn btn-g btn-sm" onclick="emitirComprobanteRet(\''+String(fac.id).replace(/'/g,"\\'")+'\',\'ISLR\')">🖋️ Emitir Retención ISLR ahora</button>'+
+        '</div>'+
+      '</div>'
+    );
+  }
+
+  // Historial de versiones si se abrió desde una retención específica con múltiples versiones
+  var verHist = '';
+  var refRf = r || rfs[0] || null;
+  if(refRf){
+    var versiones = (RET_FIRMADAS||[]).filter(function(x){ return x.tipo===refRf.tipo && x.numero===refRf.numero; }).sort(function(a,b){ return b.version-a.version; });
+    if(versiones.length > 1){
+      verHist = '<div style="margin-top:10px;padding:8px 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;font-size:11px">'+
+        '<div style="font-weight:700;margin-bottom:4px">📚 Historial de versiones de '+_mEsc(refRf.tipo)+' #'+_mEsc(refRf.numero)+' ('+versiones.length+')</div>'+
+        versiones.map(function(v){
+          var vEsc = String(v.id).replace(/'/g,"\\'");
+          return '<div style="display:flex;justify-content:space-between;align-items:center;padding:3px 0;border-bottom:1px solid var(--border)">'+
+            '<span><b>v'+v.version+'</b> · '+_mEsc(v.estado)+(v.motivo_cambio?' · <i style="color:var(--text3)">'+_mEsc(v.motivo_cambio)+'</i>':'')+'</span>'+
+            (v.id!==refRf.id?'<button class="btn btn-s btn-xs" onclick="verRetencionFirmada(\''+vEsc+'\')">Ver v'+v.version+'</button>':'<span style="color:var(--green);font-weight:700">Viendo</span>')+
+          '</div>';
+        }).join('')+'</div>';
+    }
   }
 
   var multi = paneles.length > 1;
-  var minCol = paneles.length >= 3 ? '320px' : '360px';
+  var minCol = paneles.length >= 3 ? '310px' : '360px';
   var visoresHtml = multi
     ? '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax('+minCol+',1fr));gap:12px;align-items:start">'+paneles.join('')+'</div>'
     : paneles[0];
 
   var resumenExp = [];
-  resumenExp.push(r.tipo+' #'+r.numero);
-  companeras.forEach(function(c){ resumenExp.push(c.tipo+' #'+c.numero); });
   if(fac) resumenExp.push('Factura '+(fac.nro_factura||'CxP'));
+  rfs.forEach(function(item){ resumenExp.push(item.tipo+' #'+item.numero); });
 
-  var tituloModal = multi
-    ? ('📎 Expediente Fiscal ('+paneles.length+' docs) · '+(r.factura||r.numero))
-    : ('🖋️ Retención '+r.tipo+' N° '+r.numero+' (v'+r.version+')');
+  var provTxt = (fac&&fac.prov_nombre) || (refRf&&refRf.proveedor) || '—';
+  var rifTxt  = (refRf&&refRf.rif) || (fac&&fac.prov_rif) || '—';
+  var factTxt = (fac&&fac.nro_factura) || (refRf&&refRf.factura) || '—';
+  var ctrlTxt = (fac&&fac.num_control) || (refRf&&refRf.control) || '';
+  var emTxt   = (refRf&&refRf.fecha_emision) ? formatFecha(refRf.fecha_emision) : (fac&&fac.fecha ? formatFecha(fac.fecha) : '—');
+  var tituloModal = '📎 Expediente Fiscal ('+paneles.length+' '+(paneles.length===1?'doc':'docs')+') · '+factTxt;
 
   openModal(tituloModal,
     '<div style="font-size:12px;margin-bottom:8px;display:grid;grid-template-columns:1fr 1fr;gap:6px;background:var(--bg3);padding:8px 10px;border-radius:8px">'+
-      '<div><b>Proveedor:</b> '+_mEsc(r.proveedor||'—')+'</div>'+
-      '<div><b>RIF:</b> '+_mEsc(r.rif||'—')+'</div>'+
-      '<div><b>Factura:</b> '+_mEsc(r.factura||'—')+(r.control?' · Ctrl '+_mEsc(r.control):'')+(fac?' <span style="color:var(--green);font-weight:700">✅ En CxP</span>':'')+'</div>'+
-      '<div><b>Documentos en expediente:</b> '+_mEsc(resumenExp.join(' + '))+'</div>'+
-      '<div><b>Emisión:</b> '+(r.fecha_emision?formatFecha(r.fecha_emision):'—')+'</div>'+
-      '<div><b>Estado / Origen:</b> '+_mEsc(r.estado)+' · '+_mEsc(r.origen)+'</div>'+
+      '<div><b>Proveedor:</b> '+_mEsc(provTxt)+'</div>'+
+      '<div><b>RIF:</b> '+_mEsc(rifTxt)+'</div>'+
+      '<div><b>Factura:</b> '+_mEsc(factTxt)+(ctrlTxt?' · Ctrl '+_mEsc(ctrlTxt):'')+(fac?' <span style="color:var(--green);font-weight:700">✅ En CxP</span>':' <span style="color:var(--amber)">⚠️ Falta cargar factura en CxP</span>')+'</div>'+
+      '<div><b>Documentos juntos:</b> '+_mEsc(resumenExp.join(' + ')||'—')+'</div>'+
+      '<div><b>Fecha:</b> '+emTxt+'</div>'+
+      '<div><b>Estado / Origen:</b> '+(refRf?(_mEsc(refRf.estado)+' · '+_mEsc(refRf.origen)):'CxP')+'</div>'+
     '</div>'+
     visoresHtml+
     verHist,
-    multi ? { maxWidth: paneles.length >= 3 ? '1260px' : '1120px' } : null
+    multi ? { maxWidth: paneles.length >= 3 ? '1320px' : '1140px' } : null
   );
+}
+
+async function _expEnlazarFactura(rfIdsEnc, mainRfId){
+  var facId = gv('exp-enlazar-fac');
+  if(!facId){ alert('Selecciona primero la factura de CxP.'); return; }
+  var ids = [];
+  try{ ids = JSON.parse(decodeURIComponent(rfIdsEnc)); }catch(_e){ ids = [mainRfId]; }
+  ids = ids.filter(function(x){ return x && String(x).indexOf('SYS-')!==0; });
+  if(!ids.length || !(DB_READY && supabase)) return;
+  var res = await supabase.from('retenciones_firmadas').update({ cxp_factura_id: String(facId) }).in('id', ids).select('id');
+  if(res && res.error){ mostrarToast('No se pudo enlazar: '+res.error.message,'error'); return; }
+  ids.forEach(function(id){
+    var loc = (RET_FIRMADAS||[]).find(function(x){ return x.id===id; });
+    if(loc) loc.cxp_factura_id = String(facId);
+  });
+  if(typeof audit==='function') audit('Expediente fiscal enlazado', ids.join(', ')+' → factura CxP #'+facId);
+  if(typeof mostrarToast==='function') mostrarToast('✅ Expediente enlazado con factura CxP','exito');
+  if(typeof renderRetenciones==='function') renderRetenciones();
+  if(typeof renderRetencionesFirmadas==='function') renderRetencionesFirmadas();
+  verExpedienteFiscal({ facId: facId });
+}
+
+async function verRetencionFirmada(id){
+  return verExpedienteFiscal({ rfId: id });
 }
 
 function abrirCorreccionRetencionFirmada(id){
