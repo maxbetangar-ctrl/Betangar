@@ -1104,6 +1104,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
         <input class="fc" id="retf-nums" oninput="renderRetencionesFirmadas()" placeholder="N° (ej: 531 · 531, 543 · 531-540)" style="width:205px;font-size:11px;padding:5px 8px" title="Filtrar por uno, varios números separados por coma o rangos con guion">
         <input class="fc" id="retf-q" oninput="renderRetencionesFirmadas()" placeholder="Buscar proveedor, RIF o factura…" style="flex:1;min-width:160px;font-size:11px;padding:5px 9px">
         <button class="btn btn-g btn-xs" id="btn-retf-lote" onclick="imprimirLoteRetenciones()" title="Imprimir o guardar en un solo PDF todo el lote filtrado para el libro del contador">🖨️ Imprimir Lote</button>
+        <button class="btn btn-s btn-xs" onclick="sv('retf-tipo','');sv('retf-origen','');sv('retf-estado','vigente');sv('retf-mes','');sv('retf-des','');sv('retf-hta','');sv('retf-nums','');sv('retf-q','');renderRetencionesFirmadas()" title="Limpiar filtros">✕ Limpiar</button>
         <button class="btn btn-s btn-xs" onclick="cargarRetencionesFirmadas(true)">↻ Actualizar</button>
       </div>
       <div id="retf-alertas" style="margin-top:8px"></div>
@@ -3654,7 +3655,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261222-2004"></script>
+<script src="app.js?v=20261222-2118"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">
