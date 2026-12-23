@@ -5470,6 +5470,8 @@ function _acRender(){
       if(!lista.length){
         if(gr.k==='plata'){
           html+='<div style="padding:7px 10px;margin-bottom:6px;border-left:3px solid var(--green);background:var(--bg3);border-radius:0 8px 8px 0;font-size:11px;color:var(--green2)">✅ <b>Plata que no se explica:</b> 0 casos pendientes.</div>';
+        } else if(gr.k==='ck'){
+          html+='<div style="padding:7px 10px;margin-bottom:6px;border-left:3px solid var(--green);background:var(--bg3);border-radius:0 8px 8px 0;font-size:11px;color:var(--green2)">✅ <b>Checklists sin cerrar:</b> 0 pendientes en el período.</div>';
         }
         return;
       }
@@ -15413,24 +15415,31 @@ function abrirModalGuardarNominaHist(){
     return '<option value="'+s.lunes+'"'+(s.lunes===selLun?' selected':'')+'>'+_mEsc(s.label+' ('+s.periodo+') · '+s.planillas+' planillas'+tag)+'</option>';
   }).join('');
   openModal('💾 Guardar semana en Historial de Nómina',
-    '<div style="font-size:11px;color:var(--text2);margin-bottom:10px">Selecciona la semana y confirma la tasa Bs/$ con la que se pagó (o se va a pagar). Al guardar se actualiza el Gasto Acumulado.</div>'+
-    '<div class="fg"><label>Semana a guardar</label><select class="fc" id="nmh-sel-sem" onchange="_nmHistPreviewModal()">'+opts+'</select></div>'+
-    '<div class="fg"><label>Tasa Bs/$ de esa semana</label><input class="fc" type="number" step="0.01" id="nmh-sel-tasa" value="'+(tasaDef?tasaDef.toFixed(2):'')+'" oninput="_nmHistPreviewModal()" style="font-family:var(--m)" placeholder="Ej: 948.97"></div>'+
+    '<div style="font-size:11px;color:var(--text2);margin-bottom:10px">Selecciona la semana y confirma la tasa Bs/$ con la que se pagó (o se va a pagar). Al guardar se actualiza el Gasto Acumulado y el detalle en Bs de cada trabajador.</div>'+
+    '<div class="fg"><label>Semana a guardar</label><select class="fc" id="nmh-sel-sem" onchange="_nmHistPreviewModal(true)">'+opts+'</select></div>'+
+    '<div class="fg"><label>Tasa Bs/$ de esa semana</label><input class="fc" type="number" step="0.01" id="nmh-sel-tasa" value="'+(tasaDef?tasaDef.toFixed(2):'')+'" oninput="_nmHistPreviewModal(false)" style="font-family:var(--m)" placeholder="Ej: 948.97"></div>'+
     '<div id="nmh-sel-prev" style="background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:11px;margin-bottom:10px">Calculando resumen…</div>'+
     '<button class="btn btn-g" style="width:100%" onclick="_nmHistConfirmarModal()">💾 Guardar semana seleccionada en historial</button>'
   );
-  _nmHistPreviewModal();
+  _nmHistPreviewModal(true);
 }
 
-function _nmHistPreviewModal(){
+function _nmHistCargarSemanaSilencioso(lun){
+  if(!lun) return;
+  try{
+    var d=new Date(lun+'T12:00:00'); var dom=new Date(d); dom.setDate(dom.getDate()+6);
+    sv('nm-mes',''); sv('nm-sem',''); sv('nm-des',lun); sv('nm-hta',_isoLocal(dom));
+    if(typeof recalcNom==='function') recalcNom();
+    else if(typeof calcNom==='function') calcNom();
+  }catch(_e){}
+}
+
+function _nmHistPreviewModal(cambioSemana){
   var lun = gv('nmh-sel-sem');
   var tasa = parseFloat(gv('nmh-sel-tasa')) || 0;
   var box = g('nmh-sel-prev');
   if(!lun || !box) return;
-  try{
-    if(typeof irASemanaNomina==='function') irASemanaNomina(lun);
-    if(tasa > 0 && g('nm-tasa')){ sv('nm-tasa', tasa); if(typeof calcNom==='function') calcNom(); }
-  }catch(_e){}
+  if(cambioSemana) _nmHistCargarSemanaSilencioso(lun);
   var n = _ultimaNomina;
   if(!n){ box.innerHTML='<span style="color:var(--amber)">Sin cálculo disponible para esa semana.</span>'; return; }
   var totUsd = Math.round(((n.totCh||0)+(n.totAy||0)+(n.totAdm||0)+(n.totImau||0)+(n.totExtras||0))*100)/100;
@@ -15448,10 +15457,18 @@ async function _nmHistConfirmarModal(){
   var tasa = parseFloat(gv('nmh-sel-tasa')) || 0;
   if(!lun){ alert('Selecciona una semana.'); return; }
   if(!(tasa > 0)){ alert('Indica la tasa Bs/$ de la semana para guardar los bolívares correctamente.'); return; }
-  if(typeof irASemanaNomina==='function') irASemanaNomina(lun);
-  if(g('nm-tasa')) sv('nm-tasa', tasa);
-  if(typeof calcNom==='function') calcNom();
-  if(_ultimaNomina){ _ultimaNomina.tasa = tasa; _ultimaNomina.totBs = Math.round(((_ultimaNomina.totCh||0)+(_ultimaNomina.totAy||0)+(_ultimaNomina.totAdm||0)+(_ultimaNomina.totImau||0)+(_ultimaNomina.totExtras||0)) * tasa * 100)/100; }
+  _nmHistCargarSemanaSilencioso(lun);
+  if(_ultimaNomina){
+    _ultimaNomina.tasa = tasa;
+    var totUsd = ((_ultimaNomina.totCh||0)+(_ultimaNomina.totAy||0)+(_ultimaNomina.totAdm||0)+(_ultimaNomina.totImau||0)+(_ultimaNomina.totExtras||0));
+    _ultimaNomina.totBs = Math.round(totUsd * tasa * 100)/100;
+    // Recalcular Bs por persona para que el detalle cuadre exacto con la tasa elegida
+    ['choferes','ayudantes','imau','adm','extras'].forEach(function(k){
+      (_ultimaNomina[k]||[]).forEach(function(p){
+        if(p && p.usd != null) p.bs = Math.round((parseFloat(p.usd)||0) * tasa * 100)/100;
+      });
+    });
+  }
   if(typeof closeModal==='function') closeModal();
   await guardarNominaHist();
 }
@@ -22323,8 +22340,8 @@ function imprimirCotejoSurtidas(modo){
     var l=parseFloat(s.litros)||0;
     var an=(s.corregido_por&&l===0)||!!s.anulada;
     return '<tr style="background:'+(i%2===0?'#fff':'#f8fafc')+(an?';opacity:.5;text-decoration:line-through':'')+'">'+
-      '<td>'+(s.hora||'—')+'</td><td><b>'+_mEsc(s.cam||'')+'</b></td>'+
-      '<td>'+_mEsc(s.chofer||'—')+'</td><td>'+_surLbl(s.tanque)+'</td>'+
+      '<td>'+_mEsc(_surHoraMostrar(s))+'</td><td><b>'+_mEsc(s.cam||'')+'</b></td>'+
+      '<td>'+_mEsc(_surQuienMostrar(s))+'</td><td>'+_surLbl(s.tanque)+'</td>'+
       '<td class="mono" style="text-align:right">'+l.toLocaleString('es-VE',{maximumFractionDigits:2})+' L</td>'+
       '<td style="text-align:center">'+(s.foto_url?'✓ Foto':'Sin foto')+'</td></tr>';
   }).join('');
