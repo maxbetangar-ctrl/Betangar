@@ -46254,10 +46254,20 @@ function _retfCoincideNumFiltro(r, nf){
   return false;
 }
 
+function _retfFechaOrden(r){
+  var fe = String((r && r.fecha_emision) || '').slice(0, 10);
+  if(/^\d{4}-\d{2}-\d{2}$/.test(fe)) return fe;
+  var per = String((r && r.periodo) || '');
+  var mp = /^(\d{4}-\d{2})-Q([12])$/i.exec(per);
+  if(mp) return mp[1] + (mp[2]==='2' ? '-16' : '-01');
+  return String((r && r.fecha_firma) || '').slice(0, 10);
+}
+
 function _retfFiltradas(){
   var tipo = gv('retf-tipo')||'';
   var orig = gv('retf-origen')||'';
   var est  = gv('retf-estado')||'';
+  var cxpF = g('retf-cxp') ? (gv('retf-cxp')||'') : '';
   var mes  = gv('retf-mes')||'';
   var des  = gv('retf-des')||'';
   var hta  = gv('retf-hta')||'';
@@ -46267,7 +46277,12 @@ function _retfFiltradas(){
     if(tipo && r.tipo!==tipo) return false;
     if(orig && r.origen!==orig) return false;
     if(est && r.estado!==est) return false;
-    var fe = String(r.fecha_emision||r.fecha_firma||'').slice(0,10);
+    if(cxpF){
+      var tiene = _retfEnCxp(r);
+      if(cxpF==='con' && !tiene) return false;
+      if(cxpF==='sin' && tiene) return false;
+    }
+    var fe = _retfFechaOrden(r);
     if(mes && fe.slice(0,7)!==mes) return false;
     if(des && (!fe || fe < des)) return false;
     if(hta && (!fe || fe > hta)) return false;
@@ -46278,8 +46293,8 @@ function _retfFiltradas(){
     }
     return true;
   }).sort(function(a,b){
-    var fa = String(a.fecha_emision||a.fecha_firma||'').slice(0,10);
-    var fb = String(b.fecha_emision||b.fecha_firma||'').slice(0,10);
+    var fa = _retfFechaOrden(a);
+    var fb = _retfFechaOrden(b);
     if(fb !== fa) return fb.localeCompare(fa);
     var ca = parseInt(a.correlativo_num,10)||0, cb = parseInt(b.correlativo_num,10)||0;
     if(cb !== ca) return cb - ca;
