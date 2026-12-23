@@ -39185,11 +39185,14 @@ function enviarRecordatorioCobranza(){
   if(typeof mostrarToast==='function')mostrarToast('📲 Recordatorio de cobranza enviado','exito');
 }
 function switchRptTab(tab){
-  ['ejecucion','alcaldia','pagos','precios'].forEach(function(t){
+  ['ejecucion','relacion','alcaldia','pagos','precios'].forEach(function(t){
     var el=document.getElementById('rpt-'+t),btn=document.getElementById('rtab-'+t);
     if(el)el.style.display=t===tab?'block':'none';
     if(btn){btn.style.background=t===tab?'var(--card)':'transparent';btn.style.color=t===tab?'var(--text1)':'var(--text3)';}
   });
+  if(tab==='relacion'){
+    try{ var gd=document.getElementById('guia-rel-viajes'); if(gd && localStorage.getItem('guia_rel_viajes')==='1') gd.open=true; }catch(e){}
+  }
   if(tab==='precios')cargarPrecioActual();
   if(tab==='alcaldia'){try{renderCobranzaResumen();}catch(e){console.log('cobranza resumen',e&&e.message);}}
   if(tab==='pagos'){try{renderAbonos();calcMontoAbono();}catch(e){console.log('pagos',e&&e.message);}}
@@ -39460,7 +39463,7 @@ function relSemanaPasada(){
 }
 
 function _relRango(){
-  return { des: gv('rel-des') || gv('alc-des'), hta: gv('rel-hta') || gv('alc-hta') };
+  return { des: gv('rel-des') || gv('rr-des') || gv('alc-des'), hta: gv('rel-hta') || gv('rr-hta') || gv('alc-hta') };
 }
 
 async function genRelacionCamiones(){

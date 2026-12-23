@@ -1934,11 +1934,12 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
 
 <!-- REPORTE -->
 <div id="p-reporte" class="page">
-  <div style="display:flex;gap:0;margin-bottom:14px;background:var(--bg2);border-radius:10px;padding:3px">
-    <button id="rtab-ejecucion" onclick="switchRptTab('ejecucion')" style="flex:1;border:none;border-radius:8px;padding:9px 8px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;background:var(--card);color:var(--text1)">📊 Ejecucion Semanal</button>
-    <button id="rtab-alcaldia" onclick="switchRptTab('alcaldia')" style="flex:1;border:none;border-radius:8px;padding:9px 8px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;background:transparent;color:var(--text3)">🏛 Estado de Cuenta</button>
-    <button id="rtab-pagos" onclick="switchRptTab('pagos')" style="flex:1;border:none;border-radius:8px;padding:9px 8px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;background:transparent;color:var(--text3)">💰 Pagos</button>
-    <button id="rtab-precios" onclick="switchRptTab('precios')" style="flex:1;border:none;border-radius:8px;padding:9px 8px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;background:transparent;color:var(--text3)">💲 Precios</button>
+  <div style="display:flex;gap:0;margin-bottom:14px;background:var(--bg2);border-radius:10px;padding:3px;flex-wrap:wrap">
+    <button id="rtab-ejecucion" onclick="switchRptTab('ejecucion')" style="flex:1;min-width:110px;border:none;border-radius:8px;padding:9px 8px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;background:var(--card);color:var(--text1)">📊 Ejecucion Semanal</button>
+    <button id="rtab-relacion" onclick="switchRptTab('relacion')" style="flex:1;min-width:110px;border:none;border-radius:8px;padding:9px 8px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;background:transparent;color:var(--text3)">📋 Relación de Viajes</button>
+    <button id="rtab-alcaldia" onclick="switchRptTab('alcaldia')" style="flex:1;min-width:110px;border:none;border-radius:8px;padding:9px 8px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;background:transparent;color:var(--text3)">🏛 Estado de Cuenta</button>
+    <button id="rtab-pagos" onclick="switchRptTab('pagos')" style="flex:1;min-width:90px;border:none;border-radius:8px;padding:9px 8px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;background:transparent;color:var(--text3)">💰 Pagos</button>
+    <button id="rtab-precios" onclick="switchRptTab('precios')" style="flex:1;min-width:90px;border:none;border-radius:8px;padding:9px 8px;font-size:11px;font-weight:700;cursor:pointer;font-family:inherit;background:transparent;color:var(--text3)">💲 Precios</button>
   </div>
   <div id="rpt-ejecucion">
     <div style="background:var(--card);border:1px solid var(--border);border-radius:8px;padding:10px 14px;margin-bottom:12px;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
@@ -1952,6 +1953,32 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     </div>
     <div id="rpt-area"><div style="text-align:center;color:var(--text3);padding:50px;font-size:13px">Selecciona el rango y genera el reporte</div></div>
   </div>
+  <div id="rpt-relacion" style="display:none">
+    <details id="guia-rel-viajes" style="margin-bottom:10px;background:var(--bg2);border:1px solid var(--border);border-radius:10px;padding:8px 12px" ontoggle="try{localStorage.setItem('guia_rel_viajes',this.open?'1':'0');}catch(e){}">
+      <summary style="cursor:pointer;font-size:12px;font-weight:700;color:var(--teal)">📘 Instructivo Operativo — Relación de Viajes por Unidad (Alcaldía)</summary>
+      <div style="font-size:11.5px;color:var(--text2);margin-top:8px;line-height:1.55">
+        <div><b>Finalidad:</b> Generar el soporte semanal oficial para la Alcaldía de Maracaibo separado por <b>Turno Diurno (6 AM–6 PM)</b> y <b>Turno Nocturno (6 PM–1 AM)</b>, con N° de Control, viajes día por día, Sub Total, IVA 16%, Total Proforma, sello/firma de Betangar y QR de autenticación.</div>
+        <div style="margin-top:5px"><b>Procedimiento:</b> 1) Pulse <b>Semana pasada (Lun–Dom)</b> o elija el rango de fechas y toque <b>Generar relación</b>. 2) Confirme el cintillo verde de cuadre exacto contra el Estado de Cuenta. 3) Pulse <b>🖨 Imprimir</b> (sale en 1 hoja horizontal sellada y con QR) o <b>Excel</b> (con fórmulas vivas).</div>
+        <div style="margin-top:5px"><b>Responsables habituales:</b> RRHH / Asistente Administrativa (emisión semanal) y Dirección / Administración (entrega a Alcaldía).</div>
+      </div>
+    </details>
+    <div class="card">
+      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+        <div class="st">📋 Relación de Viajes por Unidad (Alcaldía)</div>
+        <div style="font-size:9px;color:var(--text3)">Diurno y Nocturno · N° Control · Proforma con IVA 16% · Sello, Firma y QR — 1 semana por hoja</div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:flex-end">
+        <div class="fg" style="margin:0"><label style="font-size:10px;color:var(--text3)">Desde</label><input type="date" class="fc" id="rel-des" style="padding:6px 8px;font-size:11px"></div>
+        <div class="fg" style="margin:0"><label style="font-size:10px;color:var(--text3)">Hasta</label><input type="date" class="fc" id="rel-hta" style="padding:6px 8px;font-size:11px"></div>
+        <button class="btn btn-y btn-sm" onclick="relSemanaPasada()">📅 Semana pasada (Lun–Dom)</button>
+        <button class="btn btn-g btn-sm" onclick="genRelacionCamiones()">Generar relación</button>
+        <button class="btn btn-s btn-sm" onclick="printRelacionCamiones()">🖨 Imprimir</button>
+        <button class="btn btn-s btn-sm" onclick="exportRelacionCamionesExcel()">Excel</button>
+      </div>
+      <div id="rel-cam-cuadre"></div>
+      <div id="rel-cam-area"><div data-vacio="1" style="text-align:center;color:var(--text3);padding:30px;font-size:12px">Selecciona el rango o toca «Semana pasada (Lun–Dom)» para generar la relación.</div></div>
+    </div>
+  </div>
   <div id="rpt-alcaldia" style="display:none">
     <!-- COBRANZA: resumen y antigüedad (mismo motor FIFO) -->
     <div id="cobranza-resumen" style="margin-bottom:12px"></div>
@@ -1964,28 +1991,6 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       <button class="btn btn-s btn-sm" onclick="enviarRecordatorioCobranza()">📲 Recordatorio</button>
     </div>
     <div id="rpt-alcaldia-area"><div style="text-align:center;color:var(--text3);padding:50px;font-size:13px">Selecciona el rango y genera el estado de cuenta</div></div>
-    <div class="card" style="margin-top:16px">
-      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-        <div class="st">📋 Relación de viajes por unidad (Alcaldía)</div>
-        <div style="font-size:9px;color:var(--text3)">unidad y placa, viajes de cada día, y el total con IVA — una semana por hoja</div>
-      </div>
-      <!-- 28/09/2026: rango PROPIO, como el resto de los reportes. Antes esta relación
-           dependía del rango del Estado de Cuenta de arriba y no se veía de dónde salía
-           la fecha. Si estos dos quedan vacíos se sigue usando el de arriba, para no
-           romperle la costumbre a quien ya lo venía usando así. -->
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin:8px 0;align-items:flex-end">
-        <div class="fg" style="margin:0"><label style="font-size:10px;color:var(--text3)">Desde</label><input type="date" class="fc" id="rel-des" style="padding:6px 8px;font-size:11px"></div>
-        <div class="fg" style="margin:0"><label style="font-size:10px;color:var(--text3)">Hasta</label><input type="date" class="fc" id="rel-hta" style="padding:6px 8px;font-size:11px"></div>
-        <button class="btn btn-y btn-sm" onclick="relSemanaPasada()">📅 Semana pasada (Lun–Dom)</button>
-        <button class="btn btn-g btn-sm" onclick="genRelacionCamiones()">Generar relación</button>
-        <button class="btn btn-s btn-sm" onclick="printRelacionCamiones()">🖨 Imprimir</button>
-        <button class="btn btn-s btn-sm" onclick="exportRelacionCamionesExcel()">Excel</button>
-      </div>
-      <div id="rel-cam-cuadre"></div>
-      <!-- `data-vacio` es la marca que mira el botón de imprimir. Antes miraba el LARGO
-           del texto (<80) y este cartel mide 133, así que imprimía el cartel. -->
-      <div id="rel-cam-area"><div data-vacio="1" style="text-align:center;color:var(--text3);padding:30px;font-size:12px">Selecciona el rango y toca «Generar relación».</div></div>
-    </div>
   </div>
   <div id="rpt-precios" style="display:none">
     <div class="card" style="margin-bottom:12px">
@@ -3655,7 +3660,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261222-2255"></script>
+<script src="app.js?v=20261222-2329"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">
