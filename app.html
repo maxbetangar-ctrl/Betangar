@@ -1385,9 +1385,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     <div class="card">
       <div class="sh" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px">
         <div class="st" id="ded-form-titulo">📉 Asignar Débito o Deducción en Sueldo</div>
-        <button class="btn btn-s btn-xs" id="ded-btn-cancel-edit" style="display:none" onclick="cancelarEdicionDeduccion()">✕ Cancelar edición</button>
       </div>
-      <input type="hidden" id="ded-edit-id" value="">
       <div class="fr2">
         <div class="fg"><label>Trabajador (cualquier cargo)</label><select class="fc" id="ded-emp" onchange="dedPreview()"><option value="">-- Seleccionar --</option></select></div>
         <div class="fg"><label>Concepto de deducción</label><select class="fc" id="ded-concepto" onchange="dedAlCambiarConcepto()"><option value="">-- Seleccionar --</option></select></div>
@@ -3669,7 +3667,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261223-1600"></script>
+<script src="app.js?v=20261224-1155"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">

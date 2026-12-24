@@ -184,6 +184,25 @@ async function _selectAllG(tabla, orderCols){
     return { data:out, error:null };
   }catch(e){ return { data:null, error:e }; }
 }
+// Helper único de paginación filtrada: evita el corte silencioso de 1.000 filas de PostgREST en
+// cualquier consulta con filtros (.gte/.lte/.eq/.in/.like). `builderFn` debe devolver una query
+// nueva en cada página (Supabase muta el builder al llamar .range()).
+async function _selectPaged(builderFn, maxRows){
+  if(!(DB_READY&&supabase)) return { data:null, error:{message:'sin conexión'}, truncado:false };
+  var size=1000, cap=maxRows||50000, all=[], from=0;
+  try{
+    while(all.length<cap){
+      var step=Math.min(size, cap-all.length);
+      var r=await builderFn().range(from, from+step-1);
+      if(r&&r.error) return { data:null, error:r.error, truncado:false };
+      var chunk=(r&&Array.isArray(r.data))?r.data:[];
+      all=all.concat(chunk);
+      if(chunk.length<step) return { data:all, error:null, truncado:false };
+      from+=step;
+    }
+    return { data:all, error:null, truncado:true };
+  }catch(e){ return { data:null, error:e, truncado:false }; }
+}
 // JWT de la sesión actual, para los fetch REST directos (_tokRestHdr). Se mantiene fresco vía
 // onAuthStateChange. Antes esos fetch usaban la anon key → 401 contra tablas cerradas a anon.
 var _SESSION_JWT='';
@@ -6930,15 +6949,17 @@ async function relGuardar(id,esSalida){
 // [[norma-fuente-unica-datos]] [[norma-postgrest-corta-en-1000-sin-avisar]]
 // ══════════════════════════════════════════════════════════════════════════════════════════════
 var REL_VISTA=[];       // exactamente lo que se está viendo. De acá sale lo que se imprime.
-var REL_TOPE=1000;
+var REL_TOPE=300;
+var REL_MOSTRAR=300;    // paginación progresiva cuando está en "Todo el histórico" sin filtros
 // ⛔ LOS FILTROS NO PUEDEN VIVIR EN EL DOM. `renderRelacion()` pone «Cargando…» en el contenedor
 // ANTES de llamar acá, o sea que borra los campos; leerlos después devolvía siempre vacío y
 // **ningún filtro aplicaba**. Se veía perfecto en pantalla —los campos volvían a dibujarse— y no
 // filtraba nada. Lo cazó la prueba en el navegador, no la de la lógica: la lógica estaba bien.
 // Ahora el filtro es un dato del módulo y la pantalla es su reflejo, nunca al revés.
 var REL_FILTRO={des:'',hta:'',cat:'',tipo:'',q:''};
-function relSet(k,v){ REL_FILTRO[k]=v||''; renderRelacion(); }
-function relSetQ(v){ REL_FILTRO.q=v||''; clearTimeout(window._relQt); window._relQt=setTimeout(renderRelacion,350); }
+function relSet(k,v){ REL_FILTRO[k]=v||''; REL_MOSTRAR=300; renderRelacion(); }
+function relSetQ(v){ REL_FILTRO.q=v||''; REL_MOSTRAR=300; clearTimeout(window._relQt); window._relQt=setTimeout(renderRelacion,350); }
+function relCargarMas(){ REL_MOSTRAR+=300; renderRelacion(); }
 
 function relFiltroCats(actual){
   var ks=Object.keys(REL_CATS).sort(function(a,b){return relNombreCat(a).localeCompare(relNombreCat(b));});
@@ -6958,20 +6979,35 @@ function relPeriodoTxt(d,h){
 async function relRenderTodos(cont,est){
   var buscar=String(REL_FILTRO.q||'').trim().toLowerCase();
   var des=REL_FILTRO.des, hta=REL_FILTRO.hta, cat=REL_FILTRO.cat, tipo=REL_FILTRO.tipo;
+  var hayFiltro=!!(des||hta||cat||tipo||buscar);
   // ⛔ SE TRAE `cxp_pago_id`: es el hilo que lleva del movimiento del banco a la FACTURA, y
   //    sin el no hay forma de ofrecer el «ver» acá. Pedido de Máximo: mirar el papel sin
   //    tener que irse a otro módulo.
-  var q=supabase.from('bnc_movimientos')
-    .select('id,fecha,monto,tipo,descripcion,concepto_banco,referencia,categoria,es_gasto,clasificado_por,factura,pata,cxp_pago_id,moneda')
-    .order('fecha',{ascending:false}).limit(REL_TOPE);
-  if(des) q=q.gte('fecha',des);
-  if(hta) q=q.lte('fecha',hta);
-  if(cat) q=q.eq('categoria',cat);
-  if(tipo)q=q.eq('tipo',tipo);
-  var r=await q;
-  if(r.error)throw new Error(r.error.message);
-  var ms=r.data||[];
-  var tope=(ms.length>=REL_TOPE);
+  var _mkRelQ=function(conCount){
+    var q=supabase.from('bnc_movimientos')
+      .select('id,fecha,monto,tipo,descripcion,concepto_banco,referencia,categoria,es_gasto,clasificado_por,factura,pata,cxp_pago_id,moneda', conCount?{count:'exact'}:undefined)
+      .order('fecha',{ascending:false}).order('id',{ascending:false});
+    if(des) q=q.gte('fecha',des);
+    if(hta) q=q.lte('fecha',hta);
+    if(cat) q=q.eq('categoria',cat);
+    if(tipo)q=q.eq('tipo',tipo);
+    return q;
+  };
+  var ms=[], totalBD=null, tope=false;
+  if(hayFiltro){
+    // Con filtro o rango activo: paginar 100% del período sin corte silencioso de 1.000 filas.
+    var rp=await _selectPaged(function(){ return _mkRelQ(false); }, 20000);
+    if(rp.error)throw new Error(rp.error.message);
+    ms=rp.data||[];
+    tope=!!rp.truncado;
+  } else {
+    // Sin filtros ("Todo el histórico"): ventana progresiva para no congelar el celular, con conteo real.
+    var r=await _mkRelQ(true).range(0, REL_MOSTRAR-1);
+    if(r.error)throw new Error(r.error.message);
+    ms=r.data||[];
+    totalBD=(r.count!=null)?r.count:ms.length;
+    tope=(totalBD>ms.length);
+  }
   if(buscar)ms=ms.filter(function(m){
     return (String(m.concepto_banco||'')+' '+String(m.descripcion||'')+' '+relNombreCat(m.categoria)+' '+String(m.monto)).toLowerCase().indexOf(buscar)>=0;
   });
@@ -7013,7 +7049,8 @@ async function relRenderTodos(cont,est){
   var ent=ms.filter(function(m){return m.tipo==='credito';}).reduce(function(s,m){return s+bncMontoBs(m);},0);
   var sal=ms.filter(function(m){return m.tipo==='debito';}).reduce(function(s,m){return s+bncMontoBs(m);},0);
   if(est)est.innerHTML=
-    (tope?'<span style="color:var(--amber)">⚠️ Se llegó al tope de '+REL_TOPE+' movimientos: acotá las fechas o el tipo para verlos todos.</span> ':'')+
+    (tope&&!hayFiltro?('<span style="color:var(--blue)">Mostrando <b>'+ms.length+'</b> de <b>'+totalBD+'</b> movimientos del histórico (elegí fechas o tocá «Cargar más»).</span> '):
+    (tope?'<span style="color:var(--amber)">⚠️ Se llegó al tope de seguridad (20.000 movimientos): acotá las fechas para verlos todos.</span> ':''))+
     relPeriodoTxt(des,hta)+' · <b>'+ms.length+'</b> movimiento(s)'+(buscar?' que coinciden con la búsqueda':'')+'.';
   cont.innerHTML=
     '<div class="card" style="margin-bottom:10px;padding:10px">'+
@@ -7066,7 +7103,8 @@ async function relRenderTodos(cont,est){
         // Un acceso de solo consulta no ve el botón de cambiar: la base tampoco lo dejaría, y un
         // botón que siempre falla se lee como que el sistema está roto.
         '<td>'+(esSoloLectura()?'':'<button class="btn btn-s btn-xs" onclick="relEditar(\''+relEsc(m.id)+'\',\''+relEsc(m.categoria||'')+'\','+(esSal?'true':'false')+','+(m.es_gasto===false?'false':'true')+')">Cambiar</button>')+'</td></tr>';
-    }).join('')+'</tbody></table></div>';
+    }).join('')+'</tbody></table></div>'+
+    (tope&&!hayFiltro?('<div style="text-align:center;margin-top:10px"><button class="btn btn-s btn-sm" onclick="relCargarMas()">⬇️ Cargar 300 movimientos más ('+ms.length+' de '+totalBD+')</button></div>'):'');
   // La pantalla se redibuja entera en cada tecla, así que el cursor se salía del buscador y había
   // que volver a hacer clic para escribir la segunda palabra. Se le devuelve el foco y el cursor
   // al final. [[norma-input-foco-react]]
@@ -7079,11 +7117,11 @@ function relMes(delta){
   var ini=new Date(Date.UTC(base.getUTCFullYear(),base.getUTCMonth()+(delta||0),1));
   var fin=new Date(Date.UTC(base.getUTCFullYear(),base.getUTCMonth()+(delta||0)+1,0));
   var ymd=function(d){return d.toISOString().slice(0,10);};
-  REL_FILTRO.des=ymd(ini); REL_FILTRO.hta=ymd(fin);
+  REL_FILTRO.des=ymd(ini); REL_FILTRO.hta=ymd(fin); REL_MOSTRAR=300;
   renderRelacion();
 }
 function relLimpiar(){
-  REL_FILTRO={des:'',hta:'',cat:'',tipo:'',q:''};
+  REL_FILTRO={des:'',hta:'',cat:'',tipo:'',q:''}; REL_MOSTRAR=300;
   renderRelacion();
 }
 // ── EL IMPRESO ────────────────────────────────────────────────────────────────────────────────
@@ -15645,13 +15683,26 @@ async function _avanzarDeduccionesCliente(lista){
     tocadas.push({orig:d,nxt:nxt});
   });
   if(!tocadas.length)return;
+  var fallidas=0;
   if(DB_READY&&supabase){
     for(var i=0;i<tocadas.length;i++){
       var nx=tocadas[i].nxt;
-      await supabase.from('nomina_deducciones').update({semanas_pagadas:nx.semanasPagadas,pagado_usd:nx.pagadoUsd,estado:nx.estado}).eq('id',nx.id);
+      var ru=await supabase.from('nomina_deducciones')
+        .update({semanas_pagadas:nx.semanasPagadas,pagado_usd:nx.pagadoUsd,estado:nx.estado})
+        .eq('id',nx.id).select('id');
+      if(ru&&!ru.error&&Array.isArray(ru.data)&&ru.data.length){
+        Object.assign(tocadas[i].orig, nx);
+      } else {
+        fallidas++;
+      }
     }
+    if(fallidas){
+      if(typeof mostrarToast==='function')mostrarToast('⚠️ '+fallidas+' deducción(es) no confirmaron avance en BD; recargando estado real.','error');
+      try{ await cargarDeduccionesNomina(); }catch(_e){}
+    }
+  } else {
+    tocadas.forEach(function(t){ Object.assign(t.orig,t.nxt); });
   }
-  tocadas.forEach(function(t){ Object.assign(t.orig,t.nxt); });
   try{if(typeof renderDeducciones==='function')renderDeducciones();}catch(e){}
 }
 // Aplica el AVANCE real de las cuotas que calcNom marcó para esta semana (_ultimaNomina._prestAplicar/
@@ -16583,7 +16634,7 @@ var ORDENES_SERV=[];
 var _ordServCargadas=false;
 async function cargarOrdenesServicio(){
   if(!(DB_READY&&supabase))return;
-  try{var r=await supabase.from('ordenes_servicio').select('*').order('creado_en',{ascending:false}).limit(2000);
+  try{var r=await _selectPaged(function(){ return supabase.from('ordenes_servicio').select('*').order('creado_en',{ascending:false}).order('id',{ascending:false}); });
     if(!r.error&&Array.isArray(r.data))ORDENES_SERV=r.data.map(function(x){return{id:x.id,fecha:x.fecha,cams:Array.isArray(x.cams)?x.cams:[],proveedor:x.proveedor||'',proveedorId:x.proveedor_id||'',tipo:x.tipo_servicio||'',tipoOrden:x.tipo_orden||'servicio',item:x.item||'',notas:x.notas||'',estado:x.estado||'emitida',fechaCierre:x.fecha_cierre||null,costo:parseFloat(x.costo_usd)||0,codigoVerificacion:x.codigo_verificacion||'',reqId:x.req_id||'',numPresupuesto:x.num_presupuesto||'',aprobadaPor:x.aprobada_por||'',aprobadaAt:x.aprobada_at||null,aprobadaNota:x.aprobada_nota||'',creadoEn:x.creado_en||null};});
   }catch(e){console.log('[ordenes_servicio]',e&&e.message);}
   // LA REGLA LA DECLARA LA EMPRESA, no este archivo: en Tony Gas la firma del jefe es
@@ -16676,30 +16727,27 @@ async function osConfirmarPresup(id, accion){
         if(d.por) quien=d.por;
         o.aprobadaPor=quien; o.aprobadaAt=d.cuando||ahora; o.aprobadaNota=nota||'';
       }
-      var patch={};
+      var patch={
+        presupuesto_estado:'aprobado', presupuesto_aprobado_por:quien,
+        presupuesto_aprobado_at:ahora, presupuesto_nota:nota||null
+      };
       if(numP) patch.num_presupuesto=numP;
       if(montoP!=null) patch.monto_aprobado_usd=montoP;
-      if(Object.keys(patch).length){
-        try{ await supabase.from('ordenes_servicio').update(patch).eq('id', id); }catch(e){}
-      }
-      try{
-        await supabase.from('ordenes_servicio').update({
-          presupuesto_estado:'aprobado', presupuesto_aprobado_por:quien,
-          presupuesto_aprobado_at:ahora, presupuesto_nota:nota||null
-        }).eq('id', id);
-      }catch(e){}
+      var ruAp=await supabase.from('ordenes_servicio').update(patch).eq('id', id).select('id');
+      if(ruAp&&ruAp.error){ alert('No se pudo guardar la aprobación en BD: '+ruAp.error.message); return; }
+      if(!(ruAp&&Array.isArray(ruAp.data)&&ruAp.data.length)){ alert('La base no confirmó la aprobación de la orden (revisá permisos).'); return; }
       o.presupuestoEstado='aprobado'; o.presupuestoAprobadoPor=quien; o.presupuestoAprobadoAt=ahora; o.presupuestoNota=nota||'';
       if(numP) o.numPresupuesto=numP;
       if(montoP!=null) o.montoAprobado=montoP;
       try{ audit('Presupuesto orden directa aprobado', id+' · '+(numP||'S/N')+(montoP!=null?(' · US$ '+montoP.toFixed(2)):'')+' · '+quien); }catch(e){}
       if(typeof mostrarToast==='function') mostrarToast('✅ Presupuesto de orden directa '+id+' aprobado por '+quien,'exito');
     } else {
-      try{
-        await supabase.from('ordenes_servicio').update({
-          presupuesto_estado:'rechazado', presupuesto_aprobado_por:quien,
-          presupuesto_aprobado_at:ahora, presupuesto_nota:nota||'Presupuesto rechazado por CEO'
-        }).eq('id', id);
-      }catch(e){}
+      var ruRe=await supabase.from('ordenes_servicio').update({
+        presupuesto_estado:'rechazado', presupuesto_aprobado_por:quien,
+        presupuesto_aprobado_at:ahora, presupuesto_nota:nota||'Presupuesto rechazado por CEO'
+      }).eq('id', id).select('id');
+      if(ruRe&&ruRe.error){ alert('No se pudo guardar el rechazo en BD: '+ruRe.error.message); return; }
+      if(!(ruRe&&Array.isArray(ruRe.data)&&ruRe.data.length)){ alert('La base no confirmó el rechazo de la orden (revisá permisos).'); return; }
       o.presupuestoEstado='rechazado'; o.presupuestoAprobadoPor=quien; o.presupuestoAprobadoAt=ahora; o.presupuestoNota=nota||'Presupuesto rechazado por CEO';
       try{ audit('Presupuesto orden directa rechazado', id+' · '+quien+(nota?(' · '+nota):'')); }catch(e){}
       if(typeof mostrarToast==='function') mostrarToast('❌ Presupuesto de orden '+id+' rechazado','warn');
@@ -18299,8 +18347,10 @@ async function imprimirCentroCostos(){
       if(rs&&rs.error){
         var _cod=String(rs.error.code||''), _msg=String(rs.error.message||'');
         if(_cod==='PGRST202'||_cod==='42883'||/does not exist|Could not find the function|schema cache/i.test(_msg)){
-          var rd=await supabase.from('surtidas').select('fecha,cam,litros,tanque,costo_definido,costo_usd,costo_litro_usd,validado_estado,anulada')
-                   .gte('fecha',desde).lte('fecha',hasta);
+          var rd=await _selectPaged(function(){
+            return supabase.from('surtidas').select('fecha,cam,litros,tanque,costo_definido,costo_usd,costo_litro_usd,validado_estado,anulada')
+              .gte('fecha',desde).lte('fecha',hasta).order('fecha',{ascending:true}).order('id',{ascending:true});
+          });
           if(rd&&rd.error)fallas.push('combustible: '+(rd.error.message||'no se pudo leer'));
           else _surt=rd.data||[];
         } else { fallas.push('combustible: '+(_msg||'no se pudo leer')); }
@@ -18333,7 +18383,9 @@ async function imprimirCentroCostos(){
       }catch(e){ fallas.push('devoluciones/trasvases: '+((e&&e.message)||'no se pudieron leer')); }
     }catch(e){ fallas.push('combustible: '+((e&&e.message)||'sin conexión')); }
     try{
-      var rk=await supabase.from('checklist').select('cam,km_salida,km_entrada').gte('fecha',desde).lte('fecha',hasta);
+      var rk=await _selectPaged(function(){
+        return supabase.from('checklist').select('cam,km_salida,km_entrada').gte('fecha',desde).lte('fecha',hasta).order('fecha',{ascending:true}).order('id',{ascending:true});
+      });
       if(rk&&rk.error)fallas.push('kilometraje: '+(rk.error.message||'no se pudo leer'));
       else (rk&&rk.data||[]).forEach(function(c){
         var s=parseInt(c.km_salida)||0, e=parseInt(c.km_entrada)||0;
@@ -40603,7 +40655,7 @@ var TASAS_DIARIAS = {}; // 'YYYY-MM-DD' -> {dolar,euro,binance,fuente}
 async function cargarTasasDiarias(){
   if(!(DB_READY&&supabase))return;
   try{
-    var r=await supabase.from('tasas_diarias').select('*').order('fecha',{ascending:false}).limit(3000);
+    var r=await _selectPaged(function(){ return supabase.from('tasas_diarias').select('*').order('fecha',{ascending:false}); });
     if(!r.error&&Array.isArray(r.data)){
       TASAS_DIARIAS={};
       r.data.forEach(function(x){TASAS_DIARIAS[String(x.fecha).slice(0,10)]={dolar:parseFloat(x.bcv_dolar)||0,euro:parseFloat(x.bcv_euro)||0,binance:parseFloat(x.binance)||0,fuente:x.fuente||''};});
@@ -46307,7 +46359,12 @@ async function cargarRetencionesFirmadas(forzar){
   }
   try{
     var rs = await Promise.all([
-      supabase.from('retenciones_firmadas').select('*').order('fecha_emision',{ascending:false,nullsFirst:false}).order('correlativo_num',{ascending:false,nullsFirst:false}).order('version',{ascending:false}).limit(2000),
+      _selectPaged(function(){
+        return supabase.from('retenciones_firmadas').select('*')
+          .order('fecha_emision',{ascending:false,nullsFirst:false})
+          .order('correlativo_num',{ascending:false,nullsFirst:false})
+          .order('version',{ascending:false});
+      }),
       supabase.from('seniat_retenciones').select('periodo,estado')
     ]);
     if(rs[0] && rs[0].error){
