@@ -13004,10 +13004,14 @@ function imprimirAbonos(){
 // NOMINA
 // ═══════════════════════════════════════════════════
 // Feriados NACIONALES (no regionales). Los viajes de DOMINGO o feriado nacional pagan 1.5×.
-// Carnaval y Semana Santa son MOVIBLES: estas son las fechas exactas de 2026 (Carnaval 16-17 feb,
-// Jueves/Viernes Santo 2-3 abr). Al cambiar de año hay que recalcularlas. NOTA: el 24-dic (Nochebuena)
-// NO se cuenta como feriado por decisión de la empresa.
-var FERIADOS_NACIONALES=['2026-01-01','2026-02-16','2026-02-17','2026-04-02','2026-04-03','2026-04-19','2026-05-01','2026-06-24','2026-07-05','2026-07-24','2026-10-12','2026-12-25','2026-12-31'];
+// Carnaval y Semana Santa son MOVIBLES:
+//   - 2026: Carnaval 16-17 feb, Jueves/Viernes Santo 2-3 abr.
+//   - 2027: Carnaval 8-9 feb, Jueves/Viernes Santo 25-26 mar.
+// Decisión de Máximo (28/12/2026): el 24-dic (Nochebuena) SÍ es feriado y paga 1.5× del día.
+var FERIADOS_NACIONALES=[
+  '2026-01-01','2026-02-16','2026-02-17','2026-04-02','2026-04-03','2026-04-19','2026-05-01','2026-06-24','2026-07-05','2026-07-24','2026-10-12','2026-12-24','2026-12-25','2026-12-31',
+  '2027-01-01','2027-02-08','2027-02-09','2027-03-25','2027-03-26','2027-04-19','2027-05-01','2027-06-24','2027-07-05','2027-07-24','2027-10-12','2027-12-24','2027-12-25','2027-12-31'
+];
 function _esDomingoOferiado(f){
   f=String(f||'').slice(0,10);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(f))return false;
