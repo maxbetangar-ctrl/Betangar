@@ -29,12 +29,12 @@ vm.createContext(ctx)
 vm.runInContext('var cfg={};', ctx)
 // ⚠️ La declaración viene alineada con espacios (`var X   = ...`), así que buscarla con un
 //    solo espacio no la encuentra. Se busca con expresión regular.
-for (const v of ['IMAU_REGLA_POR_VIAJE', 'IMAU_REGLA_DOMINGO']) {
-  const m = a.match(new RegExp('var\\s+' + v + '\\s*=\\s*[^;]+;'))
+for (const v of ['FERIADOS_NACIONALES', 'IMAU_REGLA_POR_VIAJE', 'IMAU_REGLA_DOMINGO', 'IMAU_REGLA_FERIADO_5']) {
+  const m = a.match(new RegExp('var\\s+' + v + '\\s*=\\s*[\\s\\S]*?;'))
   if (!m) throw new Error(`no hallé la declaración de ${v} en app.js`)
   vm.runInContext(m[0], ctx)
 }
-for (const n of ['_esDomingoISO', 'tarifaApoyoDia']) vm.runInContext(trozo(n), ctx)
+for (const n of ['_esDomingoOferiado', '_esDomingoISO', 'tarifaApoyoDia']) vm.runInContext(trozo(n), ctx)
 
 const t = (v, f) => vm.runInContext(`tarifaApoyoDia(${v}, ${JSON.stringify(f)})`, ctx)
 let fallos = 0, total = 0
@@ -69,6 +69,15 @@ console.log('\n── Lo que NO le aplica al IMAU (son de los choferes/ayudantes
 caso('⭐ el FERIADO del 12/10 NO lleva recargo',   t(10, '2026-10-12'), 25)
 caso('⭐ el 01/05 (feriado) tampoco',              t(4, '2026-05-01'), 5)   // mayo: aún escalón
 caso('sin viajes nunca paga, en cualquier regla',  t(0, '2026-11-08'), 0)
+
+console.log('\n── Desde el 21/12/2026 (no retroactivo): normal $2,50 · domingos y feriados $5,00 ──')
+caso('domingo 20/12 (semana anterior) sigue a $7,50', t(2, '2026-12-20'), 15)
+caso('miércoles 23/12 normal va a $2,50: 2 = $5',     t(2, '2026-12-23'), 5)
+caso('jueves 24/12 (Nochebuena) va a $5: 2 = $10',   t(2, '2026-12-24'), 10)
+caso('viernes 25/12 (Navidad) va a $5: 2 = $10',     t(2, '2026-12-25'), 10)
+caso('domingo 27/12 va a $5: 2 = $10',               t(2, '2026-12-27'), 10)
+caso('jueves 31/12 (Fin de Año) va a $5: 2 = $10',   t(2, '2026-12-31'), 10)
+caso('viernes 01/01/2027 va a $5: 2 = $10',          t(2, '2027-01-01'), 10)
 
 console.log('\n── Y sin fecha: la regla VIEJA, para no pagar distinto de callada ──')
 caso('sin fecha, 2 viajes = $2 (escalón)',        t(2, ''), 2)

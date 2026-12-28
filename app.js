@@ -13692,8 +13692,13 @@ function poblarSemanasNom(){
 //    $2,50 — ahí no hay ningún recargo. Meterle un 1,5× de feriado habría pagado de más y
 //    el número no se habría podido explicar contra el Excel de la oficina.
 //    [[norma-un-valor-derivado-depende-de-la-version-de-su-regla]]
+// Decisión de Máximo (28/12/2026): a partir de la semana del 21/12/2026 (no retroactivo),
+// el apoyo IMAU cobra $2,50 por viaje normal y $5,00 por viaje en domingos y feriados nacionales
+// (incluyendo 24 y 31 de diciembre y calendario 2027). Las semanas anteriores (< 2026-12-21)
+// conservan intacta su regla histórica ($7,50 domingos desde 26/10/2026; $2,50 plano desde 01/09/2026).
 var IMAU_REGLA_POR_VIAJE = '2026-09-01';   // desde acá, $2,50 por viaje (se acabó el escalón)
-var IMAU_REGLA_DOMINGO   = '2026-10-26';   // desde la SEM-35 (domingo 01/11/2026 inclusive), el domingo va a $7,50 por viaje
+var IMAU_REGLA_DOMINGO   = '2026-10-26';   // SEM-35 a SEM-42 (hasta 20/12/2026): domingo $7,50/viaje
+var IMAU_REGLA_FERIADO_5 = '2026-12-21';   // desde semana 21/12/2026 (no retroactivo): normal $2,50 · domingo y feriados $5,00
 function _esDomingoISO(f){
   try{ return new Date(String(f).slice(0,10)+'T12:00:00').getDay()===0; }catch(e){ return false; }
 }
@@ -13703,8 +13708,14 @@ function tarifaApoyoDia(viajes, fecha){
   var f=String(fecha||'').slice(0,10);
   // Sin fecha se usa la regla VIEJA a propósito: es lo que hacía antes de este cambio, así
   // que ninguna pantalla que todavía no pase la fecha empieza a pagar distinto de callada.
+  if(f && f>=IMAU_REGLA_FERIADO_5){
+    var porViaje5=_esDomingoOferiado(f)
+      ? (cfg.apoyoFerDom!=null?cfg.apoyoFerDom:5)
+      : (cfg.apoyoViaje!=null?cfg.apoyoViaje:2.5);
+    return Math.round(v*porViaje5*100)/100;
+  }
   if(f && f>=IMAU_REGLA_POR_VIAJE){
-    // Plana, salvo el domingo desde la SEM-35. Sin feriado y sin nocturno: no le aplican.
+    // Histórica SEM-35..42: plana, salvo el domingo a $7,50. Sin feriado y sin nocturno.
     var porViaje=(f>=IMAU_REGLA_DOMINGO && _esDomingoISO(f))
       ? (cfg.apoyoDom!=null?cfg.apoyoDom:7.5)
       : (cfg.apoyoViaje!=null?cfg.apoyoViaje:2.5);
