@@ -200,7 +200,7 @@ Deno.serve(async (_req: Request) => {
       const key = `cumple_${e.id}_${hoyD}`;
       if (await yaEnviado(key, dry)) continue;
       const d = new Date(String(e.fnac).slice(0, 10) + "T12:00:00Z");
-      addBloque(`🎂 HOY cumple años ${e.nombre} (${hoy.getUTCFullYear() - d.getUTCFullYear()} años) — ${e.cargo || ""}`, ["rrhh", "admin", "operativo"]);
+      addBloque(`🎂 HOY cumple años ${e.nombre} (${hoy.getUTCFullYear() - d.getUTCFullYear()} años) — ${e.cargo || ""}`, ["rrhh", "admin", "operativo"], true);
     }
 
     // 2) SERVICE + LAVADOS — FUENTE DE VERDAD = mantenimientos (item_id); km_data solo respaldo.

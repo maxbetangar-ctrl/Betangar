@@ -83,7 +83,8 @@ Deno.serve(async (req) => {
     });
     return [...new Set([...a, ...b])].filter(Boolean);
   };
-  const destinatarios = telsRol(['mecanica', 'operativo', 'socios']);
+  // Sin socios (2026-12-28): solo admin, mecánica y operativo de la empresa.
+  const destinatarios = telsRol(['admin', 'mecanica', 'operativo']);
 
   // ── LO QUE SE MIDE ────────────────────────────────────────────────────────────────────────────
   const hallazgos: { clave: string; grave: boolean; txt: string }[] = [];

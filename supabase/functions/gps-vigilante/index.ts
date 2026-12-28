@@ -527,9 +527,20 @@ Deno.serve(async (req) => {
         `${mudas.length} ${mudas.length === 1 ? "unidad muda" : "unidades mudas"} al mismo tiempo ` +
         `con el motor encendido (umbral: ${umbral}):\n\n${detalle}\n\n${motivoNoSale}`;
 
-      const cola: any[] = [{
-        tipo: "gps_apagon", telefono: AVISAR_A, mensaje: paraAdentro, ref: "gps-apagon-interno",
-      }];
+      // Apagón interno va a operativo/admin (Samuel/Alejandra), no al dueño (2026-12-28).
+      let telOperativo = "";
+      try {
+        const waCfg = await cfg("whatsapp");
+        const arr = Array.isArray(waCfg) ? waCfg : [];
+        const op = arr.find((w: any) => w?.num && w.activo !== false && (w.rol === "operativo" || w.rol === "admin"));
+        if (op?.num) telOperativo = String(op.num).replace(/\D/g, "");
+      } catch {}
+      const cola: any[] = [];
+      if (telOperativo) {
+        cola.push({
+          tipo: "gps_apagon", telefono: telOperativo, mensaje: paraAdentro, ref: "gps-apagon-interno",
+        });
+      }
       if (puedeSalir) {
         cola.push({
           tipo: "gps_apagon", telefono: telProv, mensaje: paraProveedor, ref: "gps-apagon-proveedor",
