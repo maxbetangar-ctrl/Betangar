@@ -4163,9 +4163,9 @@ async function acNoConfiableQuitar(cam,fecha,momento,turno){
 // ── REGLAS DE ANOMALÍA ────────────────────────────────────────────────────────────────────────
 function _acAnomalias(todas,desde,hasta,ref){
   var out=[];
-  var add=function(sev,cod,titulo,texto,cam,fecha,litros,quien){
+  var add=function(sev,cod,titulo,texto,cam,fecha,litros,quien,turno){
     out.push({sev:sev,cod:cod,titulo:titulo,texto:texto,cam:cam||'',fecha:fecha||'',
-              litros:(litros==null?null:Math.round(litros*100)/100),quien:quien||''});
+              litros:(litros==null?null:Math.round(litros*100)/100),quien:quien||'',turno:turno||''});
   };
   // Quién estaba a cargo ese día en esa unidad: para que la auditoría en pantalla diga lo mismo que
   // el aviso automático de WhatsApp — a quién hay que preguntarle.
@@ -4679,13 +4679,14 @@ function _acAnomalias(todas,desde,hasta,ref){
     if(j.conf==='completa'&&j.consumo!=null&&j.consumo<-2*(j.tol||0)){
       _entraron.push({cam:j.cam,fecha:j.fecha,litros:Math.abs(j.consumo),cuando:'durante el día'});
     }
+    var _tNom=(String(j.turno||'diurno').toLowerCase()==='nocturno')?'nocturno':'diurno';
     // R7 — DÍA SIN MEDICIÓN: trabajó pero falta una de las dos lecturas → ese día no se puede cuadrar.
     if(j.km!=null&&j.km>0&&(j.salida==null||j.llegada==null)){
       add('media','R7','Falta una medición',
-        'El '+formatFecha(j.fecha)+' la unidad '+U(j.cam)+' trabajó ('+_acFmt(j.km)+' km) pero no se midió el tanque a la '+
+        'El '+formatFecha(j.fecha)+' (turno '+_tNom+') la unidad '+U(j.cam)+' trabajó ('+_acFmt(j.km)+' km) pero no se midió el tanque a la '+
         (j.salida==null?'SALIDA':'LLEGADA')+'. Sin esa lectura el consumo de ese día no se puede cuadrar. '+
         'Recordale al responsable que la regla se pasa siempre, al salir y al llegar.',
-        j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno));
+        j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno),_tNom);
     }
     // R8 — MEDICIÓN QUE NO CUADRA CON LA TABLA: altura fuera de rango, o litros guardados != cubicación.
     var t=j.tanque;
@@ -4700,14 +4701,14 @@ function _acAnomalias(todas,desde,hasta,ref){
         var conTablaVieja=_acAntesDe(cuando,t.tablaDesde);
         if(t.hmax&&(cm<0||cm>t.hmax)){
           add('media','R8','Medición fuera de rango',
-            'La medición de '+p[0]+' de la unidad '+U(j.cam)+' del '+formatFecha(j.fecha)+' marca '+_acFmt(cm,1)+' cm, y ese tanque llega hasta '+
+            'La medición de '+p[0]+' de la unidad '+U(j.cam)+' del '+formatFecha(j.fecha)+' (turno '+_tNom+') marca '+_acFmt(cm,1)+' cm, y ese tanque llega hasta '+
             _acFmt(t.hmax,0)+' cm. Revisá cómo se cargó esa medición.',
-            j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno));
+            j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno),_tNom);
         } else if(!conTablaVieja&&rec!=null&&calc!=null&&Math.abs(rec-calc)>2){
           add('media','R8','Litros que no cuadran con la tabla',
-            'En la unidad '+U(j.cam)+' ('+formatFecha(j.fecha)+', '+p[0]+') la regla marca '+_acFmt(cm,1)+' cm: por la tabla de cubicación son '+
+            'En la unidad '+U(j.cam)+' ('+formatFecha(j.fecha)+', turno '+_tNom+', '+p[0]+') la regla marca '+_acFmt(cm,1)+' cm: por la tabla de cubicación son '+
             _acFmt(calc,2)+' L, pero quedaron guardados '+_acFmt(rec,2)+' L. Revisá cómo se registró.',
-            j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno));
+            j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno),_tNom);
         }
       });
     }
@@ -4716,9 +4717,9 @@ function _acAnomalias(todas,desde,hasta,ref){
     // en curso marcaba "kilometraje al revés" para TODA la flota que estaba en la calle.
     if(j.kmS!=null&&j.kmE!=null&&j.kmE<j.kmS){
       add('media','R10','Kilometraje al revés',
-        'La unidad '+U(j.cam)+' entró el '+formatFecha(j.fecha)+' con menos kilómetros ('+_acFmt(j.kmE)+') de los que tenía al salir ('+_acFmt(j.kmS)+'). '+
+        'La unidad '+U(j.cam)+' (turno '+_tNom+') entró el '+formatFecha(j.fecha)+' con menos kilómetros ('+_acFmt(j.kmE)+') de los que tenía al salir ('+_acFmt(j.kmS)+'). '+
         'Revisá el odómetro y cómo se anotó el checklist.',
-        j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno));
+        j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno),_tNom);
     }
     // ⛔ R10b — EL SALTO HACIA ARRIBA, QUE NO MIRABA NADIE. R10 solo cazaba el odómetro que
     //    RETROCEDE. Un número imposible hacia ARRIBA no disparaba ninguna regla: la una unidad
@@ -4738,21 +4739,21 @@ function _acAnomalias(todas,desde,hasta,ref){
     //    control positivo de la prueba, no la lectura. [[norma-control-positivo-antes-de-creerle-al-vacio]]
     if(j.kmS!=null && j.kmE!=null && j.kmE-j.kmS > 5000){
       add('alta','R10b','Kilometraje imposible',
-        'La unidad '+U(j.cam)+' salió el '+formatFecha(j.fecha)+' con '+_acFmt(j.kmS)+' km y entró con '+_acFmt(j.kmE)+'. '+
+        'La unidad '+U(j.cam)+' (turno '+_tNom+') salió el '+formatFecha(j.fecha)+' con '+_acFmt(j.kmS)+' km y entró con '+_acFmt(j.kmE)+'. '+
         'Son '+_acFmt(j.kmE-j.kmS)+' km en un solo día: eso no lo recorrió. Casi siempre sobran dígitos o se leyó mal el '+
         'tablero — revisá ese checklist antes de que arrastre el consumo y el mantenimiento.',
-        j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno));
+        j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno),_tNom);
     }
     else if(j.kmS!=null && _acPrevKm[j.cam]!=null && j.kmS > _acPrevKm[j.cam]){
       var _dias=Math.max(1, Math.round((new Date(j.fecha+'T00:00:00Z')-new Date(_acPrevFecha[j.cam]+'T00:00:00Z'))/86400000));
       var _salto=j.kmS-_acPrevKm[j.cam];
       if(_salto > 5000*_dias){
         add('alta','R10b','Kilometraje imposible',
-          'La unidad '+U(j.cam)+' salió el '+formatFecha(j.fecha)+' con '+_acFmt(j.kmS)+' km, y la última vez que se la vio '+
+          'La unidad '+U(j.cam)+' (turno '+_tNom+') salió el '+formatFecha(j.fecha)+' con '+_acFmt(j.kmS)+' km, y la última vez que se la vio '+
           (_dias===1?'(el día anterior)':('hace '+_dias+' días'))+' tenía '+_acFmt(_acPrevKm[j.cam])+'. '+
           'Son '+_acFmt(_salto)+' km de diferencia: eso no lo recorrió. Casi siempre sobran dígitos o se leyó mal el tablero — '+
           'revisá ese checklist antes de que arrastre el consumo y el mantenimiento.',
-          j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno));
+          j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno),_tNom);
       }
     }
     // ── R10c — EL ODÓMETRO VA PARA ATRÁS ───────────────────────────────────────────────────────
@@ -4769,12 +4770,12 @@ function _acAnomalias(todas,desde,hasta,ref){
     else if(j.kmS!=null && _acPrevKm[j.cam]!=null && j.kmS < _acPrevKm[j.cam]){
       var _atras=_acPrevKm[j.cam]-j.kmS;
       add('alta','R10c','El odómetro va para atrás',
-        'La unidad '+U(j.cam)+' salió el '+formatFecha(j.fecha)+' con '+_acFmt(j.kmS)+' km, '+
+        'La unidad '+U(j.cam)+' (turno '+_tNom+') salió el '+formatFecha(j.fecha)+' con '+_acFmt(j.kmS)+' km, '+
         'pero la vez anterior había llegado con '+_acFmt(_acPrevKm[j.cam])+'. '+
         'Son '+_acFmt(_atras)+' km MENOS: un odómetro no retrocede. '+
         'Casi siempre es un dígito mal tecleado en el checklist — y mientras esté así, los km de '+
         'ese día y el rendimiento de esa unidad salen mal.',
-        j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno));
+        j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno),_tNom);
     }
     // Se recuerda el último odómetro conocido de cada unidad para la comparación de arriba.
     // Va DESPUÉS de la regla: la jornada se compara contra lo anterior, no contra sí misma.
@@ -4784,16 +4785,16 @@ function _acAnomalias(todas,desde,hasta,ref){
     // Sin ese número no se puede saber si la unidad estuvo parada, y R1 no puede opinar de nada.
     if(j.kmS!=null&&j.kmE==null&&j.fecha<_acHoy()){
       add('baja','R12','Checklist sin cerrar',
-        'La unidad '+U(j.cam)+' salió el '+formatFecha(j.fecha)+' con '+_acFmt(j.kmS)+' km y no quedó anotado el kilometraje de entrada. '+
-        'Ese día no se puede cuadrar: sin el km de llegada no hay forma de saber cuánto rodó ni cuánto debía consumir.',
-        j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno));
+        'La unidad '+U(j.cam)+' (turno '+_tNom+') salió el '+formatFecha(j.fecha)+' con '+_acFmt(j.kmS)+' km y no quedó anotado el kilometraje de entrada. '+
+        'Ese turno no se puede cuadrar: sin el km de llegada no hay forma de saber cuánto rodó ni cuánto debía consumir.',
+        j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno),_tNom);
     }
     // R9 — DESPACHO SIN RESPALDO: le cargaron pero ese día no se midió el tanque.
     if(j.desp>0&&(j.salida==null||j.llegada==null)){
       add('media','R9','Despacho sin forma de verificar',
-        'Hay un despacho de '+_acFmt(j.desp,1)+' L a la unidad '+U(j.cam)+' el '+formatFecha(j.fecha)+', pero ese día falta una medición del tanque. '+
+        'Hay un despacho de '+_acFmt(j.desp,1)+' L a la unidad '+U(j.cam)+' el '+formatFecha(j.fecha)+' (turno '+_tNom+'), pero ese turno falta una medición del tanque. '+
         'El despacho quedó sin manera de comprobarse. Pedí que toda carga vaya con su lectura de regla antes y después.',
-        j.cam,j.fecha,j.desp,_quien(j.cam,j.fecha,j.turno));
+        j.cam,j.fecha,j.desp,_quien(j.cam,j.fecha,j.turno),_tNom);
     }
   });
 
@@ -5040,6 +5041,7 @@ function _acMarcarGrupoRevisado(keysCsv){
   _acRender();
 }
 function _acTurnoDeCaso(a){
+  if(a && a.turno) return String(a.turno).toLowerCase()==='nocturno'?'nocturno':'diurno';
   var cam=String(a.cam||''), f=String(a.fecha||'').slice(0,10), q=String(a.quien||'').toUpperCase();
   var js=(typeof AC_JORNADAS!=='undefined'&&AC_JORNADAS?AC_JORNADAS:[]).filter(function(j){return j.cam===cam&&String(j.fecha||'').slice(0,10)===f;});
   if(js.length===1) return js[0].turno||'diurno';
@@ -5051,7 +5053,9 @@ function _acTurnoDeCaso(a){
 }
 var _AC_REV_LS = 'mw_ac_revisados_v1';
 function _acRevKey(a){
-  return [String(a.cod||a.regla||''), String(a.cam||''), String(a.fecha||'').slice(0,10)].join('|');
+  var base=[String(a.cod||a.regla||''), String(a.cam||''), String(a.fecha||'').slice(0,10)];
+  if(a && a.turno) base.push(String(a.turno).toLowerCase());
+  return base.join('|');
 }
 function _acRevLeer(){
   try{ return JSON.parse(localStorage.getItem(_AC_REV_LS)||'{}')||{}; }catch(e){ return {}; }
@@ -5087,7 +5091,8 @@ function _acAccionBtns(a, esRev){
   if(!tieneCasos && (cod==='R13'||cod==='R14') && puedeOf && typeof abrirModalSurtidaOficina==='function'){
     btns.push('<button type="button" class="btn btn-g btn-xs" onclick="abrirModalSurtidaOficina(\''+_mEsc(cam)+'\',\''+_mEsc(f)+'\')">+ Cargar surtida</button>');
   } else if(cod==='R12' && cam && f && _acPuedeCerrarKm()){
-    btns.push('<button type="button" class="btn btn-g btn-xs" onclick="acAbrirCerrarChecklist(\''+_mEsc(cam)+'\',\''+_mEsc(f)+'\')">✏️ Cerrar KM faltante</button>');
+    var _turR12=_acTurnoDeCaso(a);
+    btns.push('<button type="button" class="btn btn-g btn-xs" onclick="acAbrirCerrarChecklist(\''+_mEsc(cam)+'\',\''+_mEsc(f)+'\',\''+_mEsc(_turR12)+'\')">✏️ Cerrar KM faltante</button>');
   } else if(cod==='R16' && typeof sp==='function'){
     btns.push('<button type="button" class="btn btn-s btn-xs" onclick="sp(\'combustible\')">Ir a Costeo</button>');
   } else if(cod==='R15' && puedeOf && typeof sp==='function'){
@@ -5128,9 +5133,10 @@ function _acRenderCaso(a, U, esRev){
   } else {
     cuerpoHtml='<div style="font-size:11px;color:var(--text2);line-height:1.45;margin-top:3px">'+_mEsc(a.texto)+'</div>';
   }
+  var _turBadge=a.turno?(' · <span style="font-weight:700;color:'+(a.turno==='nocturno'?'#a78bfa':'var(--yellow)')+'">'+(a.turno==='nocturno'?'🌙 Nocturno':'☀️ Diurno')+'</span>'):'';
   return '<div style="padding:8px 10px;margin-bottom:6px;border-left:3px solid '+col+';background:var(--bg3);border-radius:0 8px 8px 0">'+
     '<div style="font-size:11px;font-weight:800;color:'+col+'">'+ico+' '+_mEsc(a.titulo)+
-      (a.cam?(' · '+_mEsc(U(a.cam))):'')+(a.fecha?(' · '+formatFecha(a.fecha)):'')+
+      (a.cam?(' · '+_mEsc(U(a.cam))):'')+(a.fecha?(' · '+formatFecha(a.fecha)):'')+_turBadge+
       (a.quien?('<span style="font-weight:600;color:var(--text2)"> · '+_mEsc(a.quien)+'</span>'):'')+'</div>'+
     cuerpoHtml+
     _acAccionBtns(a, esRev)+
@@ -5139,24 +5145,40 @@ function _acRenderCaso(a, U, esRev){
 
 // ── R12: COMPLETAR KM DE LLEGADA EN CHECKLIST SIN CERRAR (con referencia del turno siguiente) ──
 var _AC_CK_EDIT=null;
-function acAbrirCerrarChecklist(cam, fecha){
+function acAbrirCerrarChecklist(cam, fecha, turno){
   if(!_acPuedeCerrarKm()){ mostrarToast('Sin permiso para cerrar checklist.','error'); return; }
+  var turPed=turno?String(turno).toLowerCase():'';
   var cks=(typeof AC_CK!=='undefined'&&AC_CK?AC_CK:[]).filter(function(c){
     return String(c.cam)===String(cam) && String(c.fecha||'').slice(0,10)===String(fecha);
   });
-  var ck=cks.find(function(c){ return !(_acNum(c.km_entrada)>0); }) || cks[0] || null;
+  var ck=(turPed ? cks.find(function(c){ return String(c.turno||'diurno').toLowerCase()===turPed && !(_acNum(c.km_entrada)>0); }) : null)
+      || (turPed ? cks.find(function(c){ return String(c.turno||'diurno').toLowerCase()===turPed; }) : null)
+      || cks.find(function(c){ return !(_acNum(c.km_entrada)>0); }) || cks[0] || null;
+  var turReal=String((ck&&ck.turno)||turPed||'diurno').toLowerCase();
   var kmS=ck?_acNum(ck.km_salida):null;
   // Buscar el próximo km_salida posterior de esa misma unidad como techo de referencia
+  // (incluye el turno nocturno del MISMO día si el abierto es el diurno).
+  var claveAct=String(fecha)+'|'+(turReal==='nocturno'?'1':'0');
   var sig=(typeof AC_CK!=='undefined'&&AC_CK?AC_CK:[]).filter(function(c){
-    return String(c.cam)===String(cam) && String(c.fecha||'').slice(0,10)>String(fecha) && _acNum(c.km_salida)>0;
-  }).sort(function(a,b){ return String(a.fecha).localeCompare(String(b.fecha)); })[0] || null;
+    if(String(c.cam)!==String(cam) || !(_acNum(c.km_salida)>0)) return false;
+    var cf=String(c.fecha||'').slice(0,10);
+    var ct=String(c.turno||'diurno').toLowerCase()==='nocturno'?'1':'0';
+    return (cf+'|'+ct) > claveAct;
+  }).sort(function(a,b){
+    var ka=String(a.fecha||'').slice(0,10)+'|'+(String(a.turno||'diurno').toLowerCase()==='nocturno'?'1':'0');
+    var kb=String(b.fecha||'').slice(0,10)+'|'+(String(b.turno||'diurno').toLowerCase()==='nocturno'?'1':'0');
+    return ka.localeCompare(kb);
+  })[0] || null;
   var kmSig=sig?_acNum(sig.km_salida):null;
-  _AC_CK_EDIT={ id:ck?ck.id:null, cam:cam, fecha:fecha, turno:(ck&&ck.turno)||'diurno', kmS:kmS, kmSig:kmSig, obsAnt:(ck&&ck.observaciones)||'' };
+  _AC_CK_EDIT={ id:ck?ck.id:null, cam:cam, fecha:fecha, turno:turReal, kmS:kmS, kmSig:kmSig, obsAnt:(ck&&ck.observaciones)||'' };
   var U=function(c){ return (typeof _lblUnidad==='function')?_lblUnidad(c):c; };
+  var sigTur=sig?(String(sig.turno||'diurno').toLowerCase()==='nocturno'?' nocturno':' diurno'):'';
   var refTxt='KM salida registrado: <b>'+(kmS!=null?_acFmt(kmS,0)+' km':'—')+'</b>'
-    +(kmSig!=null?(' · Próxima salida ('+formatFecha(sig.fecha)+'): <b>'+_acFmt(kmSig,0)+' km</b>'):'');
-  openModal('✏️ Cerrar KM faltante — '+U(cam),
-    '<div style="font-size:11px;color:var(--text2);margin-bottom:8px">Fecha: <b>'+formatFecha(fecha)+'</b>'+(ck&&ck.conductor?(' · Chofer: <b>'+_mEsc(ck.conductor)+'</b>'):'')+'</div>'+
+    +(ck&&ck.hora_salida?(' ('+_mEsc(ck.hora_salida)+')'):'')
+    +(kmSig!=null?(' · Próxima salida ('+formatFecha(sig.fecha)+sigTur+'): <b>'+_acFmt(kmSig,0)+' km</b>'):'');
+  var turEtq=(turReal==='nocturno')?'🌙 Nocturno':'☀️ Diurno';
+  openModal('✏️ Cerrar KM faltante — '+U(cam)+' ('+turEtq+')',
+    '<div style="font-size:11px;color:var(--text2);margin-bottom:8px">Fecha: <b>'+formatFecha(fecha)+'</b> · Turno: <b>'+turEtq+'</b>'+(ck&&ck.conductor?(' · Chofer: <b>'+_mEsc(ck.conductor)+'</b>'):'')+'</div>'+
     '<div style="padding:7px 9px;border-radius:8px;background:var(--bg3);font-size:11px;margin-bottom:10px">'+refTxt+'</div>'+
     '<div class="fg"><label>Kilometraje de entrada (llegada real)</label>'+
       '<input class="fc" id="ac-ck-kme" type="number" step="1" min="'+(kmS||1)+'" placeholder="'+(kmSig!=null?('ej. '+kmSig):'Kilometraje al llegar')+'" value=""></div>'+
