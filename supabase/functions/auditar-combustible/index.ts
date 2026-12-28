@@ -825,10 +825,11 @@ Deno.serve(async (req) => {
     }
 
     const mide = !noMideTanque.has(u);
-    if (mide && trabajo && !sal) errores.push({ u, chofer, tipo: 'falta', txt: 'no quedó registrada la medición del tanque a la SALIDA' });
-    if (mide && trabajo && !lle) errores.push({ u, chofer, tipo: 'falta', txt: 'no quedó registrada la medición del tanque a la LLEGADA' });
-    if (kmS != null && kmE != null && kmE < kmS) errores.push({ u, chofer, tipo: 'km', txt: `el kilometraje de llegada (${fmt(kmE)}) es menor que el de salida (${fmt(kmS)})` });
-    if (kmS != null && kmE == null && fecha < hoyVE) errores.push({ u, chofer, tipo: 'km', txt: 'quedó sin anotar el kilometraje de entrada (el checklist del día no se cerró)' });
+    const etqTurno = (turnosU.length > 1 || turno === 'nocturno') ? `(turno ${turno}) ` : '';
+    if (mide && trabajo && !sal) errores.push({ u, chofer, tipo: 'falta', txt: `${etqTurno}no quedó registrada la medición del tanque a la SALIDA` });
+    if (mide && trabajo && !lle) errores.push({ u, chofer, tipo: 'falta', txt: `${etqTurno}no quedó registrada la medición del tanque a la LLEGADA` });
+    if (kmS != null && kmE != null && kmE < kmS) errores.push({ u, chofer, tipo: 'km', txt: `${etqTurno}el kilometraje de llegada (${fmt(kmE)}) es menor que el de salida (${fmt(kmS)})` });
+    if (kmS != null && kmE == null && fecha < hoyVE) errores.push({ u, chofer, tipo: 'km', txt: `${etqTurno}quedó sin anotar el kilometraje de entrada (el checklist del turno no se cerró)` });
 
     for (const m of ms) {
       const tq = tqDe(m), cm = num(m.altura_cm), rec = num(m.litros_calculados);

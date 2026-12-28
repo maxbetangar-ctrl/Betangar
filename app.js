@@ -4221,12 +4221,13 @@ function _acAnomalias(todas,desde,hasta,ref){
       //    Medido en 901 huecos de turno a turno de FLOTILLA: 2–10 km son 23 (patio, taller),
       //    11–30 son 8 y más de 30 son 57. Con piso de 10 se van 23 de 88 avisos y no se pierde
       //    ninguno real. GEMELA del `KM_FANTASMA_MIN` de la edge function.
+      var _tHoy=(String(hoy.turno||'diurno').toLowerCase()==='nocturno')?'nocturno':'diurno';
       if(kmFantasma!=null&&kmFantasma>1000){
         add('alta','R11b','El odómetro saltó un dígito',
-          'La unidad '+U(u)+' pasó de '+_acFmt(ant.kmE)+' km el '+formatFecha(fLle)+' a '+_acFmt(hoy.kmS)+
+          'La unidad '+U(u)+' (turno '+_tHoy+') pasó de '+_acFmt(ant.kmE)+' km el '+formatFecha(fLle)+' a '+_acFmt(hoy.kmS)+
           ' km el '+formatFecha(hoy.fecha)+': son '+_acFmt(kmFantasma)+' km, que no los hizo. Es un dígito '+
           'de más al anotar — hay que corregir la lectura o los km de esa unidad quedan mal para siempre.',
-          u,hoy.fecha,null,'');
+          u,hoy.fecha,null,'',_tHoy);
         continue;
       }
       if(kmFantasma!=null&&kmFantasma>10){
@@ -4263,7 +4264,7 @@ function _acAnomalias(todas,desde,hasta,ref){
                '⛔ Ninguno de los dos estaba a cargo en el tramo, así que no es un reclamo a ellos. ')
             : '')+
           'Mientras eso no esté registrado, de ese combustible no se puede decir nada.',
-          u,hoy.fecha,null,'');
+          u,hoy.fecha,null,'',_tHoy);
         // ⛔ ACÁ HABÍA UN `continue` Y SE LLEVABA PUESTA A R1 (quitado el 07/11/2026).
         //    El razonamiento era «rodó, así que la caída la explica el viaje». No es cierto: la
         //    explica HASTA lo que esos km consumen, y ni un litro más. Con el `continue`, mover
@@ -4419,7 +4420,7 @@ function _acAnomalias(todas,desde,hasta,ref){
           'Es más de lo que puede explicar todo eso junto más el error de la regla (±'+_acFmt(umbralFalta,0)+' L). '+
           (esMismoDia ? 'Novedad de custodia durante el cambio de turno en patio.' : 'Revisá quién tuvo acceso al patio en ese tramo y volvé a tomar las dos lecturas para confirmarlo.') +
           txtChoferes,
-          u,hoy.fecha,delta,'');
+          u,hoy.fecha,delta,'',_tHoy);
       } else if(_veredicto==='sobra'){
         // ⛔ ACÁ LA CARGA SÍ SE RESTA ENTERA, y es la diferencia con el faltante: una subida de
         //    nivel es exactamente lo que una carga puede explicar. Si la subida supera a TODA la
@@ -4823,20 +4824,21 @@ function _acAnomalias(todas,desde,hasta,ref){
     var _cierre='⛔ Ese día NO se cuadra y NO cuenta para el consumo, el rendimiento ni el costo por km: '+
       'un número sacado de una carga que no puede ser cierta es peor que no tener número. Y no se le '+
       'reclama nada a nadie por ese día. No es una acusación, es una contradicción entre datos.';
+    var _tR15=(String(j.turno||'diurno').toLowerCase()==='nocturno')?'nocturno':'diurno';
     if(j.cargaDuplicada){
       add('alta','R15','Una carga quedó asentada dos veces',
-        'El '+formatFecha(j.fecha)+' '+U(j.cam)+' tiene DOS cargas del mismo monto —'+
+        'El '+formatFecha(j.fecha)+' '+U(j.cam)+' (turno '+_tR15+') tiene DOS cargas del mismo monto —'+
         _acFmt(j.cargaDuplicada.litros,0)+' L cada una— asentadas a '+j.cargaDuplicada.minutos+
         ' minuto(s) una de otra. Eso pasa cuando la pantalla dice «guardada» y la persona vuelve a '+
         'intentar. Mirá las fotos: si son del mismo surtidor, sobra una y hay que borrarla. '+
         'Mientras esté duplicada, el consumo de ese día sale '+_acFmt(j.cargaDuplicada.litros,0)+' L de más. '+
-        _cierre, j.cam,j.fecha,j.desp,'');
+        _cierre, j.cam,j.fecha,j.desp,'',_tR15);
     } else if(j.cargaGrosera){
       add('alta','R15','Una carga es más del doble del tanque',
-        'El '+formatFecha(j.fecha)+' se le asentó a '+U(j.cam)+' una carga más grande que el DOBLE de su '+
+        'El '+formatFecha(j.fecha)+' se le asentó a '+U(j.cam)+' (turno '+_tR15+') una carga más grande que el DOBLE de su '+
         'tanque ('+_acFmt(capJ,0)+' L). Eso no lo explica una ficha mal medida: o la carga está mal '+
         'anotada, o es combustible para más de una unidad asentado en esta. '+_cierre,
-        j.cam,j.fecha,j.desp,'');
+        j.cam,j.fecha,j.desp,'',_tR15);
     }
   });
 
@@ -4848,8 +4850,9 @@ function _acAnomalias(todas,desde,hasta,ref){
     if(j.fecha<desde||j.fecha>hasta)return;
     var _r=j.km/j.consumo, _refM=_acRefModelo(j.cam);
     var _debio=(_refM&&_refM>0)?(j.km/_refM):null;
+    var _tR4b=(String(j.turno||'diurno').toLowerCase()==='nocturno')?'nocturno':'diurno';
     add('alta','R4b','Consumió menos de lo que el camión puede',
-      'La unidad '+U(j.cam)+' figura el '+formatFecha(j.fecha)+' con '+_acFmt(j.consumo,1)+' L para '+
+      'La unidad '+U(j.cam)+' (turno '+_tR4b+') figura el '+formatFecha(j.fecha)+' con '+_acFmt(j.consumo,1)+' L para '+
       _acFmt(j.km)+' km: son '+_acFmt(_r,1)+' km/L, y el estándar de ese modelo es '+_acFmt(_refM,2)+'. '+
       'Un camión de aseo no rinde eso. '+
       (_debio!=null?('Para esos km debió gastar alrededor de '+_acFmt(_debio,0)+' L. '):'')+
@@ -4864,7 +4867,7 @@ function _acAnomalias(todas,desde,hasta,ref){
       '⛔ Ese día NO cuenta para el consumo ni para el rendimiento: un número que no puede ser cierto '+
       'ensucia el promedio de toda la flota. No es una acusación — es una contradicción entre datos. '+
       'Lo que destraba esto es volver a tomar la lectura y preguntarle a quien midió.',
-      j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno));
+      j.cam,j.fecha,null,_quien(j.cam,j.fecha,j.turno),_tR4b);
   });
 
   // R13 — COMBUSTIBLE QUE ENTRÓ SIN REGISTRARSE MIENTRAS EL CAMIÓN ANDABA. Un solo hallazgo con

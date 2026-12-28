@@ -78,8 +78,10 @@ describe('Auditoría de combustible — identificación y cierre por turno (dobl
     assert.match(modalHtml, /06:07/)
   })
 
-  it('R12 y el botón de cierre en app.js incluyen el turno explícito', () => {
+  it('R12, botón de cierre en app.js y la Edge Function gemela incluyen el turno explícito', () => {
     assert.match(src, /add\('baja','R12','Checklist sin cerrar',\s*'La unidad '\+U\(j\.cam\)\+' \(turno '\+_tNom\+'\)/)
     assert.ok(src.includes("acAbrirCerrarChecklist(\\''+_mEsc(cam)+'\\',\\''+_mEsc(f)+'\\',\\''+_mEsc(_turR12)+'\\')"), 'El botón R12 debe pasar cam, fecha y turno')
+    const efSrc = readFileSync(new URL('../supabase/functions/auditar-combustible/index.ts', import.meta.url), 'utf8')
+    assert.ok(efSrc.includes('const etqTurno = (turnosU.length > 1 || turno === \'nocturno\')'), 'auditar-combustible debe etiquetar el turno en avisos WhatsApp')
   })
 })
