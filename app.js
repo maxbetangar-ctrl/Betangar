@@ -17712,7 +17712,7 @@ function updTank(){
     try{
       if(!localStorage.getItem(_waKey)){
         localStorage.setItem(_waKey,'1');
-        sendWA('⛽ ALERTA: Tanque Tumaca al '+pct.toFixed(0)+'%. Solo '+Math.round(niv)+' litros.',['operativo','mecanica']);
+        sendWA('⛽ ALERTA: Tanque Tumaca al '+pct.toFixed(0)+'%. Solo '+Math.round(niv)+' litros.',['operativo','mecanica','admin'],false,true);
       }
     }catch(e){}
   }
