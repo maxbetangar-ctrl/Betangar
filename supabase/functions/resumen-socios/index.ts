@@ -343,26 +343,17 @@ async function armarPdf(r: any, empresa: string, membrete: any): Promise<Uint8Ar
        + "de movimientos (posible partida duplicada o pendiente de sincronizar). Requiere revisión en Banco BNC.", ROJO);
   }
 
-  // ── BLOQUE 2: OTROS FONDOS EN CUSTODIA (CONCILIADOS Y SEPARADOS DE LA CAJA OPERATIVA) ──
+  // ── BLOQUE 2: RESUMEN DE OTRAS CUENTAS EN CUSTODIA (DETALLE COMPLETO EN HOJAS 3 Y 4) ──
   const cu = tes.cuenta_divisas_bnc || {};
-  titulo("2. Otros Fondos en Custodia (conciliados y separados de la caja operativa)");
-  fila("A. Cuenta BNC Divisas Intervención (0191...1897) - Saldo final en banco",
+  titulo("2. Resumen de Otras Cuentas en Custodia (ver detalle en Hojas 3 y 4)");
+  fila("A. Cuenta 2 - Retenciones IVA / SENIAT (0191...8290) (ver Hoja 3)",
+       `${bs(fi.saldo_final_bs)}   |   ${usd(fi.saldo_final_usd)}`, { color: TINTA });
+  fila("B. Cuenta 3 - Divisas BNC Intervención (0191...1897) (ver Hoja 4)",
        usd(cu.saldo_final_usd), { bold: true, color: VERDE });
-  fila(`- Conciliación cuenta divisas: Inicio Lun ${usd(cu.saldo_inicial_usd)} + Abonos ${usd(cu.entradas_usd)} - Retiros ${usd(cu.salidas_usd)}`,
-       `= ${usd(cu.saldo_final_usd)}`, { size: 8.4, sangria: 14, color: SUAVE });
-  for (const mu of (tes.movimientos_cuenta_usd || [])) {
-    const signo = mu.tipo === "credito" ? "+" : "-";
-    fila(`- Mov. ${ddmm(mu.fecha)}: ${mu.destino}`,
-         `${signo}${usd(mu.usd)}`, { size: 8.3, sangria: 22, color: SUAVE });
-  }
-  fila(`B. Libro Fondo de Divisas al ${ddmm(p.hasta)} (compras menos aplicaciones a deuda/ventas)`,
+  fila(`C. Libro Fondo de Divisas al ${ddmm(p.hasta)} (custodia externa, ver Hoja 4)`,
        usd(tes.fondo_divisas_usd), { bold: true, color: TINTA });
-  fila(`C. Cuenta Fiscal Retenciones IVA/SENIAT (0191...8290) al ${ddmm(p.hasta)}`,
-       `${bs(fi.saldo_final_bs)}   |   ${usd(fi.saldo_final_usd)}`, { color: SUAVE });
-  fila(`- Conciliación fiscal: Inicio ${bs(fi.saldo_inicial_bs)} + Traspasos ${bs(fi.traspasos_neto_bs)} - Pagos SENIAT ${bs(fi.pagos_seniat_bs)}`,
-       `= ${bs(fi.saldo_final_bs)}`, { size: 8.3, sangria: 14, color: SUAVE });
-  nota("Estos fondos se reportan por separado porque la cuenta 0191...8290 está apartada para el SENIAT y las divisas "
-     + "en custodia/banco no se mezclan con la caja operativa diaria en Bolívares.");
+  nota("Estas cuentas se reportan por separado en las hojas anexas porque no forman parte de la caja operativa "
+     + "diaria en Bolívares (la Cuenta 2 resguarda retenciones del SENIAT y la Cuenta 3/Fondo resguardan divisas).");
 
   // ── BLOQUE 3: POSICIÓN PATRIMONIAL Y PRODUCCIÓN AL DOMINGO ──
   const pos = r.posicion_cierre || {};
@@ -492,6 +483,75 @@ async function armarPdf(r: any, empresa: string, membrete: any): Promise<Uint8Ar
       const valStr = `${esCred ? bsSign(m2.bs) : bsSign(-Number(m2.bs || 0))}   (${esCred ? usdSign(m2.usd) : usdSign(-Number(m2.usd || 0))})`;
       fila(`${ddmm(m2.fecha)} - ${corto(m2.concepto, 56)}`, valStr,
            { size: 8.5, color: esCred ? VERDE : ROJO });
+    }
+  }
+
+  // ── HOJA SEPARADA: CUENTA 3 — CUENTA EN DÓLARES BNC (0191...1897) Y LIBRO FONDO DE DIVISAS ──
+  pag = doc.addPage([ANCHO, ALTO]);
+  y = ALTO - M;
+  dibujarMembrete("ANEXO CUENTA 3 - DÓLARES BNC Y FONDO DE DIVISAS");
+
+  let p3 = 1;
+  titulo("A. Conciliación Bancaria - Cuenta 3 BNC Divisas (0191-0040-52-2340021897)");
+  fila(`${p3++}. Saldo inicial el lunes ${ddmm(p.desde)} en banco BNC`,
+       usd(cu.saldo_inicial_usd), { bold: true });
+  fila(`${p3++}. + Abonos / Intervenciones Cambiarias BCV recibidas en la semana`,
+       Number(cu.entradas_usd || 0) > 0 ? usdSign(cu.entradas_usd) : "US$ 0,00",
+       { color: Number(cu.entradas_usd || 0) > 0 ? VERDE : SUAVE });
+  fila(`${p3++}. - Retiros en efectivo / salidas de la cuenta`,
+       Number(cu.salidas_usd || 0) > 0 ? usdSign(-Number(cu.salidas_usd)) : "US$ 0,00",
+       { color: Number(cu.salidas_usd || 0) > 0 ? ROJO : SUAVE });
+  const descC3 = Number(cu.descuadre_usd || 0);
+  if (Math.abs(descC3) >= 0.01) {
+    fila(`${p3++}. Ajuste por partida en revisión en extracto BNC`, usdSign(-descC3), { size: 8.5, bold: true, color: ROJO });
+  }
+  y -= 2;
+  pag.drawLine({ start: { x: M, y: y + 7 }, end: { x: ANCHO - M, y: y + 7 }, thickness: 0.7, color: RAYA });
+  fila(`= SALDO FINAL DOMINGO ${ddmm(p.hasta).slice(0, 5)} EN CUENTA 3 DIVISAS BNC (...1897)`,
+       usd(cu.saldo_final_usd), { bold: true, size: 9.6, color: AZUL });
+  nota(Math.abs(descC3) < 0.01
+    ? "Nota de auditoría Cuenta 3: Verificado matemáticamente con diferencia US$ 0,00 contra el libro bancario BNC."
+    : `Alerta de auditoría Cuenta 3: Diferencia de ${usd(Math.abs(descC3))} detectada en extracto BNC.`);
+
+  const movsC3: any[] = tes.movimientos_cuenta_usd || [];
+  if (!movsC3.length) {
+    fila("- Sin movimientos en la Cuenta 3 durante esta semana (saldo intacto en banco)", "US$ 0,00", { size: 8.5, sangria: 10, color: SUAVE });
+  } else {
+    for (const mu of movsC3) {
+      const esCred = mu.tipo === "credito";
+      fila(`- ${ddmm(mu.fecha)} - ${corto(mu.destino, 58)}`,
+           esCred ? usdSign(mu.usd) : usdSign(-Number(mu.usd || 0)),
+           { size: 8.5, sangria: 10, color: esCred ? VERDE : ROJO });
+    }
+  }
+
+  // B. Conciliación semanal del Libro Fondo de Divisas (custodia externa + aplicaciones a deuda)
+  const lfd = tes.libro_fondo_divisas || {};
+  let p4 = 1;
+  titulo("B. Conciliación Semanal - Libro Fondo de Divisas (Custodia y Deuda Camiones)");
+  fila(`${p4++}. Saldo inicial el lunes ${ddmm(p.desde)}`, usd(lfd.saldo_inicial_usd ?? tes.fondo_divisas_usd), { bold: true });
+  fila(`${p4++}. + Compras de divisas registradas en la semana`,
+       Number(lfd.compras_semana_usd || 0) > 0 ? usdSign(lfd.compras_semana_usd) : "US$ 0,00",
+       { color: Number(lfd.compras_semana_usd || 0) > 0 ? VERDE : SUAVE });
+  fila(`${p4++}. - Aplicado a deuda de camiones Auto Unión en la semana`,
+       Number(lfd.aplicado_deuda_semana_usd || 0) > 0 ? usdSign(-Number(lfd.aplicado_deuda_semana_usd)) : "US$ 0,00",
+       { color: Number(lfd.aplicado_deuda_semana_usd || 0) > 0 ? AZUL : SUAVE });
+  if (Math.abs(Number(lfd.otros_semana_usd || 0)) >= 0.01) {
+    fila(`${p4++}. Ventas / ajustes del fondo en la semana`, usdSign(lfd.otros_semana_usd), { color: SUAVE });
+  }
+  y -= 2;
+  pag.drawLine({ start: { x: M, y: y + 7 }, end: { x: ANCHO - M, y: y + 7 }, thickness: 0.7, color: RAYA });
+  fila(`= SALDO FINAL DOMINGO ${ddmm(p.hasta).slice(0, 5)} EN LIBRO FONDO DE DIVISAS`,
+       usd(lfd.saldo_final_usd ?? tes.fondo_divisas_usd), { bold: true, size: 9.6, color: VERDE });
+
+  const movsFd: any[] = lfd.movimientos || [];
+  if (!movsFd.length) {
+    fila("- Sin movimientos en el Libro Fondo de Divisas durante esta semana", "US$ 0,00", { size: 8.5, sangria: 10, color: SUAVE });
+  } else {
+    for (const mf of movsFd) {
+      const val = Number(mf.usd || 0);
+      fila(`- ${ddmm(mf.fecha)} - ${corto(mf.concepto, 58)}${mf.tasa ? ` (tasa ${n2(mf.tasa, 2)})` : ""}`,
+           usdSign(val), { size: 8.5, sangria: 10, color: val >= 0 ? VERDE : AZUL });
     }
   }
 

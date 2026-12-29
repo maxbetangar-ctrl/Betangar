@@ -378,9 +378,20 @@ seniat_pend as (
      and coalesce(s.hasta::date, p_hasta) <= p_hasta + 7
 ),
 fondo_div as (
-  select coalesce(round(sum(usd), 2), 0) as saldo_usd
+  select
+    coalesce(round(sum(usd) filter (where fecha::date < p_desde), 2), 0) as ini_usd,
+    coalesce(round(sum(usd) filter (where fecha::date between p_desde and p_hasta and tipo in ('compra','apertura')), 2), 0) as compras_sem_usd,
+    coalesce(round(-sum(usd) filter (where fecha::date between p_desde and p_hasta and tipo = 'aplicacion_deuda'), 2), 0) as deuda_sem_usd,
+    coalesce(round(sum(usd) filter (where fecha::date between p_desde and p_hasta and tipo not in ('compra','apertura','aplicacion_deuda')), 2), 0) as otros_sem_usd,
+    coalesce(round(sum(usd) filter (where fecha::date <= p_hasta), 2), 0) as saldo_usd
     from public.btg_fondo_divisas
-   where fecha::date <= p_hasta
+),
+mov_fondo_div as (
+  select fecha::date as f, tipo, round(usd, 2) as usd, round(tasa, 2) as tasa,
+         left(trim(regexp_replace(coalesce(concepto, tipo), '[[:cntrl:]]+', ' ', 'g')), 62) as concepto
+    from public.btg_fondo_divisas
+   where fecha::date between p_desde and p_hasta
+   order by fecha::date asc, id asc
 ),
 deuda_cam as (
   with tot as (
@@ -517,6 +528,17 @@ select jsonb_build_object(
            'bs', m2.bs, 'usd', m2.usd, 'concepto', m2.concepto)) from mov_cta2 m2), '[]'::jsonb)
      ),
      'fondo_divisas_usd', round((select saldo_usd from fondo_div), 2),
+     'libro_fondo_divisas', (
+       select jsonb_build_object(
+         'saldo_inicial_usd', fd.ini_usd,
+         'compras_semana_usd', fd.compras_sem_usd,
+         'aplicado_deuda_semana_usd', fd.deuda_sem_usd,
+         'otros_semana_usd', fd.otros_sem_usd,
+         'saldo_final_usd', fd.saldo_usd,
+         'movimientos', coalesce((select jsonb_agg(jsonb_build_object(
+             'fecha', mf.f, 'tipo', mf.tipo, 'usd', mf.usd, 'tasa', mf.tasa, 'concepto', mf.concepto)) from mov_fondo_div mf), '[]'::jsonb)
+       ) from fondo_div fd
+     ),
      'movimientos_cuenta_usd', coalesce((select jsonb_agg(jsonb_build_object(
          'fecha', u.f, 'tipo', u.tipo, 'usd', u.usd, 'categoria', u.categoria, 'destino', u.destino)) from mov_cta_usd u), '[]'::jsonb)
    )

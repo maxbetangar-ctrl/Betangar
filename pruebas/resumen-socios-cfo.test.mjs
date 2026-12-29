@@ -30,9 +30,10 @@ test('Edge Function implementa los 6 cierres de auditoría (amarre Pág 2, alert
   assert.ok(fn.includes('tipo: "resumen_precierre"'), 'Debe encolar aviso de pre-cierre')
   assert.ok(fn.includes('usd_sin_clasificar') && fn.includes('descuadre_bnc_bs'), 'Pre-cierre debe auditar cuenta USD y descuadre BNC')
   assert.ok(fn.includes('= TOTAL GASTO OPERATIVO (igual al punto 3 de Conciliación)'), 'Anexo Proveedores debe amarrar con Bloque 1')
-  assert.ok(fn.includes('A. Cuenta BNC Divisas Intervención (0191...1897)'), 'Bloque 2 debe separar cuenta BNC divisas del libro fondo')
+  assert.ok(fn.includes('A. Conciliación Bancaria - Cuenta 3 BNC Divisas (0191-0040-52-2340021897)'), 'Hoja 4 debe conciliar cuenta BNC divisas')
   assert.ok(fn.includes('Deuda 12 camiones JAC Auto Unión'), 'Bloque 3 debe incluir saldo deuda camiones')
   assert.ok(fn.includes('ANEXO CUENTA 2 - RETENCIONES IVA / SENIAT'), 'PDF debe incluir Hoja Anexa separada para Cuenta 2')
+  assert.ok(fn.includes('ANEXO CUENTA 3 - DÓLARES BNC Y FONDO DE DIVISAS'), 'PDF debe incluir Hoja Anexa separada para Cuenta 3 Divisas')
   assert.ok(!/generado autom[aá]ticamente|inteligencia artificial|\u{1F916}/iu.test(fn), 'Cero rastro de IA')
 })
 
