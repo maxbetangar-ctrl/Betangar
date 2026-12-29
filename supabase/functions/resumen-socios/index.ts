@@ -501,8 +501,9 @@ async function ejecutarPrecierreLunes(desde: string, hasta: string): Promise<Res
     ...(r.hechos_posteriores?.cobros_alcaldia || []).filter((c: any) => !c.factura || String(c.factura).includes("pendiente")),
   ];
 
-  // Destinatarios del pre-cierre: Máximo + usuarios rol admin con WhatsApp en btg_usuarios
-  const admins = await sel("btg_usuarios?rol=in.(admin,superadmin)&select=wa");
+  // Destinatarios del pre-cierre: SOLO Máximo + usuarios con rol administrativo (`admin`, ej. Keily).
+  // No usar `superadmin` porque socios como Francisco tienen ese rol y no deben recibir alertas internas.
+  const admins = await sel("btg_usuarios?rol=eq.admin&select=wa");
   const destSet = new Set<string>(["584147379886"]);
   for (const a of admins) {
     const num = String(a?.wa || "").replace(/\D/g, "");
