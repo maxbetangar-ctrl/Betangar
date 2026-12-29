@@ -21,7 +21,7 @@ test('Separación y conciliación exacta de 3 cuentas BNC (2653, 8290, 1897) + v
 
 test('Cero fugas de viaje en el tiempo al consultar semanas históricas', () => {
   assert.ok(sql.includes('and m.fecha::date <= least(ctx.hoy_ve, p_hasta + 7)'), 'hechos_posteriores debe tener techo p_hasta + 7')
-  assert.ok(sql.includes('from public.btg_fondo_divisas\n   where fecha::date <= p_hasta'), 'fondo_div debe cortar en <= p_hasta')
+  assert.ok(sql.includes('sum(usd) filter (where fecha::date <= p_hasta)'), 'fondo_div debe cortar en <= p_hasta')
   assert.ok(sql.includes('and g.fecha::date <= p_hasta') && sql.includes('and c.fecha::date <= p_hasta'), 'fiel_falta debe cortar en <= p_hasta')
   assert.ok(sql.includes('facturas_neto_pend') && sql.includes('deuda_cam'), 'Debe incluir facturas 90% pendientes y deuda camiones al corte')
 })
