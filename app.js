@@ -45396,13 +45396,11 @@ async function rsCicloActual(){
     if(!c){ _rsEstado('No se pudo leer el ciclo.','mal'); return; }
     g('rs-desde').value=String(c.desde).slice(0,10);
     g('rs-hasta').value=String(c.hasta).slice(0,10);
-    _rsEstado(c.arranque==='nuevo_pago'
-      ? 'Ciclo cerrado listo (de pago a pago): '+c.dias+' dias, '+c.cobros+' cobro(s).'
-      : c.arranque==='seguimiento_sin_pago'
-        ? 'Corte de seguimiento (8+ dias sin nuevo pago): '+c.dias+' dias.'
-        : c.arranque==='sin_pago'
-          ? 'Ciclo abierto: la Alcaldia no ha vuelto a pagar, van '+c.dias+' dias.'
-          : 'Ciclo abierto desde el pago de la Alcaldia: '+c.dias+' dias, '+c.cobros+' cobro(s).');
+    _rsEstado(c.arranque==='precierre_lunes'
+      ? 'Pre-cierre de lunes (semana Lun-Dom cerrada: '+c.dias+' dias, '+c.cobros+' cobro(s)). Sale a socios el martes 09:00.'
+      : c.arranque==='semana_ya_enviada'
+        ? 'Semana fija Lun-Dom cerrada ('+c.dias+' dias, '+c.cobros+' cobro(s)) — ya enviada.'
+        : 'Semana fija Lun-Dom cerrada ('+c.dias+' dias, '+c.cobros+' cobro(s)) — lista para envio martes 09:00.');
     await rsVer();
   }catch(e){ _rsEstado('No se pudo leer el ciclo: '+(e.message||e),'mal'); }
 }
@@ -45457,6 +45455,45 @@ function _rsPintar(r){
       (op.bold?'font-weight:700;':'')+(op.color?'color:'+op.color+';':'')+'">'+
       '<span>'+_rsEsc(etq)+'</span><span style="font-family:var(--m);white-space:nowrap">'+_rsEsc(der)+'</span></div>'; };
   var h='';
+
+  var postC=(r.hechos_posteriores&&r.hechos_posteriores.cobros_alcaldia)||[];
+  if(postC.length){
+    h+='<div class="card" style="margin-bottom:10px;font-size:11px;border-left:3px solid var(--green)">';
+    h+='<div class="st" style="margin-bottom:6px;font-size:11px;color:var(--green)">📌 YA RECIBIDO DESPUES DEL DOMINGO (ENTRA EN LA SEMANA EN CURSO)</div>';
+    postC.forEach(function(pc){
+      h+=fila(_rsDdmm(pc.fecha)+' — '+(pc.factura||'Alcaldía BNC'), _rsBs(pc.bs)+'   ('+_rsUsd(pc.usd)+')', {bold:true});
+    });
+    h+='</div>';
+  }
+
+  if(r.tesoreria&&r.tesoreria.operativa){
+    var op=r.tesoreria.operativa, fi=r.tesoreria.fiscal_seniat||{};
+    h+='<div class="card" style="margin-bottom:10px;font-size:11px">';
+    h+='<div class="st" style="margin-bottom:6px;font-size:11px">1. CONCILIACION BANCARIA — CUENTA OPERATIVA (0191...2653)</div>';
+    h+=fila('Saldo inicial lunes (BCV '+_rsN(r.tesoreria.tasa_inicio,2)+')', _rsBs(op.saldo_inicial_bs)+'   |   '+_rsUsd(op.saldo_inicial_usd), {bold:true});
+    h+=fila('+ Cobros Alcaldía (Lun-Dom)', '+'+_rsBs(op.entradas_alcaldia_bs)+'   |   +'+_rsUsd(op.entradas_alcaldia_usd), {color:'var(--green)'});
+    if(Number(op.entradas_otros_bs)>0) h+=fila('+ Otras entradas', '+'+_rsBs(op.entradas_otros_bs)+'   |   +'+_rsUsd(op.entradas_otros_usd));
+    h+=fila('- Pagos gasto operativo', '-'+_rsBs(op.salidas_gasto_bs)+'   |   -'+_rsUsd(op.salidas_gasto_usd), {color:'var(--red)'});
+    if(Number(op.salidas_no_gasto_bs)>0) h+=fila('- Compra divisas / deuda camiones (no gasto)', '-'+_rsBs(op.salidas_no_gasto_bs)+'   |   -'+_rsUsd(op.salidas_no_gasto_usd));
+    if(Math.abs(Number(op.traspaso_a_fiscal_bs||0))>0.01) h+=fila('- Paso a Cuenta Fiscal SENIAT (...8290)', '-'+_rsBs(op.traspaso_a_fiscal_bs)+'   |   -'+_rsUsd(op.traspaso_a_fiscal_usd));
+    if(Math.abs(Number(op.efecto_cambiario_usd||0))>=0.01) h+=fila('± Efecto cambiario en US$ (tasas BCV/divisas)', 'Bs 0,00   |   '+(Number(op.efecto_cambiario_usd)>=0?'+':'')+_rsUsd(op.efecto_cambiario_usd), {color:'var(--text2)'});
+    h+=fila('= SALDO FINAL DOMINGO (BCV '+_rsN(r.tesoreria.tasa_fin,2)+')', _rsBs(op.saldo_final_bs)+'   |   '+_rsUsd(op.saldo_final_usd), {bold:true,color:'var(--teal)'});
+    h+='<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);color:var(--text2);font-size:10px">'+
+       '<b>Fondos separados (no mezclados con caja operativa):</b> Fondo Divisas: <b>'+_rsUsd(r.tesoreria.fondo_divisas_usd)+'</b> · '+
+       'Cuenta Fiscal Retenciones SENIAT (...8290): <b>'+_rsBs(fi.saldo_final_bs)+'</b> ('+_rsUsd(fi.saldo_final_usd)+')</div>';
+    h+='</div>';
+  }
+
+  if(r.posicion_cierre){
+    var pos=r.posicion_cierre;
+    h+='<div class="card" style="margin-bottom:10px;font-size:11px">';
+    h+='<div class="st" style="margin-bottom:6px;font-size:11px">2. PRODUCCION DE LA SEMANA Y COMPROMISOS AL DOMINGO</div>';
+    h+=fila('Trabajo ejecutado ('+(pos.viajes_semana||0)+' viajes × '+_rsUsd(pos.tarifa_viaje_usd)+')', _rsUsd(pos.facturacion_generada_semana_usd)+' generados', {bold:true,color:'var(--green)'});
+    if(Number(pos.fiel_pendiente_bs)>0) h+=fila('Fiel cumplimiento 10% por cobrar ('+pos.fiel_pendiente_n+' fact.)', _rsBs(pos.fiel_pendiente_bs)+'   ('+_rsUsd(pos.fiel_pendiente_usd)+')');
+    h+=fila('CxP abiertas a proveedores ('+(pos.cxp_abiertas_n||0)+')', _rsUsd(pos.cxp_abiertas_usd));
+    if(Number(pos.seniat_pendiente_bs)>0) h+=fila('Retenciones SENIAT pendientes ('+(pos.seniat_pendiente_n||0)+' per.)', _rsBs(pos.seniat_pendiente_bs)+'   ('+_rsUsd(pos.seniat_pendiente_usd)+')', {color:'var(--text2)'});
+    h+='</div>';
+  }
 
   h+='<div class="card" style="margin-bottom:10px;font-size:11px">';
   h+='<div class="st" style="margin-bottom:6px;font-size:11px">ENTRO</div>';
