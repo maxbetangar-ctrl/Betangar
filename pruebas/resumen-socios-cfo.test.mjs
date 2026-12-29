@@ -40,3 +40,12 @@ test('UI de app.js renderiza semáforo de pre-cierre, conciliación, deuda camio
   assert.ok(app.includes('1. CONCILIACION BANCARIA — CUENTA OPERATIVA (0191...2653)'), 'UI debe pintar bloque 1')
   assert.ok(app.includes('2. PRODUCCION DE LA SEMANA Y POSICION PATRIMONIAL AL DOMINGO'), 'UI debe pintar bloque 2 patrimonial')
 })
+
+test('bnc_clasificar() arregla de raíz puente con proveedores por RIF, COBITF, retiro BCV USD y sync deuda_abonos', () => {
+  const bncSql = readFileSync('migraciones/bnc_clasificar_raiz_2026-12-29.sql', 'utf8')
+  assert.ok(bncSql.includes('base:proveedor_rif') && bncSql.includes('from public.proveedores p'), 'Debe cruzar proveedores por RIF')
+  assert.ok(bncSql.includes("tipo_banco ilike '%COBITF%'"), 'Debe clasificar IGTF bancario COBITF como impuestos')
+  assert.ok(bncSql.includes("banco:type_intervencion_retiro"), 'Debe clasificar retiros efectivo BCV USD como traspaso_interno no gasto')
+  assert.ok(bncSql.includes("set pata='fiel'") && bncSql.includes('reintegro fiel cumplimiento'), 'Debe marcar pata=fiel automáticamente')
+  assert.ok(bncSql.includes('insert into public.deuda_abonos'), 'Debe mantener MaxDeudas (deuda_abonos) sincronizado con Auto Unión')
+})
