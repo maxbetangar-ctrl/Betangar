@@ -153,6 +153,7 @@ libro_bnc as (
     from public.bnc_movimientos m
    where m.cuenta in ('01910031682131012653', '01910040502140088290', '01910040522340021897')
      and not public.btg_es_espejo(m.id)
+     and coalesce(m.categoria,'') <> 'duplicado'
      and m.saldo_anterior is not null
      and m.control_number ~ '^[0-9]+$'
 ),
@@ -167,16 +168,16 @@ cta_op as (
       (select l.saldo_despues  from libro_bnc l where l.cuenta='01910031682131012653' and l.f <= p_hasta order by l.f desc, l.cn desc limit 1),
       0
     ) as fin_bs,
-    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='credito' and m.categoria='cobro_alcaldia'), 0) as in_alc_bs,
-    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='credito' and m.categoria='cobro_alcaldia'), 0) as in_alc_usd,
-    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='credito' and coalesce(m.categoria,'') not in ('cobro_alcaldia','traspaso_interno')), 0) as in_otros_bs,
-    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='credito' and coalesce(m.categoria,'') not in ('cobro_alcaldia','traspaso_interno')), 0) as in_otros_usd,
-    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='debito' and coalesce(m.es_gasto, true) and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as out_gasto_bs,
-    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='debito' and coalesce(m.es_gasto, true) and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as out_gasto_usd,
-    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='debito' and not coalesce(m.es_gasto, true) and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as out_nogasto_bs,
-    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='debito' and not coalesce(m.es_gasto, true) and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as out_nogasto_usd,
-    coalesce((select sum(case when m.tipo='debito' then m.monto else -m.monto end) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.categoria='traspaso_interno'), 0) as traspaso_a_fiscal_neto_bs,
-    coalesce((select sum(case when m.tipo='debito' then public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria) else -public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria) end) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.categoria='traspaso_interno'), 0) as traspaso_a_fiscal_neto_usd
+    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='credito' and m.categoria='cobro_alcaldia'), 0) as in_alc_bs,
+    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='credito' and m.categoria='cobro_alcaldia'), 0) as in_alc_usd,
+    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='credito' and coalesce(m.categoria,'') not in ('cobro_alcaldia','traspaso_interno')), 0) as in_otros_bs,
+    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='credito' and coalesce(m.categoria,'') not in ('cobro_alcaldia','traspaso_interno')), 0) as in_otros_usd,
+    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='debito' and coalesce(m.es_gasto, true) and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as out_gasto_bs,
+    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='debito' and coalesce(m.es_gasto, true) and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as out_gasto_usd,
+    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='debito' and not coalesce(m.es_gasto, true) and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as out_nogasto_bs,
+    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='debito' and not coalesce(m.es_gasto, true) and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as out_nogasto_usd,
+    coalesce((select sum(case when m.tipo='debito' then m.monto else -m.monto end) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.categoria='traspaso_interno'), 0) as traspaso_a_fiscal_neto_bs,
+    coalesce((select sum(case when m.tipo='debito' then public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria) else -public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria) end) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.categoria='traspaso_interno'), 0) as traspaso_a_fiscal_neto_usd
 ),
 cta_op_calc as (
   select op.*,
@@ -226,7 +227,7 @@ mov as (
    where m.cuenta = '01910031682131012653'
      and m.fecha::date between p_desde and p_hasta
      and not public.btg_es_espejo(m.id)
-     and m.categoria is distinct from 'traspaso_interno'
+     and coalesce(m.categoria,'') not in ('traspaso_interno','duplicado')
 ),
 mov_cta_usd as (
   select m.id, m.fecha::date as f, m.tipo, round(m.monto, 2) as usd, coalesce(m.categoria, 'divisas') as categoria,
@@ -262,7 +263,7 @@ divisas_sueltas as (
      and not n.es_intervencion_bcv
      and not exists (select 1 from camiones c where c.id = n.id)
 ),
-pagables as (select * from gasto where categoria not in ('nomina','comision_banco','impuestos')),
+pagables as (select * from gasto where categoria not in ('nomina','comision_banco','impuestos','pago_socio')),
 prov as (
   select coalesce(public.btg_proveedor_de(txt), '(sin identificar)') nombre,
          public.btg_proveedor_de(txt) is not null ident,

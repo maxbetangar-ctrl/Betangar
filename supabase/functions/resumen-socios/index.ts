@@ -414,7 +414,7 @@ async function armarPdf(r: any, empresa: string, membrete: any): Promise<Uint8Ar
   y -= 2;
   pag.drawLine({ start: { x: M, y: y + 7 }, end: { x: ANCHO - M, y: y + 7 }, thickness: 0.6, color: RAYA });
   fila("Subtotal pagos a proveedores y terceros", `${bs(subProvBs)}   (${usd(subProvUsd)})`, { size: 8.8, color: SUAVE });
-  fila("+ Nómina del personal, comisiones bancarias e impuestos directos", `${bs(nomYComBs)}   (${usd(nomYComUsd)})`, { size: 8.8, color: SUAVE });
+  fila("+ Nómina, pagos a socios, comisiones bancarias e impuestos directos", `${bs(nomYComBs)}   (${usd(nomYComUsd)})`, { size: 8.8, color: SUAVE });
   fila("= TOTAL GASTO OPERATIVO (igual al punto 3 de Conciliación)", `${bs(totGastoBs)}   (${usd(totGastoUsd)})`, { bold: true, size: 9.2, color: AZUL });
 
   // ── FIRMA DE MÁXIMO ──

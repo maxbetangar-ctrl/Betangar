@@ -71,8 +71,16 @@ begin
    where position(c.cuenta in (coalesce(m.descripcion,'') || ' ' || coalesce(m.concepto_banco,''))) > 0
      and c.cuenta is distinct from m.cuenta
      and coalesce(m.tipo_banco,'') !~* 'IMPUESTOS|Comisi|COBITF'
-     and coalesce(m.categoria,'') not in ('traspaso_interno','impuestos','comision_banco','compra_divisas')
+     and coalesce(m.categoria,'') not in ('traspaso_interno','impuestos','comision_banco','compra_divisas','duplicado')
      and coalesce(m.clasificado_por,'') not like 'manual:%';
+
+  update bnc_movimientos
+     set categoria='traspaso_interno', es_gasto=false,
+         clasificado_por='concepto:transferencia_entre_cuentas', clasificado_at=now()
+   where tipo='debito'
+     and (categoria is null or (categoria='sin_clasificar' and clasificado_por='ninguna_regla'))
+     and (coalesce(descripcion,'') || ' ' || coalesce(concepto_banco,'')) ~* 'tran\s*ferencia\s+entre\s+cta'
+     and coalesce(clasificado_por,'') not like 'manual:%';
 
   -- ═══ ENTRADAS ═══
   update bnc_movimientos
@@ -194,13 +202,13 @@ begin
       ('pago_socio',        true,  'socio',       'pago a socio|pago socio|fiel cumpl|sociedad betangar|abono 0,5|reparto de dividendo|7 por ciento'),
       ('resp_social',       true,  'resp_social', 'resp\.? *social|responsabilidad social|aporte social'),
       ('impuestos',         true,  'impuestos',   'seniat|\yislr\y|\yiva\y|impuesto|retenc|\ydpp\y|pensionad|\yigtf\y|cobitf'),
-      ('nomina',            true,  'nomina',      'n[oó]mina|\ysem ?\d'),
+      ('nomina',            true,  'nomina',      'n[oó]mina|\ysem ?\d|liquidaci[oó]n'),
       ('combustible',       true,  'combustible', 'gasoil|combustible|gasolina'),
       ('seguro',            true,  'seguro',      'seguro m[eé]dico|salud zulia'),
       ('software',          true,  'software',    'galac|sofware|software|programa g\y'),
       ('tramites',          true,  'tramites',    '\yrnc\y|bombero|arancel|permiso|solvencia'),
       ('dotacion',          true,  'dotacion',    'uniforme|chaleco|dotaci'),
-      ('mantenimiento',     true,  'mantto',      'servicio a unidad|mantenimiento|filtro|aceite|repuesto|caucho|goma|llanta|lavado|\btealca\b|\bmrw\b|retiro de bomba'),
+      ('mantenimiento',     true,  'mantto',      'servicio a unidad|mantenimiento|filtro|aceite|repuesto|caucho|goma|llanta|lavado|tornillo|\btealca\b|\bmrw\b|retiro de bomba'),
       ('implantacion_maxware', true, 'alejandra', 'virginia castillo|apoyo administrativo'),
       ('otro',              true,  'navidad_imau','aporte.*imau|cesta nav|obsequio')
     ) as v(cat, gasto, regla, patron)
@@ -216,13 +224,13 @@ begin
       ('pago_socio',        true,  'socio',       'pago a socio|pago socio|fiel cumpl|sociedad betangar|abono 0,5|reparto de dividendo|7 por ciento'),
       ('resp_social',       true,  'resp_social', 'resp\.? *social|responsabilidad social|aporte social'),
       ('impuestos',         true,  'impuestos',   'seniat|\yislr\y|\yiva\y|impuesto|retenc|\ydpp\y|pensionad|\yigtf\y|cobitf'),
-      ('nomina',            true,  'nomina',      'n[oó]mina|\ysem ?\d'),
+      ('nomina',            true,  'nomina',      'n[oó]mina|\ysem ?\d|liquidaci[oó]n'),
       ('combustible',       true,  'combustible', 'gasoil|combustible|gasolina'),
       ('seguro',            true,  'seguro',      'seguro m[eé]dico|salud zulia'),
       ('software',          true,  'software',    'galac|sofware|software|programa g\y'),
       ('tramites',          true,  'tramites',    '\yrnc\y|bombero|arancel|permiso|solvencia'),
       ('dotacion',          true,  'dotacion',    'uniforme|chaleco|dotaci'),
-      ('mantenimiento',     true,  'mantto',      'servicio a unidad|mantenimiento|filtro|aceite|repuesto|caucho|goma|llanta|lavado|\btealca\b|\bmrw\b|retiro de bomba'),
+      ('mantenimiento',     true,  'mantto',      'servicio a unidad|mantenimiento|filtro|aceite|repuesto|caucho|goma|llanta|lavado|tornillo|\btealca\b|\bmrw\b|retiro de bomba'),
       ('implantacion_maxware', true, 'alejandra', 'virginia castillo|apoyo administrativo'),
       ('otro',              true,  'navidad_imau','aporte.*imau|cesta nav|obsequio')
     ) as v(cat, gasto, regla, patron)
@@ -257,12 +265,12 @@ begin
     from bnc_movimientos m
    where m.categoria = 'compra_divisas' and m.tasa_real > 0
      and (m.descripcion ilike '%auto union%' or m.descripcion ilike '%pago camion%')
-     and m.fecha >= '2026-08-01'
+     and m.fecha::date >= '2026-11-01'
      and not exists (
        select 1 from btg_fondo_divisas f
         where f.tipo = 'aplicacion_deuda'
-          and f.fecha = m.fecha::date
-          and f.usd = -round((m.monto / m.tasa_real)::numeric, 2)
+          and abs(f.fecha - m.fecha::date) <= 4
+          and abs(f.usd - (-round((m.monto / m.tasa_real)::numeric, 2))) <= 0.01
      );
 
   -- Sincronización viva hacia `deuda_abonos` (desde noviembre 2026 en adelante; abril-octubre ya vino del Excel auditado)
@@ -293,5 +301,60 @@ end;
 $function$;
 
 notify pgrst, 'reload schema';
+
+-- 2. Eliminar los 2 duplicados exactos de octubre en btg_fondo_divisas (-5.000 el 16/10 y -14.000 el 24/10)
+delete from public.btg_fondo_divisas
+ where id in (144, 145)
+   and tipo = 'aplicacion_deuda'
+   and registrado_por = 'Auto Unión DC';
+
+-- 3. Mejorar btg_proveedor_de() para soportar nombres en orden APELLIDO NOMBRE (como manda BNC) y fallback bnc_entidades
+create or replace function public.btg_proveedor_de(p_txt text)
+ returns text
+ language sql
+ stable
+as $fn$
+  with t as (
+    select bnc_norm_ident(coalesce(p_txt,'')) as ident,
+           btg_nombre_comercial(
+             substring(coalesce(p_txt,'') from 'A FAVOR DE:\s*([^|]*?)\s*(PARA LA CUENTA|$)')) as nom
+  )
+  select coalesce(
+    -- 1º RIF exacto en proveedores
+    (select p.nombre from public.proveedores p, t
+      where p.rif is not null and length(bnc_norm_ident(p.rif)) >= 8
+        and t.ident like '%'||bnc_norm_ident(p.rif)||'%' limit 1),
+    -- 2º Nombre directo en proveedores (>= 8 chars)
+    (select p.nombre from public.proveedores p, t
+      where length(t.nom) >= 8 and length(btg_nombre_comercial(p.nombre)) >= 8
+        and (t.nom like '%'||btg_nombre_comercial(p.nombre)||'%'
+          or btg_nombre_comercial(p.nombre) like '%'||t.nom||'%') limit 1),
+    -- 3º Nombre sin importar orden (ej. BNC "PACCINI PAJARO HUMBERTO ANTONIO" vs "HUMBERTO ANTONIO PACCINI PAJARO")
+    (select p.nombre from public.proveedores p, t
+      where length(t.nom) >= 8 and length(btg_nombre_comercial(p.nombre)) >= 8
+        and (
+          select count(*) from unnest(regexp_split_to_array(btg_nombre_comercial(p.nombre), '\s+')) w
+           where length(w) >= 4
+        ) >= 2
+        and not exists (
+          select 1 from unnest(regexp_split_to_array(btg_nombre_comercial(p.nombre), '\s+')) w
+           where length(w) >= 4
+             and position(w in t.nom) = 0
+        )
+      limit 1),
+    -- 4º Fallback a bnc_entidades por RIF
+    (select e.nombre from public.bnc_entidad_ident i
+       join public.bnc_entidades e on e.id = i.entidad_id, t
+      where length(i.ident) >= 8 and t.ident like '%'||i.ident||'%'
+      limit 1)
+  );
+$fn$;
+
+-- 4. Marcar las 2 partidas provisionales duplicadas de intereses del 30/11/2026 en BNC (reemplazadas a las 20:30)
+update public.bnc_movimientos
+   set categoria = 'duplicado', es_gasto = false,
+       clasificado_por = 'manual:duplicado_cierre_bnc', clasificado_at = now()
+ where id in ('bnc_11235701', 'bnc_11235702')
+   and fecha::date = '2026-11-30';
 
 commit;
