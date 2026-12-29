@@ -29,5 +29,7 @@ test('imprimirLoteRetenciones abre ventana síncrona, convierte PDFs a img liber
   assert.ok(!bloque.includes('zoom:0.84'), 'No debe usar zoom CSS incompatible con Firefox')
   assert.ok(bloque.includes(".replace(/@page\\s*\\{[^}]*\\}/gi, '')"), 'Debe limpiar @page de retStyles para no romper portrait')
   assert.ok(bloque.includes('agente_direccion: brandDir()'), 'Debe pasar agente_direccion (no agente_dir) a retHtmlIVA/ISLR')
+  assert.ok(bloque.includes('retf-inc-fac') && bloque.includes('agregarPaginaFacturaSiAplica'), 'Debe incluir facturas adjuntas sin duplicar cuando tiene IVA e ISLR')
+  assert.ok(html.includes('id="retf-inc-fac"') && html.includes('abrirLoteRetencionesDesdeLibro()'), 'HTML debe incluir casilla Incluir facturas y acceso directo desde Libro de Retenciones')
   assert.ok(bloque.includes('lote-btn-print') && !bloque.includes('setTimeout(go,5000)'), 'Debe esperar a todas las imágenes/PDFs sin cortar a los 5s')
 })

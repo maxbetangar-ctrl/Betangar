@@ -46674,6 +46674,22 @@ function renderRetencionesFirmadas(){
   }).join('');
 }
 
+async function abrirLoteRetencionesDesdeLibro(){
+  try{
+    var mes = gv('ret-mes');
+    if(typeof switchProvTab==='function') switchProvTab('firmadas');
+    if(!(RET_FIRMADAS && RET_FIRMADAS.length) && typeof cargarRetencionesFirmadas==='function'){
+      await cargarRetencionesFirmadas(true);
+    }
+    if(mes){ sv('retf-mes', mes); sv('retf-des',''); sv('retf-hta',''); }
+    var chk = g('retf-inc-fac'); if(chk) chk.checked = true;
+    if(typeof renderRetencionesFirmadas==='function') renderRetencionesFirmadas();
+    imprimirLoteRetenciones();
+  }catch(e){
+    mostrarToast('No se pudo abrir el lote: '+(e&&e.message||e),'error');
+  }
+}
+
 async function imprimirLoteRetenciones(){
   var lista = _retfFiltradas();
   if(!lista.length){
@@ -46713,7 +46729,8 @@ async function imprimirLoteRetenciones(){
     var esc = (typeof _escHtml==='function') ? _escHtml : function(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); };
     var n2 = function(v){ return (Number(v)||0).toLocaleString('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2}); };
 
-    // 1) Firmar URLs en paralelo (lotes de 8) para las que tienen imagen o PDF archivado
+    // 1) Firmar URLs en paralelo (lotes de 8) para retenciones y (si aplica) sus facturas CxP adjuntas
+    var incluirFacturas = !!(g('retf-inc-fac') && g('retf-inc-fac').checked);
     var urlMap = {};
     var conImg = lista.filter(function(r){ return !!r.imagen_path; });
     for(var i=0; i<conImg.length; i+=8){
@@ -46723,6 +46740,31 @@ async function imprimirLoteRetenciones(){
           .then(function(sr){ if(sr && sr.data && sr.data.signedUrl) urlMap[r.id] = sr.data.signedUrl; })
           .catch(function(){});
       }));
+    }
+
+    var facPorRet = {};
+    var facUrlMap = {};
+    var facsUnicas = [];
+    if(incluirFacturas && typeof _retfBuscarFacturaCxp==='function'){
+      var facVistaSign = {};
+      lista.forEach(function(r){
+        var f = _retfBuscarFacturaCxp(r);
+        if(f){
+          facPorRet[r.id] = f;
+          if(f.foto && !facVistaSign[f.id]){
+            facVistaSign[f.id] = 1;
+            facsUnicas.push(f);
+          }
+        }
+      });
+      for(var j=0; j<facsUnicas.length; j+=8){
+        var fChunk = facsUnicas.slice(j, j+8);
+        await Promise.all(fChunk.map(function(f){
+          return supabase.storage.from('facturas').createSignedUrl(f.foto, 1800)
+            .then(function(sr){ if(sr && sr.data && sr.data.signedUrl) facUrlMap[f.id] = sr.data.signedUrl; })
+            .catch(function(){});
+        }));
+      }
     }
 
     // 2) Armar carátula resumen del lote (Libro del Contador)
@@ -46737,7 +46779,8 @@ async function imprimirLoteRetenciones(){
     if(gv('retf-des')||gv('retf-hta')) filtroDesc.push('Fechas: '+(gv('retf-des')||'inicio')+' al '+(gv('retf-hta')||'hoy'));
     if(gv('retf-nums')) filtroDesc.push('N°: '+gv('retf-nums'));
     if(gv('retf-q'))    filtroDesc.push('Filtro: '+gv('retf-q'));
-    var rangoTxt = filtroDesc.length ? filtroDesc.join(' · ') : 'Todas las retenciones filtradas';
+    var rangoTxt = (filtroDesc.length ? filtroDesc.join(' · ') : 'Todas las retenciones filtradas')
+      + (incluirFacturas ? (' · Con ' + facsUnicas.length + ' factura(s) adjunta(s)') : '');
 
     var coverHtml = '<div class="lote-page lote-cover">'
       + '<div style="background:linear-gradient(135deg,#0f2544,#1e3a5f);padding:14px 20px;color:#fff;border-bottom:3px solid #7dc941;display:flex;justify-content:space-between;align-items:center;-webkit-print-color-adjust:exact;print-color-adjust:exact">'
@@ -46777,6 +46820,29 @@ async function imprimirLoteRetenciones(){
     var retStyles = '';
     var hayPdfs = false;
     var pages = [coverHtml];
+    var facImpresa = {};
+    function agregarPaginaFacturaSiAplica(r){
+      if(!incluirFacturas) return;
+      var fac = facPorRet[r.id];
+      if(!fac || !fac.foto || facImpresa[fac.id]) return;
+      var uFac = facUrlMap[fac.id];
+      if(!uFac) return;
+      facImpresa[fac.id] = 1;
+      var tagFac = 'FACTURA N° '+(fac.nro_factura||r.factura||'s/n')+' · '+(fac.prov_nombre||r.proveedor||'')+(fac.num_control?(' · Ctrl '+fac.num_control):'');
+      var esPdfFac = /\.pdf($|\?)/i.test(String(fac.foto||''));
+      if(esPdfFac){
+        hayPdfs = true;
+        pages.push('<div class="lote-page lote-pdf-slot" data-pdf-url="'+esc(uFac)+'" data-tag="'+esc(tagFac)+'">'
+          + '<div class="lote-tag">🧾 '+esc(tagFac)+'</div>'
+          + '<div class="lote-pdf-msg">⏳ Renderizando PDF de factura '+esc(fac.nro_factura||'')+'…</div>'
+          + '</div>');
+      } else {
+        pages.push('<div class="lote-page lote-img-page">'
+          + '<div class="lote-tag">🧾 '+esc(tagFac)+'</div>'
+          + '<img src="'+uFac+'" class="lote-img" alt="'+esc(tagFac)+'">'
+          + '</div>');
+      }
+    }
     lista.forEach(function(r){
       var uImg = urlMap[r.id];
       var esPdfArch = Boolean(uImg && /\.pdf($|\?)/i.test(String(r.imagen_path||'')));
@@ -46785,6 +46851,7 @@ async function imprimirLoteRetenciones(){
           + '<div class="lote-tag">'+esc(r.tipo)+' N° '+esc(r.numero)+' · '+esc(r.proveedor||'')+' · Fact. '+esc(r.factura||'—')+'</div>'
           + '<img src="'+uImg+'" class="lote-img" alt="'+esc(r.numero)+'">'
           + '</div>');
+        agregarPaginaFacturaSiAplica(r);
         return;
       }
       if(esPdfArch){
@@ -46793,9 +46860,10 @@ async function imprimirLoteRetenciones(){
           + '<div class="lote-tag">'+esc(r.tipo)+' N° '+esc(r.numero)+' · '+esc(r.proveedor||'')+' · Fact. '+esc(r.factura||'—')+'</div>'
           + '<div class="lote-pdf-msg">⏳ Renderizando PDF '+esc(r.numero)+'…</div>'
           + '</div>');
+        agregarPaginaFacturaSiAplica(r);
         return;
       }
-      var fac = (typeof _retfBuscarFacturaCxp==='function') ? _retfBuscarFacturaCxp(r) : null;
+      var fac = facPorRet[r.id] || ((typeof _retfBuscarFacturaCxp==='function') ? _retfBuscarFacturaCxp(r) : null);
       if(fac && typeof retHtmlIVA==='function' && typeof retHtmlISLR==='function'){
         var prov = (PROVEEDORES||[]).find(function(p){ return String(p.id)===String(fac.prov_id); })||{};
         var d = {
@@ -46830,6 +46898,7 @@ async function imprimirLoteRetenciones(){
             .replace(/(^|[}\s,])body(?=\s*\{)/gi, '$1.lote-ret-doc');
         }
         pages.push('<div class="lote-page lote-ret-doc '+(r.tipo==='IVA'?'lote-ret-iva':'lote-ret-islr')+'" style="' + bVars + '">' + (mb ? mb[1] : fullH) + '</div>');
+        agregarPaginaFacturaSiAplica(r);
         return;
       }
       pages.push('<div class="lote-page" style="padding:24px;border:1px dashed #94a3b8;border-radius:8px">'
@@ -46837,6 +46906,7 @@ async function imprimirLoteRetenciones(){
         + '<p style="font-size:12px;color:#334155">Proveedor: <b>'+esc(r.proveedor||'—')+'</b> ('+esc(r.rif||'—')+') · Factura: <b>'+esc(r.factura||'—')+'</b> · Emisión: '+(r.fecha_emision?formatFecha(r.fecha_emision):'—')+' · Monto retenido: <b>Bs '+n2(r.monto_bs||0)+'</b></p>'
         + '<p style="font-size:11px;color:#64748b;margin-top:8px">Este registro histórico no tiene archivo adjunto en el repositorio.</p>'
         + '</div>');
+      agregarPaginaFacturaSiAplica(r);
     });
 
     var css = '*{box-sizing:border-box}body{margin:0;padding:0;background:#f1f5f9;color:#111;font-family:Segoe UI,Arial,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
