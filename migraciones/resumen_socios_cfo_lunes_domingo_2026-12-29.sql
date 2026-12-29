@@ -1,22 +1,22 @@
 -- ════════════════════════════════════════════════════════════════════════════════════════════
 -- RESUMEN DE SOCIOS ESTÁNDAR CFO / AUDITORÍA — CORTE FIJO LUNES A DOMINGO + ADUANA PRE-CIERRE
 -- Fecha: 2026-12-29 · Autorizado por Máximo Betancourt
---
--- Cambios estructurales:
+-- Versión blindada (6 cierres de auditoría externa):
 --   1. Período fijo e invariable Lunes a Domingo (7 días exactos, alineado con Planillas y Nómina).
---      Elimina los micro-ciclos erráticos y los falsos cortes por reintegros de Fiel Cumplimiento.
---   2. Aduana de Pre-Cierre los lunes (motivo = 'precierre_lunes') para conciliar movimientos
---      «sin clasificar» y cobros sin factura antes del envío oficial del martes 09:00 VE.
---   3. Separación estricta de Tesorería en `btg_resumen_socios`:
---      · Cuenta Operativa BNC (01910031682131012653): Saldo Inicial + Entradas - Salidas = Saldo Final
---        exacto al céntimo desde el libro bancario (`saldo_anterior` + `control_number`), con
---        cálculo explícito del Diferencial Cambiario en USD para cuadrar con calculadora.
---      · Cuenta Fiscal Retenciones/SENIAT (01910040502140088290): reportada aparte, sin inflar caja libre.
---      · Fondo de Divisas (`v_fondo_divisas`).
---   4. Posición al Cierre del Domingo (viajes ejecutados en la semana, Fiel 10% retenido por cobrar,
---      CxP abiertas a proveedores y obligaciones SENIAT pendientes).
---   5. Hechos Posteriores al Cierre (`hechos_posteriores`): cobros de la Alcaldía ingresados entre
---      el lunes posterior al corte y el momento de emisión, evitando la duda de «¿y el pago de ayer?».
+--   2. Aduana de Pre-Cierre los lunes (motivo = 'precierre_lunes') auditando VES + Divisas USD +
+--      Proveedores + Facturas Alcaldía + Integridad de sincronización BNC.
+--   3. Conciliación bancaria exacta por cuenta con verificación matemática real (`descuadre_bs`):
+--      · Cuenta Operativa BNC (01910031682131012653): Inicio + Entradas - Salidas + Efecto Cambiario = Final.
+--      · Cuenta Divisas BNC (01910040522340021897): Inicio + Abonos - Retiros = Final real en banco.
+--      · Cuenta Fiscal Retenciones/SENIAT (01910040502140088290): Inicio + Traspasos - Pagos SENIAT = Final.
+--      · Libro extracontable Fondo Divisas (`btg_fondo_divisas`) estrictamente cortado a `<= p_hasta`.
+--   4. Cero fugas de «viaje en el tiempo» al consultar semanas pasadas: `hechos_posteriores` acotado a
+--      `(p_hasta + 1 .. least(hoy_ve, p_hasta + 7))`, `btg_fondo_divisas <= p_hasta`, `fiel_falta <= p_hasta`,
+--      `facturas_neto_pendiente <= p_hasta`, y `cxp_pend` por saldo insoluto real a `<= p_hasta`.
+--   5. Posición patrimonial completa al domingo: viajes producidos, facturas Alcaldía 90% pendientes,
+--      Fiel 10% por cobrar, deuda 12 camiones JAC (Auto Unión: abonado semana, acumulado y saldo restante),
+--      CxP abiertas y retenciones SENIAT pendientes.
+--   6. Amarre exacto `salio_no_gasto.total_bs = cta_op.out_nogasto_bs` incluso en semanas con Intervención BCV.
 -- ════════════════════════════════════════════════════════════════════════════════════════════
 
 begin;
@@ -29,7 +29,6 @@ language sql stable security definer set search_path = public as $fn$
     select coalesce(p_hoy, (now() at time zone 'America/Caracas')::date) as hoy
   ),
   sem as (
-    -- Último domingo completamente cerrado (si hoy es lun 28 -> dom 27; mar 29 -> dom 27; dom 27 -> dom 20)
     select (ctx.hoy - extract(isodow from ctx.hoy)::int)::date as d_fin,
            ((ctx.hoy - extract(isodow from ctx.hoy)::int) - 6)::date as d_ini,
            extract(isodow from ctx.hoy)::int as dow,
@@ -37,9 +36,6 @@ language sql stable security definer set search_path = public as $fn$
       from ctx
   ),
   ya as (
-    -- Una semana Lun–Dom se considera ya enviada únicamente si existe una corrida que arrancó en o antes
-    -- de ese lunes y cerró exactamente ese domingo (o posterior). Así un micro-ciclo viejo (ej. 22..27)
-    -- queda registrado, y la nueva regla aplica limpia cada semana Lun–Dom no enviada.
     select exists (
       select 1 from public.btg_resumen_socios_corridas c, sem
        where c.hasta >= sem.d_fin
@@ -91,7 +87,7 @@ begin
 end;
 $fn$;
 
--- 4. Motor financiero único del Resumen de Socios (CFO / Auditoría)
+-- 4. Motor financiero único del Resumen de Socios (CFO / Auditoría Externa)
 create or replace function public.btg_resumen_socios(p_desde date, p_hasta date)
 returns jsonb
 language sql stable security definer set search_path = public as $fn$
@@ -100,6 +96,9 @@ with guard as (
     when coalesce(auth.role(), '') = 'service_role' then true
     else public.btg_ve_financiero_o_falla()
   end as ok
+),
+ctx as (
+  select (now() at time zone 'America/Caracas')::date as hoy_ve
 ),
 tasas_ext as (
   select public.btg_tasa_de(p_desde) as t_ini,
@@ -113,6 +112,7 @@ par_divisas as (
       select dd.id, dd.monto
         from public.bnc_movimientos dd
        where dd.tipo = 'debito'
+         and dd.cuenta = '01910031682131012653'
          and dd.fecha::date = c.fecha::date
          and abs(dd.monto - c.monto * c.tasa_real) <= 2
        order by abs(dd.monto - c.monto * c.tasa_real)
@@ -145,14 +145,13 @@ ves_post as (
      and upper(coalesce(m.moneda, 'VES')) = 'VES'
      and not public.btg_es_espejo(m.id)
 ),
--- ── LIBRO BANCARIO EXACTO POR CUENTA (Operativa ...2653 vs Fiscal SENIAT ...8290) ──
+-- ── LIBRO BANCARIO EXACTO POR CUENTA (Operativa ...2653, Fiscal SENIAT ...8290 y Divisas ...1897) ──
 libro_bnc as (
   select m.id, m.cuenta, m.fecha::date as f, m.control_number::bigint as cn, m.tipo, m.monto,
          m.categoria, m.es_gasto, m.saldo_anterior,
-         (m.saldo_anterior + case when m.tipo='credito' then m.monto else -m.monto end) as saldo_despues,
-         public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria) as usd
+         (m.saldo_anterior + case when m.tipo='credito' then m.monto else -m.monto end) as saldo_despues
     from public.bnc_movimientos m
-   where m.cuenta in ('01910031682131012653', '01910040502140088290')
+   where m.cuenta in ('01910031682131012653', '01910040502140088290', '01910040522340021897')
      and not public.btg_es_espejo(m.id)
      and m.saldo_anterior is not null
      and m.control_number ~ '^[0-9]+$'
@@ -172,12 +171,17 @@ cta_op as (
     coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='credito' and m.categoria='cobro_alcaldia'), 0) as in_alc_usd,
     coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='credito' and coalesce(m.categoria,'') not in ('cobro_alcaldia','traspaso_interno')), 0) as in_otros_bs,
     coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='credito' and coalesce(m.categoria,'') not in ('cobro_alcaldia','traspaso_interno')), 0) as in_otros_usd,
-    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='debito' and m.es_gasto and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as out_gasto_bs,
-    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='debito' and m.es_gasto and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as out_gasto_usd,
-    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='debito' and not m.es_gasto and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as out_nogasto_bs,
-    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='debito' and not m.es_gasto and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as out_nogasto_usd,
+    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='debito' and coalesce(m.es_gasto, true) and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as out_gasto_bs,
+    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='debito' and coalesce(m.es_gasto, true) and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as out_gasto_usd,
+    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='debito' and not coalesce(m.es_gasto, true) and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as out_nogasto_bs,
+    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='debito' and not coalesce(m.es_gasto, true) and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as out_nogasto_usd,
     coalesce((select sum(case when m.tipo='debito' then m.monto else -m.monto end) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.categoria='traspaso_interno'), 0) as traspaso_a_fiscal_neto_bs,
     coalesce((select sum(case when m.tipo='debito' then public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria) else -public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria) end) from public.bnc_movimientos m where m.cuenta='01910031682131012653' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.categoria='traspaso_interno'), 0) as traspaso_a_fiscal_neto_usd
+),
+cta_op_calc as (
+  select op.*,
+         round((op.ini_bs + op.in_alc_bs + op.in_otros_bs - op.out_gasto_bs - op.out_nogasto_bs - op.traspaso_a_fiscal_neto_bs) - op.fin_bs, 2) as descuadre_bs
+    from cta_op op
 ),
 cta_fisc as (
   select
@@ -190,30 +194,50 @@ cta_fisc as (
       (select l.saldo_despues  from libro_bnc l where l.cuenta='01910040502140088290' and l.f <= p_hasta order by l.f desc, l.cn desc limit 1),
       0
     ) as fin_bs,
+    coalesce((select sum(case when m.tipo='credito' then m.monto else -m.monto end) from public.bnc_movimientos m where m.cuenta='01910040502140088290' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.categoria='traspaso_interno'), 0) as traspasos_neto_bs,
     coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910040502140088290' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='debito' and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as pagos_seniat_bs
 ),
+cta_usd as (
+  select
+    coalesce(
+      (select l.saldo_anterior from libro_bnc l where l.cuenta='01910040522340021897' and l.f between p_desde and p_hasta order by l.f asc, l.cn asc limit 1),
+      (select l.saldo_despues  from libro_bnc l where l.cuenta='01910040522340021897' and l.f < p_desde order by l.f desc, l.cn desc limit 1),
+      0
+    ) as ini_usd,
+    coalesce(
+      (select l.saldo_despues  from libro_bnc l where l.cuenta='01910040522340021897' and l.f <= p_hasta order by l.f desc, l.cn desc limit 1),
+      0
+    ) as fin_usd,
+    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910040522340021897' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='credito'), 0) as entradas_usd,
+    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910040522340021897' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='debito'), 0) as salidas_usd
+),
 mov as (
-  -- ⛔ SOLO CUENTA OPERATIVA EN BOLÍVARES (01910031682131012653): antes mezclaba débitos de la
-  -- cuenta en USD (01910040522340021897), sumando dólares crudos dentro de `sum(monto) as bs` y
-  -- duplicando en el gasto los US$ que ya habían salido como compra de divisas.
-  select m.id, m.fecha::date f, m.tipo, m.monto, m.categoria, m.es_gasto, m.factura, m.pata,
-         m.referencia,
+  -- ⛔ SOLO CUENTA OPERATIVA EN BOLÍVARES (01910031682131012653).
+  -- Incluye TODOS los débitos operativos y no-gasto (incluidas intervenciones BCV) para que
+  -- `salio_gasto.total_bs = cta_op.out_gasto_bs` y `salio_no_gasto.total_bs = cta_op.out_nogasto_bs` siempre.
+  select m.id, m.fecha::date f, m.tipo, m.monto, m.categoria, coalesce(m.es_gasto, true) as es_gasto,
+         m.factura, m.pata, m.referencia,
          public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria) usd,
          public.btg_tasa_mov(m.fecha::date, m.tasa_real, m.categoria) tasa,
          trim(regexp_replace(coalesce(m.descripcion,'') || ' ' || coalesce(m.concepto_banco,''),
-                             '[[:cntrl:]]+', ' ', 'g')) txt
+                             '[[:cntrl:]]+', ' ', 'g')) txt,
+         exists (select 1 from par_divisas pd where pd.debito_id = m.id) as es_intervencion_bcv
     from public.bnc_movimientos m
    where m.cuenta = '01910031682131012653'
      and m.fecha::date between p_desde and p_hasta
      and not public.btg_es_espejo(m.id)
      and m.categoria is distinct from 'traspaso_interno'
-     and m.id not in (select credito_id from par_divisas
-                      union all select debito_id from par_divisas)
-     and m.id not in (select id from abono_sin_pata)),
+),
 mov_cta_usd as (
-  select m.fecha::date as f, m.tipo, round(m.monto, 2) as usd, coalesce(m.categoria, 'divisas') as categoria,
-         coalesce(public.btg_proveedor_de(coalesce(m.descripcion,'') || ' ' || coalesce(m.concepto_banco,'')),
-                  left(trim(regexp_replace(coalesce(m.descripcion,'') || ' ' || coalesce(m.concepto_banco,''), '[[:cntrl:]]+', ' ', 'g')), 58)) as destino
+  select m.id, m.fecha::date as f, m.tipo, round(m.monto, 2) as usd, coalesce(m.categoria, 'divisas') as categoria,
+         case
+           when (coalesce(m.descripcion,'') || ' ' || coalesce(m.concepto_banco,'')) ~* 'reti.*intervenci[oó]n.*bcv'
+             then 'Retiro efectivo Intervención BCV'
+           when (coalesce(m.descripcion,'') || ' ' || coalesce(m.concepto_banco,'')) ~* 'abono.*intervenci[oó]n'
+             then 'Abono Intervención Cambiaria BCV'
+           else coalesce(public.btg_proveedor_de(coalesce(m.descripcion,'') || ' ' || coalesce(m.concepto_banco,'')),
+                         left(trim(regexp_replace(coalesce(m.descripcion,'') || ' ' || coalesce(m.concepto_banco,''), '[[:cntrl:]]+', ' ', 'g')), 58))
+         end as destino
     from public.bnc_movimientos m
    where m.cuenta = '01910040522340021897'
      and m.fecha::date between p_desde and p_hasta
@@ -225,12 +249,19 @@ otros_in as (select * from mov where tipo='credito' and categoria <> 'cobro_alca
 gasto as (select * from mov where tipo='debito' and es_gasto),
 nogasto as (select * from mov where tipo='debito' and not es_gasto),
 camiones as (
-  select n.f, n.monto bs, n.tasa, a.monto usd_abono
-    from nogasto n join public.deuda_abonos a on a.mov_id = n.id),
+  select n.id, n.f, n.monto bs, n.tasa,
+         coalesce(a.monto, n.usd) as usd_abono
+    from nogasto n
+    left join public.deuda_abonos a on a.mov_id = n.id
+   where a.mov_id is not null
+      or (n.categoria = 'compra_divisas' and n.txt ~* 'auto union|pago camion')
+),
 divisas_sueltas as (
   select n.* from nogasto n
-   where n.categoria='compra_divisas'
-     and not exists (select 1 from public.deuda_abonos a where a.mov_id = n.id)),
+   where n.categoria = 'compra_divisas'
+     and not n.es_intervencion_bcv
+     and not exists (select 1 from camiones c where c.id = n.id)
+),
 pagables as (select * from gasto where categoria not in ('nomina','comision_banco','impuestos')),
 prov as (
   select coalesce(public.btg_proveedor_de(txt), '(sin identificar)') nombre,
@@ -238,6 +269,7 @@ prov as (
          count(*) n, sum(monto) bs, sum(usd) usd,
          max(left(txt, 60)) muestra
     from pagables group by 1,2),
+-- ── CUENTAS POR COBRAR ALCALDÍA ESTRICTAMENTE AL CORTE `<= p_hasta` (CERO VIAJE EN EL TIEMPO) ──
 fiel_falta as (
   select m.factura, min(m.fecha::date) desde_f, sum(m.monto) neto_bs,
          (p_hasta - min(m.fecha::date)) dias,
@@ -247,13 +279,35 @@ fiel_falta as (
    where m.categoria='cobro_alcaldia' and m.pata='neto' and not public.btg_es_espejo(m.id)
      and m.fecha::date <= p_hasta and m.fecha::date >= p_hasta - 120
      and not exists (select 1 from public.bnc_movimientos g
-                      where g.factura = m.factura and g.pata='fiel' and not public.btg_es_espejo(g.id))
+                      where g.factura = m.factura and g.pata='fiel'
+                        and g.fecha::date <= p_hasta
+                        and not public.btg_es_espejo(g.id))
      and not exists (select 1 from public.cobros_factura c
-                      where c.fact = m.factura and c.pata = 'fiel')
+                      where c.fact = m.factura and c.pata = 'fiel'
+                        and c.fecha::date <= p_hasta)
    group by m.factura),
+facturas_neto_pend as (
+  select count(*)::int as n,
+         coalesce(round(sum(a.m * 0.909), 2), 0) as usd
+    from public.abonos a
+   where nullif(btrim(coalesce(a.f::text, '')), '')::date <= p_hasta
+     and nullif(btrim(coalesce(a.f::text, '')), '')::date >= p_hasta - 180
+     and not exists (select 1 from public.bnc_movimientos m
+                      where m.factura = a.fact and m.pata = 'neto'
+                        and m.fecha::date <= p_hasta
+                        and not public.btg_es_espejo(m.id))
+     and not exists (select 1 from public.cobros_factura c
+                      where c.fact = a.fact and c.pata = 'neto'
+                        and c.fecha::date <= p_hasta)
+),
 sin_tasa as (select count(*) n from mov where usd is null),
 sin_clas as (select count(*) n, sum(monto) bs, sum(usd) usd from gasto where categoria='sin_clasificar'),
--- ── POSICIÓN AL CIERRE DEL DOMINGO ──
+usd_sin_clas as (
+  select count(*)::int as n, coalesce(round(sum(usd), 2), 0) as usd
+    from mov_cta_usd
+   where categoria = 'sin_clasificar'
+),
+-- ── POSICIÓN Y PATRIMONIO AL CIERRE DEL DOMINGO `<= p_hasta` ──
 viajes_sem as (
   select coalesce(sum(coalesce(p.t, 0)), 0)::int as viajes,
          count(distinct p.f)::int as dias_operados,
@@ -262,11 +316,23 @@ viajes_sem as (
    where p.f::date between p_desde and p_hasta
 ),
 cxp_pend as (
-  select count(*)::int as n,
-         coalesce(sum(greatest(0, coalesce(c.neto_pagar, c.total_usd, 0) - coalesce((select sum(pg.monto_usd) from public.cxp_pagos pg where pg.cxp_id = c.id and pg.fecha::date <= p_hasta), 0))), 0) as usd
-    from public.cxp c
-   where coalesce(c.estado,'') not in ('pagada','pagado','anulada','anulado')
-     and coalesce(c.fecha::date, p_hasta) <= p_hasta
+  with saldos as (
+    select c.id,
+           greatest(0, coalesce(c.neto_pagar, c.total_usd, 0)
+             - coalesce((select sum(pg.monto_usd) from public.cxp_pagos pg
+                          where pg.cxp_id = c.id
+                            and nullif(btrim(coalesce(pg.fecha::text, '')), '')::date <= p_hasta), 0)) as saldo_usd
+      from public.cxp c
+     where coalesce(c.estado,'') not in ('anulada','anulado')
+       and coalesce(nullif(btrim(coalesce(c.fecha::text, '')), '')::date, p_hasta) <= p_hasta
+       -- Si fue marcada pagada sin filas en cxp_pagos en o antes del corte, excluirla
+       and not (coalesce(c.estado,'') in ('pagada','pagado')
+                and coalesce(nullif(btrim(coalesce(c.fecha_pago::text, '')), '')::date,
+                             nullif(btrim(coalesce(c.fecha::text, '')), '')::date,
+                             p_hasta) <= p_hasta)
+  )
+  select count(*)::int as n, coalesce(round(sum(saldo_usd), 2), 0) as usd
+    from saldos where saldo_usd > 0.01
 ),
 seniat_pend as (
   select count(*)::int as n,
@@ -276,20 +342,60 @@ seniat_pend as (
      and coalesce(s.hasta::date, p_hasta) <= p_hasta + 7
 ),
 fondo_div as (
-  select coalesce((select saldo_usd from public.v_fondo_divisas limit 1), 0) as saldo_usd
+  select coalesce(round(sum(usd), 2), 0) as saldo_usd
+    from public.btg_fondo_divisas
+   where fecha::date <= p_hasta
 ),
--- ── HECHOS POSTERIORES AL CIERRE (ej. cobros Alcaldía del lunes/martes antes de emitir) ──
+deuda_cam as (
+  with tot as (
+    select coalesce(sum(cuota), 0) as total_contrato_usd
+      from public.deuda_amortizacion(1)
+  ),
+  fin as (
+    select coalesce(monto_financiado, 0) as capital_financiado_usd
+      from public.deuda_financiamientos where id = 1
+  ),
+  ab as (
+    select coalesce(sum(monto), 0) as formalizado_usd,
+           coalesce(max(fecha::date), '2026-01-01'::date) as max_f_ab
+      from public.deuda_abonos
+     where deuda_id = 1 and fecha::date <= p_hasta
+  ),
+  pend_au as (
+    select coalesce(round(sum(m.monto / nullif(m.tasa_real, 0)), 2), 0) as por_aplicar_usd
+      from public.bnc_movimientos m, ab
+     where m.cuenta = '01910031682131012653'
+       and m.categoria = 'compra_divisas'
+       and m.tasa_real > 0
+       and not public.btg_es_espejo(m.id)
+       and (coalesce(m.descripcion,'') || ' ' || coalesce(m.concepto_banco,'')) ~* 'auto union|pago camion'
+       and m.fecha::date > ab.max_f_ab
+       and m.fecha::date <= p_hasta
+       and not exists (select 1 from public.deuda_abonos da where da.mov_id = m.id)
+  )
+  select
+    round(tot.total_contrato_usd, 2) as total_contrato_usd,
+    round(fin.capital_financiado_usd, 2) as capital_financiado_usd,
+    coalesce((select round(sum(usd_abono), 2) from camiones), 0) as abonado_semana_usd,
+    round(ab.formalizado_usd, 2) as abonado_formalizado_usd,
+    round(pend_au.por_aplicar_usd, 2) as transferido_por_aplicar_usd,
+    round(ab.formalizado_usd + pend_au.por_aplicar_usd, 2) as abonado_total_usd,
+    round(greatest(0, tot.total_contrato_usd - (ab.formalizado_usd + pend_au.por_aplicar_usd)), 2) as saldo_restante_usd
+  from tot, fin, ab, pend_au
+),
+-- ── HECHOS POSTERIORES ACOTADOS ESTRICTAMENTE A LA SEMANA INMEDIATAMENTE POSTERIOR (p_hasta+1 .. +7) ──
 post_alc as (
   select m.fecha::date as f,
          coalesce(m.factura, '(pendiente de asignar factura)') as factura,
          coalesce(m.pata, 'cobro') as pata,
          round(m.monto, 2) as bs,
          round(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria), 2) as usd
-    from public.bnc_movimientos m
+    from public.bnc_movimientos m, ctx
    where m.categoria = 'cobro_alcaldia'
      and m.tipo = 'credito'
      and not public.btg_es_espejo(m.id)
      and m.fecha::date > p_hasta
+     and m.fecha::date <= least(ctx.hoy_ve, p_hasta + 7)
    order by m.fecha::date asc, m.id asc
 )
 
@@ -308,6 +414,8 @@ select jsonb_build_object(
        'salidas_gasto_bs', round(op.out_gasto_bs, 2),
        'salidas_no_gasto_bs', round(op.out_nogasto_bs, 2),
        'traspaso_a_fiscal_bs', round(op.traspaso_a_fiscal_neto_bs, 2),
+       'descuadre_bs', op.descuadre_bs,
+       'cuadra_exacto', abs(op.descuadre_bs) < 0.01,
        'saldo_final_bs', round(op.fin_bs, 2),
        'saldo_inicial_usd', round(op.ini_bs / nullif(tx.t_ini, 0), 2),
        'entradas_alcaldia_usd', round(op.in_alc_usd, 2),
@@ -327,9 +435,18 @@ select jsonb_build_object(
               - round(op.traspaso_a_fiscal_neto_usd, 2)
             ), 2)
      ),
+     'cuenta_divisas_bnc', jsonb_build_object(
+       'cuenta', '0191-0040-52-2340021897',
+       'saldo_inicial_usd', round(cu.ini_usd, 2),
+       'entradas_usd', round(cu.entradas_usd, 2),
+       'salidas_usd', round(cu.salidas_usd, 2),
+       'saldo_final_usd', round(cu.fin_usd, 2),
+       'descuadre_usd', round((cu.ini_usd + cu.entradas_usd - cu.salidas_usd) - cu.fin_usd, 2)
+     ),
      'fiscal_seniat', jsonb_build_object(
        'cuenta', '0191-0040-50-2140088290',
        'saldo_inicial_bs', round(fi.ini_bs, 2),
+       'traspasos_neto_bs', round(fi.traspasos_neto_bs, 2),
        'pagos_seniat_bs', round(fi.pagos_seniat_bs, 2),
        'saldo_final_bs', round(fi.fin_bs, 2),
        'saldo_final_usd', round(fi.fin_bs / nullif(tx.t_fin, 0), 2)
@@ -338,7 +455,7 @@ select jsonb_build_object(
      'movimientos_cuenta_usd', coalesce((select jsonb_agg(jsonb_build_object(
          'fecha', u.f, 'tipo', u.tipo, 'usd', u.usd, 'categoria', u.categoria, 'destino', u.destino)) from mov_cta_usd u), '[]'::jsonb)
    )
-   from cta_op op, cta_fisc fi, tasas_ext tx
+   from cta_op_calc op, cta_fisc fi, cta_usd cu, tasas_ext tx
  ),
  'posicion_cierre', (
    select jsonb_build_object(
@@ -346,16 +463,27 @@ select jsonb_build_object(
      'dias_operados', vs.dias_operados,
      'tarifa_viaje_usd', round(vs.tarifa_usd, 2),
      'facturacion_generada_semana_usd', round(vs.viajes * vs.tarifa_usd, 2),
+     'facturas_neto_pendiente_n', fn.n,
+     'facturas_neto_pendiente_usd', fn.usd,
      'fiel_pendiente_n', (select count(*)::int from fiel_falta),
      'fiel_pendiente_bs', coalesce((select round(sum(fiel_estimada_bs), 2) from fiel_falta), 0),
      'fiel_pendiente_usd', coalesce((select round(sum(fiel_estimada_bs) / nullif(tx.t_fin, 0), 2) from fiel_falta), 0),
+     'deuda_camiones', jsonb_build_object(
+       'total_contrato_usd', dc.total_contrato_usd,
+       'capital_financiado_usd', dc.capital_financiado_usd,
+       'abonado_semana_usd', dc.abonado_semana_usd,
+       'abonado_formalizado_usd', dc.abonado_formalizado_usd,
+       'transferido_por_aplicar_usd', dc.transferido_por_aplicar_usd,
+       'abonado_total_usd', dc.abonado_total_usd,
+       'saldo_restante_usd', dc.saldo_restante_usd
+     ),
      'cxp_abiertas_n', cx.n,
      'cxp_abiertas_usd', round(cx.usd, 2),
      'seniat_pendiente_n', sp.n,
      'seniat_pendiente_bs', round(sp.bs, 2),
      'seniat_pendiente_usd', round(sp.bs / nullif(tx.t_fin, 0), 2)
    )
-   from viajes_sem vs, cxp_pend cx, seniat_pend sp, tasas_ext tx
+   from viajes_sem vs, facturas_neto_pend fn, deuda_cam dc, cxp_pend cx, seniat_pend sp, tasas_ext tx
  ),
  'hechos_posteriores', jsonb_build_object(
    'cobros_alcaldia', coalesce((select jsonb_agg(jsonb_build_object(
@@ -414,6 +542,9 @@ select jsonb_build_object(
                                    where not en_plazo), 0),
     'sin_clasificar', (select jsonb_build_object('n', coalesce(n,0),
           'bs', round(coalesce(bs,0),2), 'usd', round(coalesce(usd,0),2)) from sin_clas),
+    'usd_sin_clasificar', (select jsonb_build_object('n', coalesce(n,0), 'usd', coalesce(usd,0)) from usd_sin_clas),
+    'descuadre_bnc_bs', (select descuadre_bs from cta_op_calc),
+    'autounion_por_aplicar_usd', (select transferido_por_aplicar_usd from deuda_cam),
     'movimientos_sin_tasa', (select n from sin_tasa),
     'divisas_sin_pata', coalesce((select jsonb_agg(jsonb_build_object(
           'fecha', f, 'usd', round(usd,2), 'texto', left(txt, 70)) order by f)

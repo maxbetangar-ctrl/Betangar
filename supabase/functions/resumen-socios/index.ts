@@ -319,47 +319,77 @@ async function armarPdf(r: any, empresa: string, membrete: any): Promise<Uint8Ar
     fila(`${paso++}. Efecto cambiario en US$ (brecha compra divisas y variación tasa BCV)`,
          `Bs 0,00   |   ${usdSign(op.efecto_cambiario_usd)}`, { size: 8.7, color: SUAVE });
   }
+  const descuadreBs = Number(op.descuadre_bs || 0);
+  const cuadraExacto = op.cuadra_exacto !== false && Math.abs(descuadreBs) < 0.01;
+  if (!cuadraExacto) {
+    fila(`${paso++}. Ajuste por partida duplicada o no sincronizada en extracto BNC (en revisión)`,
+         `${bsSign(-descuadreBs)}   |   Bs solo`, { size: 8.5, bold: true, color: ROJO });
+  }
 
   y -= 2;
   pag.drawLine({ start: { x: M, y: y + 7 }, end: { x: ANCHO - M, y: y + 7 }, thickness: 0.7, color: RAYA });
   fila(`= SALDO FINAL DOMINGO ${ddmm(p.hasta).slice(0, 5)} EN CTA. OPERATIVA (BCV ${n2(tes.tasa_fin, 2)})`,
        `${bs(op.saldo_final_bs)}   |   ${usd(op.saldo_final_usd)}`, { bold: true, size: 9.6, color: AZUL });
 
-  nota("Nota de auditoría: Tanto la columna en Bolívares como la columna en Dólares cuadran exactamente al céntimo "
-     + "(Saldo Inicial + Entradas - Salidas + Efecto Cambiario = Saldo Final).");
+  if (cuadraExacto) {
+    nota("Nota de auditoría: Verificado matemáticamente con diferencia 0,00 tanto en Bolívares como en Dólares "
+       + "(Saldo Inicial + Entradas - Salidas + Efecto Cambiario = Saldo Final).");
+  } else {
+    nota(`Alerta de auditoría: Se detectó una diferencia de ${bs(Math.abs(descuadreBs))} entre el extracto BNC y el libro `
+       + "de movimientos (posible partida duplicada o pendiente de sincronizar). Requiere revisión en Banco BNC.", ROJO);
+  }
 
-  // ── FONDOS SEPARADOS (NO MEZCLADOS CON LA CAJA OPERATIVA) ──
-  titulo("2. Otros Fondos en Custodia (separados de la caja operativa)");
-  fila("Fondo acumulado en Divisas (compras menos abonos a camiones Auto Unión)",
-       usd(tes.fondo_divisas_usd), { bold: true, color: VERDE });
+  // ── BLOQUE 2: OTROS FONDOS EN CUSTODIA (CONCILIADOS Y SEPARADOS DE LA CAJA OPERATIVA) ──
+  const cu = tes.cuenta_divisas_bnc || {};
+  titulo("2. Otros Fondos en Custodia (conciliados y separados de la caja operativa)");
+  fila("A. Cuenta BNC Divisas Intervención (0191...1897) - Saldo final en banco",
+       usd(cu.saldo_final_usd), { bold: true, color: VERDE });
+  fila(`- Conciliación cuenta divisas: Inicio Lun ${usd(cu.saldo_inicial_usd)} + Abonos ${usd(cu.entradas_usd)} - Retiros ${usd(cu.salidas_usd)}`,
+       `= ${usd(cu.saldo_final_usd)}`, { size: 8.4, sangria: 14, color: SUAVE });
   for (const mu of (tes.movimientos_cuenta_usd || [])) {
     const signo = mu.tipo === "credito" ? "+" : "-";
-    fila(`- Mov. cuenta divisas BNC (${ddmm(mu.fecha)}): ${mu.destino}`,
-         `${signo}${usd(mu.usd)}`, { size: 8.4, sangria: 14, color: SUAVE });
+    fila(`- Mov. ${ddmm(mu.fecha)}: ${mu.destino}`,
+         `${signo}${usd(mu.usd)}`, { size: 8.3, sangria: 22, color: SUAVE });
   }
-  fila(`Cuenta Fiscal Retenciones IVA/SENIAT (0191...8290) al domingo ${ddmm(p.hasta)}`,
+  fila(`B. Libro Fondo de Divisas al ${ddmm(p.hasta)} (compras menos aplicaciones a deuda/ventas)`,
+       usd(tes.fondo_divisas_usd), { bold: true, color: TINTA });
+  fila(`C. Cuenta Fiscal Retenciones IVA/SENIAT (0191...8290) al ${ddmm(p.hasta)}`,
        `${bs(fi.saldo_final_bs)}   |   ${usd(fi.saldo_final_usd)}`, { color: SUAVE });
-  nota("El saldo de la cuenta 0191...8290 corresponde a retenciones apartadas para pagar al SENIAT; se reporta "
-     + "por separado porque no es caja libre disponible para gastos ni reparto.");
+  fila(`- Conciliación fiscal: Inicio ${bs(fi.saldo_inicial_bs)} + Traspasos ${bs(fi.traspasos_neto_bs)} - Pagos SENIAT ${bs(fi.pagos_seniat_bs)}`,
+       `= ${bs(fi.saldo_final_bs)}`, { size: 8.3, sangria: 14, color: SUAVE });
+  nota("Estos fondos se reportan por separado porque la cuenta 0191...8290 está apartada para el SENIAT y las divisas "
+     + "en custodia/banco no se mezclan con la caja operativa diaria en Bolívares.");
 
-  // ── BLOQUE 3: POSICIÓN Y PRODUCCIÓN DE LA SEMANA AL DOMINGO ──
+  // ── BLOQUE 3: POSICIÓN PATRIMONIAL Y PRODUCCIÓN AL DOMINGO ──
   const pos = r.posicion_cierre || {};
-  titulo(`3. Producción de la Semana y Compromisos al Domingo ${ddmm(p.hasta)}`);
-  fila(`Trabajo ejecutado Lun-Dom: ${pos.viajes_semana || 0} viajes en ${pos.dias_operados || 0} días (a ${usd(pos.tarifa_viaje_usd)}/viaje)`,
+  const dc = pos.deuda_camiones || {};
+  titulo(`3. Producción de la Semana y Posición Patrimonial al Domingo ${ddmm(p.hasta)}`);
+  fila(`Trabajo ejecutado Lun-Dom (para facturación/cobro): ${pos.viajes_semana || 0} viajes en ${pos.dias_operados || 0} días`,
        `${usd(pos.facturacion_generada_semana_usd)} generados`, { bold: true, color: VERDE });
+  const facNetoN = Number(pos.facturas_neto_pendiente_n || 0);
+  fila(facNetoN > 0
+         ? `Facturas Alcaldía emitidas pendientes de cobro 90% neto (${facNetoN} ${facNetoN === 1 ? "factura" : "facturas"})`
+         : "Facturas Alcaldía emitidas pendientes de cobro 90% neto al domingo",
+       facNetoN > 0 ? usd(pos.facturas_neto_pendiente_usd) : "US$ 0,00 (al día)",
+       { color: facNetoN > 0 ? TINTA : SUAVE });
   if (Number(pos.fiel_pendiente_bs) > 0) {
     fila(`Fiel cumplimiento 10% retenido por cobrar a la Alcaldía (${pos.fiel_pendiente_n} ${pos.fiel_pendiente_n === 1 ? "factura" : "facturas"})`,
          `${bs(pos.fiel_pendiente_bs)}   (${usd(pos.fiel_pendiente_usd)})`);
   }
-  fila(`Cuentas por pagar abiertas a proveedores (${pos.cxp_abiertas_n || 0} registradas)`,
+  if (Number(dc.total_contrato_usd) > 0) {
+    const semCam = Number(dc.abonado_semana_usd || 0);
+    fila(`Deuda 12 camiones JAC Auto Unión (${semCam > 0 ? "sem. " + usd(semCam) + " / " : ""}acum. ${usd(dc.abonado_total_usd)})`,
+         `Resta ${usd(dc.saldo_restante_usd)}`, { bold: true, color: AZUL });
+  }
+  fila(`Cuentas por pagar abiertas a proveedores al ${ddmm(p.hasta)} (${pos.cxp_abiertas_n || 0} registradas)`,
        usd(pos.cxp_abiertas_usd));
   if (Number(pos.seniat_pendiente_bs) > 0) {
     fila(`Retenciones SENIAT pendientes por enterar (${pos.seniat_pendiente_n || 0} períodos)`,
          `${bs(pos.seniat_pendiente_bs)}   (${usd(pos.seniat_pendiente_usd)})`, { color: SUAVE });
   }
 
-  // ── BLOQUE 4: PROVEEDOR POR PROVEEDOR ──
-  titulo("4. Detalle de Pagos a Proveedores en la Semana");
+  // ── BLOQUE 4: PROVEEDOR POR PROVEEDOR (CON AMARRE AL PUNTO 3 DE CONCILIACIÓN) ──
+  titulo("4. Detalle de Pagos a Proveedores en la Semana (amarre con Gasto Operativo)");
   const prov: any[] = r.proveedores || [];
   const ident = prov.filter((x) => x.identificado);
   const anon = prov.filter((x) => !x.identificado);
@@ -374,6 +404,18 @@ async function armarPdf(r: any, empresa: string, membrete: any): Promise<Uint8Ar
       fila(`ejemplo en banco: ${corto(limpio(x.muestra), 56)}`, "", { size: 8.2, sangria: 14, color: SUAVE });
     }
   }
+  // Amarre cruzado con el total del Punto 3 (Página 1)
+  const subProvBs = prov.reduce((a, x) => a + Number(x.bs || 0), 0);
+  const subProvUsd = prov.reduce((a, x) => a + Number(x.usd || 0), 0);
+  const totGastoBs = Number(op.salidas_gasto_bs || r.salio_gasto?.total_bs || 0);
+  const totGastoUsd = Number(op.salidas_gasto_usd || r.salio_gasto?.total_usd || 0);
+  const nomYComBs = Math.max(0, Math.round((totGastoBs - subProvBs) * 100) / 100);
+  const nomYComUsd = Math.max(0, Math.round((totGastoUsd - subProvUsd) * 100) / 100);
+  y -= 2;
+  pag.drawLine({ start: { x: M, y: y + 7 }, end: { x: ANCHO - M, y: y + 7 }, thickness: 0.6, color: RAYA });
+  fila("Subtotal pagos a proveedores y terceros", `${bs(subProvBs)}   (${usd(subProvUsd)})`, { size: 8.8, color: SUAVE });
+  fila("+ Nómina del personal, comisiones bancarias e impuestos directos", `${bs(nomYComBs)}   (${usd(nomYComUsd)})`, { size: 8.8, color: SUAVE });
+  fila("= TOTAL GASTO OPERATIVO (igual al punto 3 de Conciliación)", `${bs(totGastoBs)}   (${usd(totGastoUsd)})`, { bold: true, size: 9.2, color: AZUL });
 
   // ── FIRMA DE MÁXIMO ──
   sitio(72);
@@ -416,9 +458,14 @@ function armarPieWhatsApp(r: any, desde: string, hasta: string): string {
   }
   s += `• *= Cerramos el domingo con: ${bs(op.saldo_final_bs)} (${usd(op.saldo_final_usd)})*\n`;
 
-  s += `\n*Producción y fondos al domingo:*\n`;
+  s += `\n*Producción y posición al domingo:*\n`;
   s += `• Flota ejecutó *${pos.viajes_semana || 0} viajes* (${usd(pos.facturacion_generada_semana_usd)} generados)\n`;
-  s += `• Fondo acumulado en divisas: *${usd(tes.fondo_divisas_usd)}*\n`;
+  if (tes.cuenta_divisas_bnc) {
+    s += `• Cuenta BNC Divisas (...1897): *${usd(tes.cuenta_divisas_bnc.saldo_final_usd)}* en banco\n`;
+  }
+  if (pos.deuda_camiones && Number(pos.deuda_camiones.total_contrato_usd) > 0) {
+    s += `• Deuda 12 camiones Auto Unión: resta *${usd(pos.deuda_camiones.saldo_restante_usd)}*\n`;
+  }
 
   if (postCobros.length > 0) {
     s += `\n*Ya ingresado después del domingo (entra en la semana en curso):*\n`;
@@ -443,6 +490,9 @@ async function ejecutarPrecierreLunes(desde: string, hasta: string): Promise<Res
   if (!r) return json({ ok: false, error: "btg_resumen_socios fallo en precierre" }, 500);
 
   const sc = r.avisos?.sin_clasificar || { n: 0, bs: 0, usd: 0 };
+  const scUsd = r.avisos?.usd_sin_clasificar || { n: 0, usd: 0 };
+  const descBnc = Number(r.avisos?.descuadre_bnc_bs || 0);
+  const auPend = Number(r.avisos?.autounion_por_aplicar_usd || 0);
   const anon = (r.proveedores || []).filter((p: any) => !p.identificado);
   const anonN = anon.reduce((a: number, x: any) => a + Number(x.n || 0), 0);
   const anonUsd = anon.reduce((a: number, x: any) => a + Number(x.usd || 0), 0);
@@ -460,14 +510,21 @@ async function ejecutarPrecierreLunes(desde: string, hasta: string): Promise<Res
   }
   const destinos = Array.from(destSet);
 
+  const hayPend = Number(sc.n) > 0 || Number(scUsd.n) > 0 || anonN > 0 || alcSinFact.length > 0 || Math.abs(descBnc) >= 0.01 || auPend > 0.01;
   let msg = `🔎 *Pre-cierre semanal para revisión (${ddmm(desde)} al ${ddmm(hasta)})*\n\n`;
   msg += `Mañana martes a las 09:00 sale el informe financiero oficial a los socios. `;
-  if (Number(sc.n) === 0 && anonN === 0 && alcSinFact.length === 0) {
+  if (!hayPend) {
     msg += `✅ *Todo está 100% conciliado y clasificado* (cero movimientos pendientes).\n`;
   } else {
-    msg += `Por favor revisar y clasificar hoy en *Banco BNC* antes del cierre:\n\n`;
+    msg += `Por favor revisar y conciliar hoy en *Banco BNC* antes del cierre:\n\n`;
+    if (Math.abs(descBnc) >= 0.01) {
+      msg += `• 🚨 *Diferencia de sincronización BNC:* ${bs(Math.abs(descBnc))} (revisar partida duplicada o faltante)\n`;
+    }
     if (Number(sc.n) > 0) {
-      msg += `• 🔴 *${sc.n} movimiento(s) sin categoría* (${bs(sc.bs)} / ${usd(sc.usd)})\n`;
+      msg += `• 🔴 *${sc.n} movimiento(s) en Bs sin categoría* (${bs(sc.bs)} / ${usd(sc.usd)})\n`;
+    }
+    if (Number(scUsd.n) > 0) {
+      msg += `• 🔴 *${scUsd.n} movimiento(s) en Cuenta Divisas BNC (...1897) sin categoría* (${usd(scUsd.usd)})\n`;
     }
     if (anonN > 0) {
       msg += `• 🟠 *${anonN} pago(s) sin proveedor identificado* (${usd(anonUsd)})\n`;
@@ -475,9 +532,12 @@ async function ejecutarPrecierreLunes(desde: string, hasta: string): Promise<Res
     if (alcSinFact.length > 0) {
       msg += `• 🟡 *${alcSinFact.length} cobro(s) de la Alcaldía sin N° de factura asignado*\n`;
     }
+    if (auPend > 0.01) {
+      msg += `• 🔵 *${usd(auPend)} transferidos a Auto Unión pendientes por formalizar en MaxDeudas*\n`;
+    }
   }
   await enqueue(destinos.map((t) => ({ telefono: t, mensaje: msg, tipo: "resumen_precierre", estado: "pendiente" })));
-  return json({ ok: true, precierre: true, periodo: { desde, hasta }, destinos, pendientes: { sin_clasificar: sc.n, proveedores_sin_id: anonN, cobros_sin_factura: alcSinFact.length } });
+  return json({ ok: true, precierre: true, periodo: { desde, hasta }, destinos, pendientes: { sin_clasificar_bs: sc.n, sin_clasificar_usd: scUsd.n, proveedores_sin_id: anonN, cobros_sin_factura: alcSinFact.length, descuadre_bnc_bs: descBnc, autounion_por_aplicar_usd: auPend } });
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────

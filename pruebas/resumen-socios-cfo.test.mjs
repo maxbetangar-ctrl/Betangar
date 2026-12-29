@@ -12,34 +12,31 @@ test('Período fijo Lunes a Domingo (7 días) con pre-cierre lunes y envío mart
   assert.ok(sql.includes("when sem.dow = 1 then 'precierre_lunes'"), 'El lunes debe activar precierre_lunes')
 })
 
-test('Separación estricta de cuentas BNC: operativa 2653 vs fiscal SENIAT 8290 vs divisas 1897', () => {
-  assert.ok(
-    sql.includes("where m.cuenta = '01910031682131012653'"),
-    'CTE mov debe filtrar exclusivamente la cuenta operativa VES 01910031682131012653 para no mezclar USD crudos'
-  )
-  assert.ok(
-    sql.includes("'0191-0031-68-2131012653'") && sql.includes("'0191-0040-50-2140088290'"),
-    'Debe exponer cuentas operativa y fiscal SENIAT por separado en tesorería'
-  )
-  assert.ok(
-    sql.includes("where m.cuenta = '01910040522340021897'"),
-    'Movimientos de la cuenta en divisas BNC 01910040522340021897 deben reportarse aparte en mov_cta_usd'
-  )
-  assert.ok(sql.includes("'efecto_cambiario_usd'"), 'Debe calcular efecto_cambiario_usd explícito para cuadrar en USD')
-  assert.ok(sql.includes("'hechos_posteriores'"), 'Debe incluir hechos_posteriores para cobros posteriores al domingo')
+test('Separación y conciliación exacta de 3 cuentas BNC (2653, 8290, 1897) + verificación matemática de descuadre', () => {
+  assert.ok(sql.includes("where m.cuenta = '01910031682131012653'"), 'CTE mov debe filtrar cuenta operativa VES 2653')
+  assert.ok(sql.includes("'cuenta_divisas_bnc'") && sql.includes("'0191-0040-52-2340021897'"), 'Debe conciliar cuenta BNC divisas 1897')
+  assert.ok(sql.includes("'descuadre_bs'") && sql.includes("'cuadra_exacto'"), 'Debe verificar descuadre real en lugar de asumir 0,00')
+  assert.ok(sql.includes("'efecto_cambiario_usd'"), 'Debe calcular efecto_cambiario_usd explícito')
 })
 
-test('Edge Function resumen-socios implementa aduana de pre-cierre y 3 bloques CFO sin rastro de IA', () => {
-  assert.ok(fn.includes('tipo: "resumen_precierre"'), 'Debe encolar aviso de pre-cierre tipo resumen_precierre')
-  assert.ok(fn.includes('COBRO YA RECIBIDO DESPUÉS DEL CIERRE DEL DOMINGO'), 'PDF debe destacar hechos posteriores arriba')
-  assert.ok(fn.includes('1. Conciliación Bancaria - Cuenta Operativa BNC (0191...2653)'), 'PDF Bloque 1 conciliación operativa')
-  assert.ok(fn.includes('2. Otros Fondos en Custodia (separados de la caja operativa)'), 'PDF Bloque 2 fondos en custodia')
-  assert.ok(fn.includes('3. Producción de la Semana y Compromisos al Domingo'), 'PDF Bloque 3 producción y compromisos')
-  assert.ok(!/generado autom[aá]ticamente|inteligencia artificial|\u{1F916}/iu.test(fn), 'Cero rastro de IA en código de salida')
+test('Cero fugas de viaje en el tiempo al consultar semanas históricas', () => {
+  assert.ok(sql.includes('and m.fecha::date <= least(ctx.hoy_ve, p_hasta + 7)'), 'hechos_posteriores debe tener techo p_hasta + 7')
+  assert.ok(sql.includes('from public.btg_fondo_divisas\n   where fecha::date <= p_hasta'), 'fondo_div debe cortar en <= p_hasta')
+  assert.ok(sql.includes('and g.fecha::date <= p_hasta') && sql.includes('and c.fecha::date <= p_hasta'), 'fiel_falta debe cortar en <= p_hasta')
+  assert.ok(sql.includes('facturas_neto_pend') && sql.includes('deuda_cam'), 'Debe incluir facturas 90% pendientes y deuda camiones al corte')
 })
 
-test('UI de app.js renderiza hechos posteriores, conciliación bancaria y posición al cierre', () => {
-  assert.ok(app.includes('r.hechos_posteriores&&r.hechos_posteriores.cobros_alcaldia'), 'UI debe pintar hechos posteriores')
+test('Edge Function implementa los 6 cierres de auditoría (amarre Pág 2, alerta descuadre, precierre USD) sin rastro de IA', () => {
+  assert.ok(fn.includes('tipo: "resumen_precierre"'), 'Debe encolar aviso de pre-cierre')
+  assert.ok(fn.includes('usd_sin_clasificar') && fn.includes('descuadre_bnc_bs'), 'Pre-cierre debe auditar cuenta USD y descuadre BNC')
+  assert.ok(fn.includes('= TOTAL GASTO OPERATIVO (igual al punto 3 de Conciliación)'), 'Anexo Proveedores debe amarrar con Bloque 1')
+  assert.ok(fn.includes('A. Cuenta BNC Divisas Intervención (0191...1897)'), 'Bloque 2 debe separar cuenta BNC divisas del libro fondo')
+  assert.ok(fn.includes('Deuda 12 camiones JAC Auto Unión'), 'Bloque 3 debe incluir saldo deuda camiones')
+  assert.ok(!/generado autom[aá]ticamente|inteligencia artificial|\u{1F916}/iu.test(fn), 'Cero rastro de IA')
+})
+
+test('UI de app.js renderiza semáforo de pre-cierre, conciliación, deuda camiones y hechos posteriores', () => {
+  assert.ok(app.includes('SEMAFORO DE PRE-CIERRE (PARA LIMPIAR ANTES DEL MARTES 09:00)'), 'UI debe pintar semáforo de pre-cierre')
   assert.ok(app.includes('1. CONCILIACION BANCARIA — CUENTA OPERATIVA (0191...2653)'), 'UI debe pintar bloque 1')
-  assert.ok(app.includes('2. PRODUCCION DE LA SEMANA Y COMPROMISOS AL DOMINGO'), 'UI debe pintar bloque 2')
+  assert.ok(app.includes('2. PRODUCCION DE LA SEMANA Y POSICION PATRIMONIAL AL DOMINGO'), 'UI debe pintar bloque 2 patrimonial')
 })

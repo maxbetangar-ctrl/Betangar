@@ -45457,9 +45457,30 @@ function _rsPintar(r){
   var h='';
 
   var postC=(r.hechos_posteriores&&r.hechos_posteriores.cobros_alcaldia)||[];
+  // Semáforo vivo de Pre-Cierre (para administración antes del martes 09:00)
+  var avPre=r.avisos||{}, scPre=avPre.sin_clasificar||{n:0,bs:0,usd:0}, scUsdPre=avPre.usd_sin_clasificar||{n:0,usd:0};
+  var anonPre=(r.proveedores||[]).filter(function(p){ return !p.identificado; });
+  var anonPreN=anonPre.reduce(function(a,x){ return a+Number(x.n||0); },0);
+  var alcSinF=((r.entro&&r.entro.alcaldia)||[]).filter(function(c){ return !c.factura||c.factura==='(sin número)'; }).length
+    + postC.filter(function(c){ return !c.factura||String(c.factura).indexOf('pendiente')>=0; }).length;
+  var descBncPre=Number(avPre.descuadre_bnc_bs||0);
+  var totPendPre=(Number(scPre.n)||0)+(Number(scUsdPre.n)||0)+anonPreN+alcSinF+(Math.abs(descBncPre)>=0.01?1:0);
+  h+='<div class="card" style="margin-bottom:10px;font-size:11px;border-left:3px solid '+(totPendPre?'var(--amber)':'var(--green)')+'">';
+  h+='<div class="st" style="margin-bottom:4px;font-size:11px;color:'+(totPendPre?'var(--amber)':'var(--green)')+'">SEMAFORO DE PRE-CIERRE (PARA LIMPIAR ANTES DEL MARTES 09:00)</div>';
+  if(!totPendPre){
+    h+='<div style="color:var(--green);font-weight:600">100% conciliado y clasificado — listo para envio a socios.</div>';
+  }else{
+    if(Math.abs(descBncPre)>=0.01) h+=fila('Diferencia de sincronizacion BNC detectada', _rsBs(Math.abs(descBncPre)), {bold:true,color:'var(--red)'});
+    if(Number(scPre.n)>0) h+=fila('Movimientos en Bs sin categoria ('+scPre.n+')', _rsBs(scPre.bs)+'   ('+_rsUsd(scPre.usd)+')', {color:'var(--red)'});
+    if(Number(scUsdPre.n)>0) h+=fila('Movimientos en Cuenta Divisas BNC (...1897) sin categoria ('+scUsdPre.n+')', _rsUsd(scUsdPre.usd), {color:'var(--red)'});
+    if(anonPreN>0) h+=fila('Pagos a beneficiarios sin proveedor en catalogo ('+anonPreN+')', _rsUsd(anonPre.reduce(function(a,x){ return a+Number(x.usd||0); },0)), {color:'var(--amber)'});
+    if(alcSinF>0) h+=fila('Cobros de la Alcaldia sin N° de factura asignado', alcSinF+' deposito(s)', {color:'var(--amber)'});
+  }
+  h+='</div>';
+
   if(postC.length){
     h+='<div class="card" style="margin-bottom:10px;font-size:11px;border-left:3px solid var(--green)">';
-    h+='<div class="st" style="margin-bottom:6px;font-size:11px;color:var(--green)">📌 YA RECIBIDO DESPUES DEL DOMINGO (ENTRA EN LA SEMANA EN CURSO)</div>';
+    h+='<div class="st" style="margin-bottom:6px;font-size:11px;color:var(--green)">YA RECIBIDO DESPUES DEL DOMINGO (ENTRA EN LA SEMANA EN CURSO)</div>';
     postC.forEach(function(pc){
       h+=fila(_rsDdmm(pc.fecha)+' — '+(pc.factura||'Alcaldía BNC'), _rsBs(pc.bs)+'   ('+_rsUsd(pc.usd)+')', {bold:true});
     });
@@ -45467,7 +45488,7 @@ function _rsPintar(r){
   }
 
   if(r.tesoreria&&r.tesoreria.operativa){
-    var op=r.tesoreria.operativa, fi=r.tesoreria.fiscal_seniat||{};
+    var op=r.tesoreria.operativa, fi=r.tesoreria.fiscal_seniat||{}, cu=r.tesoreria.cuenta_divisas_bnc||{};
     h+='<div class="card" style="margin-bottom:10px;font-size:11px">';
     h+='<div class="st" style="margin-bottom:6px;font-size:11px">1. CONCILIACION BANCARIA — CUENTA OPERATIVA (0191...2653)</div>';
     h+=fila('Saldo inicial lunes (BCV '+_rsN(r.tesoreria.tasa_inicio,2)+')', _rsBs(op.saldo_inicial_bs)+'   |   '+_rsUsd(op.saldo_inicial_usd), {bold:true});
@@ -45477,19 +45498,24 @@ function _rsPintar(r){
     if(Number(op.salidas_no_gasto_bs)>0) h+=fila('- Compra divisas / deuda camiones (no gasto)', '-'+_rsBs(op.salidas_no_gasto_bs)+'   |   -'+_rsUsd(op.salidas_no_gasto_usd));
     if(Math.abs(Number(op.traspaso_a_fiscal_bs||0))>0.01) h+=fila('- Paso a Cuenta Fiscal SENIAT (...8290)', '-'+_rsBs(op.traspaso_a_fiscal_bs)+'   |   -'+_rsUsd(op.traspaso_a_fiscal_usd));
     if(Math.abs(Number(op.efecto_cambiario_usd||0))>=0.01) h+=fila('± Efecto cambiario en US$ (tasas BCV/divisas)', 'Bs 0,00   |   '+(Number(op.efecto_cambiario_usd)>=0?'+':'')+_rsUsd(op.efecto_cambiario_usd), {color:'var(--text2)'});
+    if(Math.abs(Number(op.descuadre_bs||0))>=0.01) h+=fila('Ajuste partida BNC en revision', _rsBs(-Number(op.descuadre_bs)), {bold:true,color:'var(--red)'});
     h+=fila('= SALDO FINAL DOMINGO (BCV '+_rsN(r.tesoreria.tasa_fin,2)+')', _rsBs(op.saldo_final_bs)+'   |   '+_rsUsd(op.saldo_final_usd), {bold:true,color:'var(--teal)'});
     h+='<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);color:var(--text2);font-size:10px">'+
-       '<b>Fondos separados (no mezclados con caja operativa):</b> Fondo Divisas: <b>'+_rsUsd(r.tesoreria.fondo_divisas_usd)+'</b> · '+
+       '<b>Fondos separados (no mezclados con caja operativa):</b> '+
+       'Cuenta BNC Divisas (...1897): <b>'+_rsUsd(cu.saldo_final_usd)+'</b> (Inicio '+_rsUsd(cu.saldo_inicial_usd)+' − Retiros '+_rsUsd(cu.salidas_usd)+') · '+
+       'Libro Fondo Divisas: <b>'+_rsUsd(r.tesoreria.fondo_divisas_usd)+'</b> · '+
        'Cuenta Fiscal Retenciones SENIAT (...8290): <b>'+_rsBs(fi.saldo_final_bs)+'</b> ('+_rsUsd(fi.saldo_final_usd)+')</div>';
     h+='</div>';
   }
 
   if(r.posicion_cierre){
-    var pos=r.posicion_cierre;
+    var pos=r.posicion_cierre, dc=pos.deuda_camiones||{};
     h+='<div class="card" style="margin-bottom:10px;font-size:11px">';
-    h+='<div class="st" style="margin-bottom:6px;font-size:11px">2. PRODUCCION DE LA SEMANA Y COMPROMISOS AL DOMINGO</div>';
+    h+='<div class="st" style="margin-bottom:6px;font-size:11px">2. PRODUCCION DE LA SEMANA Y POSICION PATRIMONIAL AL DOMINGO</div>';
     h+=fila('Trabajo ejecutado ('+(pos.viajes_semana||0)+' viajes × '+_rsUsd(pos.tarifa_viaje_usd)+')', _rsUsd(pos.facturacion_generada_semana_usd)+' generados', {bold:true,color:'var(--green)'});
+    h+=fila('Facturas Alcaldia emitidas pendientes 90% neto ('+(pos.facturas_neto_pendiente_n||0)+')', Number(pos.facturas_neto_pendiente_n||0)>0?_rsUsd(pos.facturas_neto_pendiente_usd):'US$ 0,00 (al dia)');
     if(Number(pos.fiel_pendiente_bs)>0) h+=fila('Fiel cumplimiento 10% por cobrar ('+pos.fiel_pendiente_n+' fact.)', _rsBs(pos.fiel_pendiente_bs)+'   ('+_rsUsd(pos.fiel_pendiente_usd)+')');
+    if(Number(dc.total_contrato_usd)>0) h+=fila('Deuda 12 camiones JAC Auto Union (abonado '+_rsUsd(dc.abonado_total_usd)+' acum.)', 'Resta '+_rsUsd(dc.saldo_restante_usd), {bold:true,color:'var(--teal)'});
     h+=fila('CxP abiertas a proveedores ('+(pos.cxp_abiertas_n||0)+')', _rsUsd(pos.cxp_abiertas_usd));
     if(Number(pos.seniat_pendiente_bs)>0) h+=fila('Retenciones SENIAT pendientes ('+(pos.seniat_pendiente_n||0)+' per.)', _rsBs(pos.seniat_pendiente_bs)+'   ('+_rsUsd(pos.seniat_pendiente_usd)+')', {color:'var(--text2)'});
     h+='</div>';
