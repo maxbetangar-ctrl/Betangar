@@ -20,10 +20,13 @@ test('app.js conecta MaxwareDocScanner en las 3 subidas nuevas y en el botón Re
 })
 
 test('imprimirLoteRetenciones abre ventana síncrona, convierte PDFs a img liberando canvas, limpia @page y espera 100% imágenes', () => {
-  const iIni = app.indexOf('async function imprimirLoteRetenciones()')
+  const iIni = app.indexOf('async function imprimirLoteRetenciones(')
   const iFin = app.indexOf('function _retfBuscarCompaneras(')
+  assert.ok(iIni > 0 && iFin > iIni, 'Debe localizar imprimirLoteRetenciones')
   const bloque = app.slice(iIni, iFin)
   assert.ok(bloque.indexOf("window.open('about:blank', '_blank')") < bloque.indexOf('await '), 'window.open debe ejecutarse antes del primer await')
+  assert.ok(bloque.includes('cargarCxpAux()'), 'Debe garantizar que CXP_FACTURAS esté cargada antes de buscar facturas')
+  assert.ok(bloque.includes('avisoAdjuntos') && bloque.includes('Soportes'), 'Debe mostrar diagnóstico de soportes en la carátula cuando falten archivos o facturas')
   assert.ok(bloque.includes('pdfjs-dist@3.11.174/build/pdf.min.js'), 'Debe renderizar PDFs archivados con pdf.js')
   assert.ok(bloque.includes('c.toDataURL("image/jpeg",0.92)') && bloque.includes('c.width=0;c.height=0;'), 'Debe convertir canvas PDF a <img> y liberar memoria GPU')
   assert.ok(!bloque.includes('zoom:0.84'), 'No debe usar zoom CSS incompatible con Firefox')
@@ -32,4 +35,9 @@ test('imprimirLoteRetenciones abre ventana síncrona, convierte PDFs a img liber
   assert.ok(bloque.includes('retf-inc-fac') && bloque.includes('agregarPaginaFacturaSiAplica'), 'Debe incluir facturas adjuntas sin duplicar cuando tiene IVA e ISLR')
   assert.ok(html.includes('id="retf-inc-fac"') && html.includes('abrirLoteRetencionesDesdeLibro()'), 'HTML debe incluir casilla Incluir facturas y acceso directo desde Libro de Retenciones')
   assert.ok(bloque.includes('lote-btn-print') && !bloque.includes('setTimeout(go,5000)'), 'Debe esperar a todas las imágenes/PDFs sin cortar a los 5s')
+
+  const iAbr = app.indexOf('async function abrirLoteRetencionesDesdeLibro(')
+  const bloqueAbr = app.slice(iAbr, iIni)
+  assert.ok(bloqueAbr.indexOf("window.open('about:blank', '_blank')") < bloqueAbr.indexOf('await '), 'abrirLoteRetencionesDesdeLibro debe abrir la ventana antes de await')
+  assert.ok(bloqueAbr.includes('cargarCxpAux()') && bloqueAbr.includes('imprimirLoteRetenciones(preWin)'), 'Debe precargar CXP_FACTURAS y pasar preWin a imprimirLoteRetenciones')
 })
