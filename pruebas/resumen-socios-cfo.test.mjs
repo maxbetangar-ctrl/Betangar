@@ -32,6 +32,7 @@ test('Edge Function implementa los 6 cierres de auditoría (amarre Pág 2, alert
   assert.ok(fn.includes('= TOTAL GASTO OPERATIVO (igual al punto 3 de Conciliación)'), 'Anexo Proveedores debe amarrar con Bloque 1')
   assert.ok(fn.includes('A. Cuenta BNC Divisas Intervención (0191...1897)'), 'Bloque 2 debe separar cuenta BNC divisas del libro fondo')
   assert.ok(fn.includes('Deuda 12 camiones JAC Auto Unión'), 'Bloque 3 debe incluir saldo deuda camiones')
+  assert.ok(fn.includes('ANEXO CUENTA 2 - RETENCIONES IVA / SENIAT'), 'PDF debe incluir Hoja Anexa separada para Cuenta 2')
   assert.ok(!/generado autom[aá]ticamente|inteligencia artificial|\u{1F916}/iu.test(fn), 'Cero rastro de IA')
 })
 

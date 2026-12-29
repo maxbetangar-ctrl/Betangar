@@ -45503,8 +45503,21 @@ function _rsPintar(r){
     h+='<div style="margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);color:var(--text2);font-size:10px">'+
        '<b>Fondos separados (no mezclados con caja operativa):</b> '+
        'Cuenta BNC Divisas (...1897): <b>'+_rsUsd(cu.saldo_final_usd)+'</b> (Inicio '+_rsUsd(cu.saldo_inicial_usd)+' − Retiros '+_rsUsd(cu.salidas_usd)+') · '+
-       'Libro Fondo Divisas: <b>'+_rsUsd(r.tesoreria.fondo_divisas_usd)+'</b> · '+
-       'Cuenta Fiscal Retenciones SENIAT (...8290): <b>'+_rsBs(fi.saldo_final_bs)+'</b> ('+_rsUsd(fi.saldo_final_usd)+')</div>';
+       'Libro Fondo Divisas: <b>'+_rsUsd(r.tesoreria.fondo_divisas_usd)+'</b></div>';
+    h+='</div>';
+
+    // Tarjeta dedicada a Cuenta 2 (Fiscal SENIAT ...8290)
+    h+='<div class="card" style="margin-bottom:10px;font-size:11px">';
+    h+='<div class="st" style="margin-bottom:6px;font-size:11px">1B. CONCILIACION BANCARIA — CUENTA 2 RETENCIONES SENIAT (0191...8290)</div>';
+    h+=fila('Saldo inicial lunes (BCV '+_rsN(r.tesoreria.tasa_inicio,2)+')', _rsBs(fi.saldo_inicial_bs)+'   |   '+_rsUsd(fi.saldo_inicial_usd), {bold:true});
+    h+=fila('+ Traspasos recibidos desde Cuenta 1', '+'+_rsBs(fi.entradas_traspasos_bs)+'   |   +'+_rsUsd(fi.entradas_traspasos_usd), {color:'var(--green)'});
+    if(Number(fi.entradas_otros_bs)>0) h+=fila('+ Otras entradas / intereses', '+'+_rsBs(fi.entradas_otros_bs)+'   |   +'+_rsUsd(fi.entradas_otros_usd));
+    h+=fila('- Pagos impuestos / SENIAT', '-'+_rsBs(fi.salidas_impuestos_bs)+'   |   -'+_rsUsd(fi.salidas_impuestos_usd), {color:'var(--red)'});
+    if(Number(fi.salidas_divisas_bs)>0) h+=fila('- Compra divisas Cuenta 2', '-'+_rsBs(fi.salidas_divisas_bs)+'   |   -'+_rsUsd(fi.salidas_divisas_usd));
+    if(Number(fi.salidas_traspasos_bs)>0) h+=fila('- Traspasos enviados a Cuenta 1', '-'+_rsBs(fi.salidas_traspasos_bs)+'   |   -'+_rsUsd(fi.salidas_traspasos_usd));
+    if(Number(fi.salidas_otros_bs)>0) h+=fila('- Comisiones y otros debitos', '-'+_rsBs(fi.salidas_otros_bs)+'   |   -'+_rsUsd(fi.salidas_otros_usd), {color:'var(--red)'});
+    if(Math.abs(Number(fi.efecto_cambiario_usd||0))>=0.01) h+=fila('± Efecto cambiario en US$', 'Bs 0,00   |   '+(Number(fi.efecto_cambiario_usd)>=0?'+':'')+_rsUsd(fi.efecto_cambiario_usd), {color:'var(--text2)'});
+    h+=fila('= SALDO FINAL DOMINGO CUENTA 2 (BCV '+_rsN(r.tesoreria.tasa_fin,2)+')', _rsBs(fi.saldo_final_bs)+'   |   '+_rsUsd(fi.saldo_final_usd), {bold:true,color:'var(--teal)'});
     h+='</div>';
   }
 

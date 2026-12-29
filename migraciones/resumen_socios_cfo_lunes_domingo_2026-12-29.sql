@@ -195,8 +195,43 @@ cta_fisc as (
       (select l.saldo_despues  from libro_bnc l where l.cuenta='01910040502140088290' and l.f <= p_hasta order by l.f desc, l.cn desc limit 1),
       0
     ) as fin_bs,
-    coalesce((select sum(case when m.tipo='credito' then m.monto else -m.monto end) from public.bnc_movimientos m where m.cuenta='01910040502140088290' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.categoria='traspaso_interno'), 0) as traspasos_neto_bs,
-    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910040502140088290' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and m.tipo='debito' and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as pagos_seniat_bs
+    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910040502140088290' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='credito' and m.categoria='traspaso_interno'), 0) as in_traspasos_bs,
+    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910040502140088290' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='credito' and m.categoria='traspaso_interno'), 0) as in_traspasos_usd,
+    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910040502140088290' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='credito' and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as in_otros_bs,
+    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910040502140088290' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='credito' and coalesce(m.categoria,'') <> 'traspaso_interno'), 0) as in_otros_usd,
+    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910040502140088290' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='debito' and m.categoria='impuestos'), 0) as out_impuestos_bs,
+    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910040502140088290' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='debito' and m.categoria='impuestos'), 0) as out_impuestos_usd,
+    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910040502140088290' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='debito' and m.categoria='compra_divisas'), 0) as out_divisas_bs,
+    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910040502140088290' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='debito' and m.categoria='compra_divisas'), 0) as out_divisas_usd,
+    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910040502140088290' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='debito' and m.categoria='traspaso_interno'), 0) as out_traspasos_bs,
+    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910040502140088290' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='debito' and m.categoria='traspaso_interno'), 0) as out_traspasos_usd,
+    coalesce((select sum(monto) from public.bnc_movimientos m where m.cuenta='01910040502140088290' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='debito' and coalesce(m.categoria,'') not in ('impuestos','compra_divisas','traspaso_interno')), 0) as out_otros_bs,
+    coalesce((select sum(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria)) from public.bnc_movimientos m where m.cuenta='01910040502140088290' and m.fecha::date between p_desde and p_hasta and not public.btg_es_espejo(m.id) and coalesce(m.categoria,'') <> 'duplicado' and m.tipo='debito' and coalesce(m.categoria,'') not in ('impuestos','compra_divisas','traspaso_interno')), 0) as out_otros_usd
+),
+cta_fisc_calc as (
+  select fi.*,
+         (fi.in_traspasos_bs - fi.out_traspasos_bs) as traspasos_neto_bs,
+         (fi.out_impuestos_bs + fi.out_otros_bs + fi.out_divisas_bs) as pagos_seniat_bs,
+         round((fi.ini_bs + fi.in_traspasos_bs + fi.in_otros_bs - fi.out_impuestos_bs - fi.out_divisas_bs - fi.out_traspasos_bs - fi.out_otros_bs) - fi.fin_bs, 2) as descuadre_bs
+    from cta_fisc fi
+),
+mov_cta2 as (
+  select m.fecha::date as f, m.tipo, coalesce(m.categoria, 'otro') as categoria,
+         round(m.monto, 2) as bs,
+         round(public.btg_usd_mov(m.monto, m.moneda, m.fecha::date, m.tasa_real, m.categoria), 2) as usd,
+         case
+           when m.tipo = 'credito' and m.categoria = 'traspaso_interno' then 'Traspaso recibido desde Cuenta 1 (apartado retenciones)'
+           when m.tipo = 'debito' and m.categoria = 'traspaso_interno' then 'Traspaso enviado hacia Cuenta 1'
+           when m.tipo = 'debito' and m.categoria = 'impuestos' then 'Pago de impuestos / SENIAT'
+           when m.tipo = 'debito' and m.categoria = 'comision_banco' then 'Comisión bancaria BNC'
+           else left(trim(regexp_replace(coalesce(m.descripcion,'') || ' ' || coalesce(m.concepto_banco,''), '[[:cntrl:]]+', ' ', 'g')), 62)
+         end as concepto
+    from public.bnc_movimientos m
+   where m.cuenta = '01910040502140088290'
+     and m.fecha::date between p_desde and p_hasta
+     and not public.btg_es_espejo(m.id)
+     and coalesce(m.categoria,'') <> 'duplicado'
+   order by m.fecha::date asc, (case when m.control_number ~ '^[0-9]+$' then m.control_number::bigint else 0 end) asc, m.id asc
 ),
 cta_usd as (
   select
@@ -447,16 +482,45 @@ select jsonb_build_object(
      'fiscal_seniat', jsonb_build_object(
        'cuenta', '0191-0040-50-2140088290',
        'saldo_inicial_bs', round(fi.ini_bs, 2),
+       'saldo_inicial_usd', round(fi.ini_bs / nullif(tx.t_ini, 0), 2),
+       'entradas_traspasos_bs', round(fi.in_traspasos_bs, 2),
+       'entradas_traspasos_usd', round(fi.in_traspasos_usd, 2),
+       'entradas_otros_bs', round(fi.in_otros_bs, 2),
+       'entradas_otros_usd', round(fi.in_otros_usd, 2),
+       'salidas_impuestos_bs', round(fi.out_impuestos_bs, 2),
+       'salidas_impuestos_usd', round(fi.out_impuestos_usd, 2),
+       'salidas_divisas_bs', round(fi.out_divisas_bs, 2),
+       'salidas_divisas_usd', round(fi.out_divisas_usd, 2),
+       'salidas_traspasos_bs', round(fi.out_traspasos_bs, 2),
+       'salidas_traspasos_usd', round(fi.out_traspasos_usd, 2),
+       'salidas_otros_bs', round(fi.out_otros_bs, 2),
+       'salidas_otros_usd', round(fi.out_otros_usd, 2),
        'traspasos_neto_bs', round(fi.traspasos_neto_bs, 2),
        'pagos_seniat_bs', round(fi.pagos_seniat_bs, 2),
+       'descuadre_bs', fi.descuadre_bs,
+       'cuadra_exacto', abs(fi.descuadre_bs) < 0.01,
        'saldo_final_bs', round(fi.fin_bs, 2),
-       'saldo_final_usd', round(fi.fin_bs / nullif(tx.t_fin, 0), 2)
+       'saldo_final_usd', round(fi.fin_bs / nullif(tx.t_fin, 0), 2),
+       'efecto_cambiario_usd', round(
+          round(fi.fin_bs / nullif(tx.t_fin, 0), 2)
+          - (
+              round(fi.ini_bs / nullif(tx.t_ini, 0), 2)
+              + round(fi.in_traspasos_usd, 2)
+              + round(fi.in_otros_usd, 2)
+              - round(fi.out_impuestos_usd, 2)
+              - round(fi.out_divisas_usd, 2)
+              - round(fi.out_traspasos_usd, 2)
+              - round(fi.out_otros_usd, 2)
+            ), 2),
+       'movimientos', coalesce((select jsonb_agg(jsonb_build_object(
+           'fecha', m2.f, 'tipo', m2.tipo, 'categoria', m2.categoria,
+           'bs', m2.bs, 'usd', m2.usd, 'concepto', m2.concepto)) from mov_cta2 m2), '[]'::jsonb)
      ),
      'fondo_divisas_usd', round((select saldo_usd from fondo_div), 2),
      'movimientos_cuenta_usd', coalesce((select jsonb_agg(jsonb_build_object(
          'fecha', u.f, 'tipo', u.tipo, 'usd', u.usd, 'categoria', u.categoria, 'destino', u.destino)) from mov_cta_usd u), '[]'::jsonb)
    )
-   from cta_op_calc op, cta_fisc fi, cta_usd cu, tasas_ext tx
+   from cta_op_calc op, cta_fisc_calc fi, cta_usd cu, tasas_ext tx
  ),
  'posicion_cierre', (
    select jsonb_build_object(

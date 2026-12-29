@@ -210,27 +210,31 @@ async function armarPdf(r: any, empresa: string, membrete: any): Promise<Uint8Ar
   };
 
   // ── MEMBRETE ──
-  let altoLogo = 0;
+  let logoImg: any = null;
   if (membrete?.logo_png_b64) {
     try {
-      const img = await doc.embedPng(Uint8Array.from(atob(membrete.logo_png_b64), (c) => c.charCodeAt(0)));
-      const anchoLogo = 132;
-      altoLogo = (img.height / img.width) * anchoLogo;
-      pag.drawImage(img, { x: M, y: y - altoLogo, width: anchoLogo, height: altoLogo });
-    } catch (e) { console.error("logo", String(e)); altoLogo = 0; }
+      logoImg = await doc.embedPng(Uint8Array.from(atob(membrete.logo_png_b64), (c) => c.charCodeAt(0)));
+    } catch (e) { console.error("logo", String(e)); logoImg = null; }
   }
-  if (!altoLogo) { txt(empresa.toUpperCase(), M, 14.5, negrita, AZUL); altoLogo = 19; }
-
   const der = (s: string, yy: number, size: number, f: any, color: any) =>
     pag.drawText(limpio(s), { x: ANCHO - M - f.widthOfTextAtSize(limpio(s), size), y: yy, size, font: f, color });
   const p = r.periodo;
-  der("INFORME SEMANAL DE TESORERÍA Y POSICIÓN", y - 10, 10.5, negrita, AZUL);
-  der(`Semana fija: ${diaDe(p.desde)} ${ddmm(p.desde)} al ${diaDe(p.hasta)} ${ddmm(p.hasta)} (${p.dias} días)`, y - 24, 8.8, negrita, TINTA);
-  der(`Emitido el ${ddmm(ahoraVE().toISOString())}`, y - 36, 8, normal, SUAVE);
-
-  y -= Math.max(altoLogo, 40) + 12;
-  pag.drawLine({ start: { x: M, y }, end: { x: ANCHO - M, y }, thickness: 1.3, color: AZUL });
-  y -= 16;
+  const dibujarMembrete = (tituloHoja: string) => {
+    let altoLogo = 0;
+    if (logoImg) {
+      const anchoLogo = 132;
+      altoLogo = (logoImg.height / logoImg.width) * anchoLogo;
+      pag.drawImage(logoImg, { x: M, y: y - altoLogo, width: anchoLogo, height: altoLogo });
+    }
+    if (!altoLogo) { txt(empresa.toUpperCase(), M, 14.5, negrita, AZUL); altoLogo = 19; }
+    der(tituloHoja, y - 10, 10.5, negrita, AZUL);
+    der(`Semana fija: ${diaDe(p.desde)} ${ddmm(p.desde)} al ${diaDe(p.hasta)} ${ddmm(p.hasta)} (${p.dias} días)`, y - 24, 8.8, negrita, TINTA);
+    der(`Emitido el ${ddmm(ahoraVE().toISOString())}`, y - 36, 8, normal, SUAVE);
+    y -= Math.max(altoLogo, 40) + 12;
+    pag.drawLine({ start: { x: M, y }, end: { x: ANCHO - M, y }, thickness: 1.3, color: AZUL });
+    y -= 16;
+  };
+  dibujarMembrete("INFORME SEMANAL DE TESORERÍA Y POSICIÓN");
 
   // ── SALUDO EN PRIMERA PERSONA ──
   txt("Para mis socios:", M, 9.8, negrita); y -= 13.5;
@@ -416,6 +420,80 @@ async function armarPdf(r: any, empresa: string, membrete: any): Promise<Uint8Ar
   fila("Subtotal pagos a proveedores y terceros", `${bs(subProvBs)}   (${usd(subProvUsd)})`, { size: 8.8, color: SUAVE });
   fila("+ Nómina, pagos a socios, comisiones bancarias e impuestos directos", `${bs(nomYComBs)}   (${usd(nomYComUsd)})`, { size: 8.8, color: SUAVE });
   fila("= TOTAL GASTO OPERATIVO (igual al punto 3 de Conciliación)", `${bs(totGastoBs)}   (${usd(totGastoUsd)})`, { bold: true, size: 9.2, color: AZUL });
+
+  // ── HOJA SEPARADA: CUENTA 2 — CUENTA FISCAL RETENCIONES IVA / SENIAT (0191...8290) ──
+  pag = doc.addPage([ANCHO, ALTO]);
+  y = ALTO - M;
+  dibujarMembrete("ANEXO CUENTA 2 - RETENCIONES IVA / SENIAT");
+
+  let p2 = 1;
+  titulo("Conciliación Bancaria - Cuenta 2 BNC (0191-0040-50-2140088290)");
+  fila(`${p2++}. Saldo inicial el lunes ${ddmm(p.desde)} (tasa BCV ${n2(tes.tasa_inicio, 2)})`,
+       `${bs(fi.saldo_inicial_bs)}   |   ${usd(fi.saldo_inicial_usd)}`, { bold: true });
+  if (Number(fi.entradas_traspasos_bs || 0) > 0) {
+    fila(`${p2++}. + Traspasos recibidos desde Cuenta 1 (apartado de retenciones)`,
+         `${bsSign(fi.entradas_traspasos_bs)}   |   ${usdSign(fi.entradas_traspasos_usd)}`, { color: VERDE, bold: true });
+  } else {
+    fila(`${p2++}. + Traspasos recibidos desde Cuenta 1`, "Bs 0,00   |   US$ 0,00", { color: SUAVE });
+  }
+  if (Number(fi.entradas_otros_bs || 0) > 0) {
+    fila(`${p2++}. + Otras entradas / intereses bancarios`,
+         `${bsSign(fi.entradas_otros_bs)}   |   ${usdSign(fi.entradas_otros_usd)}`, { color: VERDE });
+  }
+  if (Number(fi.salidas_impuestos_bs || 0) > 0) {
+    fila(`${p2++}. - Pagos de impuestos / SENIAT`,
+         `${bsSign(-Number(fi.salidas_impuestos_bs))}   |   ${usdSign(-Number(fi.salidas_impuestos_usd))}`, { color: ROJO });
+  } else {
+    fila(`${p2++}. - Pagos de impuestos / SENIAT en la semana`, "Bs 0,00   |   US$ 0,00", { color: SUAVE });
+  }
+  if (Number(fi.salidas_divisas_bs || 0) > 0) {
+    fila(`${p2++}. - Compra de divisas desde Cuenta 2`,
+         `${bsSign(-Number(fi.salidas_divisas_bs))}   |   ${usdSign(-Number(fi.salidas_divisas_usd))}`);
+  }
+  if (Number(fi.salidas_traspasos_bs || 0) > 0) {
+    fila(`${p2++}. - Traspasos enviados hacia Cuenta 1`,
+         `${bsSign(-Number(fi.salidas_traspasos_bs))}   |   ${usdSign(-Number(fi.salidas_traspasos_usd))}`);
+  }
+  if (Number(fi.salidas_otros_bs || 0) > 0) {
+    fila(`${p2++}. - Comisiones bancarias y otros débitos`,
+         `${bsSign(-Number(fi.salidas_otros_bs))}   |   ${usdSign(-Number(fi.salidas_otros_usd))}`, { color: ROJO });
+  }
+  if (Math.abs(Number(fi.efecto_cambiario_usd || 0)) >= 0.01) {
+    fila(`${p2++}. Efecto cambiario en US$ (variación tasa BCV)`,
+         `Bs 0,00   |   ${usdSign(fi.efecto_cambiario_usd)}`, { size: 8.7, color: SUAVE });
+  }
+  const descC2 = Number(fi.descuadre_bs || 0);
+  const cuadraC2 = fi.cuadra_exacto !== false && Math.abs(descC2) < 0.01;
+  if (!cuadraC2) {
+    fila(`${p2++}. Ajuste por partida en revisión en extracto BNC`,
+         `${bsSign(-descC2)}   |   Bs solo`, { size: 8.5, bold: true, color: ROJO });
+  }
+
+  y -= 2;
+  pag.drawLine({ start: { x: M, y: y + 7 }, end: { x: ANCHO - M, y: y + 7 }, thickness: 0.7, color: RAYA });
+  fila(`= SALDO FINAL DOMINGO ${ddmm(p.hasta).slice(0, 5)} EN CUENTA 2 (BCV ${n2(tes.tasa_fin, 2)})`,
+       `${bs(fi.saldo_final_bs)}   |   ${usd(fi.saldo_final_usd)}`, { bold: true, size: 9.6, color: AZUL });
+
+  if (cuadraC2) {
+    nota("Nota de auditoría Cuenta 2: Verificado matemáticamente con diferencia 0,00 en Bolívares y Dólares. "
+       + "Esta cuenta resguarda retenciones apartadas para enterar al SENIAT.");
+  } else {
+    nota(`Alerta de auditoría Cuenta 2: Diferencia de ${bs(Math.abs(descC2))} detectada en extracto BNC (en revisión).`, ROJO);
+  }
+
+  // Detalle de movimientos de la Cuenta 2 en la semana
+  titulo("Detalle de Movimientos de la Cuenta 2 en la Semana");
+  const movsC2: any[] = fi.movimientos || [];
+  if (!movsC2.length) {
+    fila("Sin movimientos registrados en la Cuenta 2 durante esta semana", "-");
+  } else {
+    for (const m2 of movsC2) {
+      const esCred = m2.tipo === "credito";
+      const valStr = `${esCred ? bsSign(m2.bs) : bsSign(-Number(m2.bs || 0))}   (${esCred ? usdSign(m2.usd) : usdSign(-Number(m2.usd || 0))})`;
+      fila(`${ddmm(m2.fecha)} - ${corto(m2.concepto, 56)}`, valStr,
+           { size: 8.5, color: esCred ? VERDE : ROJO });
+    }
+  }
 
   // ── FIRMA DE MÁXIMO ──
   sitio(72);
