@@ -66,7 +66,8 @@
       }
     }
 
-    // 3. También sumar densidad de bordes de texto (gradiente alto) para no cortar texto
+    // 3. También sumar densidad de bordes de texto (gradiente alto) con peso fuerte para reconocer
+    //    lo escrito incluso cuando la factura está sobre un escritorio claro o blanco
     var rowScore = new Float32Array(sh);
     var colScore = new Float32Array(sw);
     for (var y3 = 1; y3 < sh - 1; y3++) {
@@ -74,7 +75,8 @@
         var pp = y3 * sw + x3;
         var gx = Math.abs(lum[pp + 1] - lum[pp - 1]);
         var gy = Math.abs(lum[pp + sw] - lum[pp - sw]);
-        var edge = (gx + gy > 32) ? 1.4 : 0;
+        var gTot = gx + gy;
+        var edge = gTot > 38 ? 2.6 : (gTot > 22 ? 1.1 : 0);
         var val = docMask[pp] + edge;
         rowScore[y3] += val;
         colScore[x3] += val;
@@ -142,15 +144,14 @@
     var rango = Math.max(40, blanco - negro);
 
     if (modo === 'color') {
-      // Documento Color: aclara el papel a blanco limpio y refuerza tinta manteniendo colores/sellos
+      // Documento Color: aclara el papel a blanco limpio preservando tinta tenue (tickets térmicos) y sellos
       for (var k = 0; k < d.length; k += 4) {
         var r = ((d[k] - negro) / rango) * 255;
         var g = ((d[k + 1] - negro) / rango) * 255;
         var b = ((d[k + 2] - negro) / rango) * 255;
-        // Curva suave para empujar grises claros del papel hacia blanco
-        r = r > 218 ? 255 : (r < 0 ? 0 : r);
-        g = g > 218 ? 255 : (g < 0 ? 0 : g);
-        b = b > 218 ? 255 : (b < 0 ? 0 : b);
+        r = r > 234 ? 255 : (r < 0 ? 0 : r);
+        g = g > 234 ? 255 : (g < 0 ? 0 : g);
+        b = b > 234 ? 255 : (b < 0 ? 0 : b);
         d[k] = r; d[k + 1] = g; d[k + 2] = b;
       }
     } else if (modo === 'bn') {

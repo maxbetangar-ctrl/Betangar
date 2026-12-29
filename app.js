@@ -46847,7 +46847,7 @@ async function imprimirLoteRetenciones(){
       + retStyles
       + '.lote-page{background:#fff;padding:8mm;margin:0 auto 12px;box-shadow:0 2px 10px rgba(15,23,42,.1);page-break-after:always;break-after:page;overflow:hidden}'
       + '.lote-page:last-child{page-break-after:auto;break-after:auto}'
-      + '.lote-ret-iva{zoom:0.84}'
+      + '.lote-ret-iva .t{font-size:7px!important}.lote-ret-iva .t th,.lote-ret-iva .t td{padding:3px 2px!important}.lote-ret-iva .doc-box{min-width:250px!important}'
       + '.lote-img-page,.lote-pdf-slot{text-align:center}'
       + '.lote-tag{font-size:9px;color:#64748b;text-align:left;margin-bottom:6px;font-family:monospace}'
       + '.lote-img,.lote-pdf-canvas{max-width:100%;max-height:248mm;width:auto;height:auto;object-fit:contain;border:1px solid #e2e8f0;display:block;margin:0 auto 6px}'
@@ -46888,8 +46888,10 @@ async function imprimirLoteRetenciones(){
       + '      var vp=page.getViewport({scale:2.0});'
       + '      var c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;c.className="lote-pdf-canvas";'
       + '      await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;'
-      + '      if(p===1){slot.innerHTML=\'<div class="lote-tag">\'+tag+\'</div>\';slot.appendChild(c);}'
-      + '      else{var d2=document.createElement("div");d2.className="lote-page lote-img-page";d2.appendChild(c);frag.appendChild(d2);}'
+      + '      var imPdf=document.createElement("img");imPdf.className="lote-img";imPdf.src=c.toDataURL("image/jpeg",0.92);'
+      + '      c.width=0;c.height=0;'
+      + '      if(p===1){slot.innerHTML=\'<div class="lote-tag">\'+tag+\'</div>\';slot.appendChild(imPdf);}'
+      + '      else{var d2=document.createElement("div");d2.className="lote-page lote-img-page";d2.appendChild(imPdf);frag.appendChild(d2);}'
       + '    }'
       + '    if(frag.childNodes.length && slot.parentNode) slot.parentNode.insertBefore(frag, slot.nextSibling);'
       + '  }catch(err){'
@@ -47078,13 +47080,17 @@ async function verExpedienteFiscal(opts){
   // 1) Panel de Factura (siempre primero: foto/PDF o botón directo para subirla; si falta enlazar, selector priorizado por coincidencia)
   if(fac){
     var facIdEsc = String(fac.id).replace(/'/g,"\\'");
+    var esImgFacExist = Boolean(facImgUrl && !/\.pdf($|\?)/i.test(String(fac.foto||'')));
+    var btnRecortarFac = esImgFacExist
+      ? ' <button class="btn btn-s btn-xs" onclick="_expRecortarFotoExistente(\''+facIdEsc+'\')" title="Recortar márgenes y limpiar imagen ya subida">✂️ Recortar / Escanear</button>'
+      : '';
     var facVisor = facImgUrl
       ? _retfRenderVisorDoc(facImgUrl, fac.foto, '🧾 Abrir PDF de factura', '🧾 Abrir foto de factura', 'btn-s')
       : '<div style="padding:18px;text-align:center;color:var(--text3);border:1px dashed var(--border);border-radius:8px;font-size:11px">Factura registrada en CxP sin foto adjunta.<div style="margin-top:10px"><label class="btn btn-g btn-sm" style="cursor:pointer;display:inline-block">📷 Subir foto / PDF de factura<input type="file" accept="image/*,.pdf" style="display:none" onchange="_expSubirFotoFactura(\''+facIdEsc+'\',this)"></label></div></div>';
     paneles.push(
       '<div style="display:flex;flex-direction:column;gap:6px">'+
         '<div style="font-size:11px;font-weight:700;color:var(--teal);display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">'+
-          '<span>🧾 Factura '+_mEsc(fac.nro_factura||'s/n')+'</span>'+
+          '<span>🧾 Factura '+_mEsc(fac.nro_factura||'s/n')+btnRecortarFac+'</span>'+
           '<span style="font-family:var(--m);color:var(--text2);font-weight:400">'+(fac.fecha?formatFecha(fac.fecha):'')+' · Neto Bs '+_bs2(fac.neto_bs)+'</span>'+
         '</div>'+
         facVisor+
@@ -47228,6 +47234,36 @@ async function verExpedienteFiscal(opts){
   );
 }
 
+async function _expRecortarFotoExistente(facId){
+  var ctx = window._EXP_FISCAL_CTX;
+  if(!ctx || !ctx.facImgUrl || !(DB_READY && supabase) || typeof MaxwareDocScanner==='undefined') return;
+  try{
+    mostrarToast('⏳ Cargando foto existente en el escáner…','ok');
+    var resp = await fetch(ctx.facImgUrl);
+    if(!resp.ok) throw new Error('HTTP '+resp.status);
+    var blobOrig = await resp.blob();
+    var fileOrig = new File([blobOrig], 'factura_'+facId+'.jpg', { type: blobOrig.type || 'image/jpeg' });
+    var recortada = await MaxwareDocScanner.abrir(fileOrig);
+    if(!recortada) return;
+    mostrarToast('⏳ Guardando factura recortada…','ok');
+    var fHoy = (typeof fechaVE==='function'?fechaVE():new Date().toISOString().slice(0,10));
+    var dest = 'factura/'+fHoy+'/'+Date.now()+'_recorte_'+Math.random().toString(36).slice(2,6)+'.jpg';
+    var up = await supabase.storage.from('facturas').upload(dest, recortada, { upsert:true, contentType:'image/jpeg' });
+    if(up && up.error){ mostrarToast('Error subiendo recorte: '+up.error.message,'error'); return; }
+    var res = await supabase.from('cxp_facturas').update({ foto: dest }).eq('id', facId).select('id,foto');
+    if((res&&res.error) || !(res&&res.data&&res.data.length)){ mostrarToast('No se pudo actualizar cxp_facturas','error'); return; }
+    var fLoc = (CXP_FACTURAS||[]).find(function(x){ return String(x.id)===String(facId); });
+    if(fLoc) fLoc.foto = dest;
+    if(typeof audit==='function') audit('Foto de factura recortada/escaneada', 'Factura CxP #'+facId);
+    mostrarToast('✅ Factura recortada y guardada','exito');
+    if(typeof renderRetenciones==='function') renderRetenciones();
+    if(typeof renderRetencionesFirmadas==='function') renderRetencionesFirmadas();
+    verExpedienteFiscal({ facId: facId });
+  }catch(e){
+    mostrarToast('No se pudo abrir la foto en el escáner: '+(e&&e.message||e),'error');
+  }
+}
+
 async function _expSubirFotoFactura(facId, inp){
   var file = inp && inp.files && inp.files[0];
   if(!file || !(DB_READY && supabase)) return;
@@ -47353,7 +47389,7 @@ function _expImprimirCompleto(){
     + '@page{size:letter portrait;margin:6mm;}'
     + 'body{font-family:Arial,Helvetica,sans-serif;margin:0;padding:0;background:#fff;color:#0f172a;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     + '.exp-page{page-break-after:always;padding:4mm 2mm;overflow:hidden}.exp-page:last-child{page-break-after:auto}'
-    + '.exp-ret-iva{zoom:0.84}'
+    + '.exp-ret-iva .t{font-size:7px!important}.exp-ret-iva .t th,.exp-ret-iva .t td{padding:3px 2px!important}.exp-ret-iva .doc-box{min-width:250px!important}'
     + '.exp-hdr{background:linear-gradient(135deg,#0f2544,#1e3a5f);color:#fff;padding:10px 14px;border-radius:6px;border-bottom:3px solid #7dc941;display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px}'
     + '.exp-tag{font-size:10px;font-weight:700;color:#1e3a5f;border-bottom:1.5px solid #cbd5e1;padding-bottom:3px;margin-bottom:8px;font-family:monospace}'
     + '.exp-img,.exp-pdf-canvas{max-width:100%;max-height:238mm;width:auto;height:auto;object-fit:contain;border:1px solid #e2e8f0;border-radius:4px;display:block;margin:0 auto 6px}'
@@ -47369,7 +47405,7 @@ function _expImprimirCompleto(){
     + 'var imgs=Array.prototype.slice.call(document.images);'
     + 'var pdfs=Array.prototype.slice.call(document.querySelectorAll(".exp-pdf-slot"));'
     + 'await Promise.all(imgs.map(function(i){if(i.complete&&i.naturalWidth>0)return Promise.resolve();return new Promise(function(r){var t=setTimeout(r,15000);i.onload=function(){clearTimeout(t);r();};i.onerror=function(){clearTimeout(t);r();};});}));'
-    + 'for(var k=0;k<pdfs.length;k++){var sl=pdfs[k],u=sl.getAttribute("data-pdf-url");try{pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";var pdf=await pdfjsLib.getDocument({url:u,withCredentials:false}).promise;var note=sl.querySelector(".exp-note");if(note)note.remove();for(var p=1;p<=pdf.numPages;p++){var pg=await pdf.getPage(p);var vp=pg.getViewport({scale:2.0});var c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;c.className="exp-pdf-canvas";await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;sl.appendChild(c);}}catch(e){var n2=sl.querySelector(".exp-note");if(n2)n2.innerHTML=\'No se pudo renderizar en línea. <a href="\'+u+\'" target="_blank">Abrir PDF aparte</a>\';}}'
+    + 'for(var k=0;k<pdfs.length;k++){var sl=pdfs[k],u=sl.getAttribute("data-pdf-url");try{pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js";var pdf=await pdfjsLib.getDocument({url:u,withCredentials:false}).promise;var note=sl.querySelector(".exp-note");if(note)note.remove();for(var p=1;p<=pdf.numPages;p++){var pg=await pdf.getPage(p);var vp=pg.getViewport({scale:2.0});var c=document.createElement("canvas");c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;var imP=document.createElement("img");imP.className="exp-img";imP.src=c.toDataURL("image/jpeg",0.92);c.width=0;c.height=0;sl.appendChild(imP);}}catch(e){var n2=sl.querySelector(".exp-note");if(n2)n2.innerHTML=\'No se pudo renderizar en línea. <a href="\'+u+\'" target="_blank">Abrir PDF aparte</a>\';}}'
     + 'if(st)st.textContent="✅ Listo";if(btn){btn.disabled=false;btn.textContent="🖨️ Imprimir / Guardar PDF";}'
     + 'setTimeout(function(){window.print();},300);'
     + '})();<\/script>'

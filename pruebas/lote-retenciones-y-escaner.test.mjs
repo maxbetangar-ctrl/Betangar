@@ -13,17 +13,20 @@ test('escaneo-documento.js expone MaxwareDocScanner con auto-detección de borde
   assert.ok(html.includes('escaneo-documento.js?v='), 'app.html debe cargar escaneo-documento.js')
 })
 
-test('app.js conecta MaxwareDocScanner en las 3 subidas de facturas y retenciones', () => {
+test('app.js conecta MaxwareDocScanner en las 3 subidas nuevas y en el botón Recortar de facturas ya existentes', () => {
   const matches = app.match(/MaxwareDocScanner\.abrir\(/g) || []
-  assert.ok(matches.length >= 3, 'Debe conectarse en facFotoElegida, _expSubirFotoFactura y _expSubirArchivoRet')
+  assert.ok(matches.length >= 4, 'Debe conectarse en facFotoElegida, _expSubirFotoFactura, _expSubirArchivoRet y _expRecortarFotoExistente')
+  assert.ok(app.includes('async function _expRecortarFotoExistente('), 'Debe permitir recortar fotos ya existentes en CxP')
 })
 
-test('imprimirLoteRetenciones abre ventana síncrona, renderiza PDFs con pdf.js, limpia @page y espera 100% imágenes', () => {
+test('imprimirLoteRetenciones abre ventana síncrona, convierte PDFs a img liberando canvas, limpia @page y espera 100% imágenes', () => {
   const iIni = app.indexOf('async function imprimirLoteRetenciones()')
   const iFin = app.indexOf('function _retfBuscarCompaneras(')
   const bloque = app.slice(iIni, iFin)
   assert.ok(bloque.indexOf("window.open('about:blank', '_blank')") < bloque.indexOf('await '), 'window.open debe ejecutarse antes del primer await')
   assert.ok(bloque.includes('pdfjs-dist@3.11.174/build/pdf.min.js'), 'Debe renderizar PDFs archivados con pdf.js')
+  assert.ok(bloque.includes('c.toDataURL("image/jpeg",0.92)') && bloque.includes('c.width=0;c.height=0;'), 'Debe convertir canvas PDF a <img> y liberar memoria GPU')
+  assert.ok(!bloque.includes('zoom:0.84'), 'No debe usar zoom CSS incompatible con Firefox')
   assert.ok(bloque.includes(".replace(/@page\\s*\\{[^}]*\\}/gi, '')"), 'Debe limpiar @page de retStyles para no romper portrait')
   assert.ok(bloque.includes('agente_direccion: brandDir()'), 'Debe pasar agente_direccion (no agente_dir) a retHtmlIVA/ISLR')
   assert.ok(bloque.includes('lote-btn-print') && !bloque.includes('setTimeout(go,5000)'), 'Debe esperar a todas las imágenes/PDFs sin cortar a los 5s')
