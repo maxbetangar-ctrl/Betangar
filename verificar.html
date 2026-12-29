@@ -159,6 +159,26 @@ function pintarDocumentoPublico(d){
     return;
   }
 
+  if(d.categoria === 'resumen_socios'){
+    var clsR = (est === 'anulado') ? 'mal' : 'ok';
+    var encR = (est === 'anulado')
+      ? '<div class="tit" style="color:#991b1b">⛔ INFORME ANULADO</div>'
+      : '<div class="tit" style="color:#166534">✅ Informe Semanal de Tesorería — Auténtico</div>';
+    pintar('<div class="tarj '+clsR+'">'+encR+
+      fila('Documento', d.titulo || 'Informe Semanal de Tesorería y Posición') +
+      fila('Código', d.codigo) +
+      fila('Semana', d.referencia || '—') +
+      (res.cuenta1_fin_bs != null ? fila('Cierre Cuenta 1 (Operativa)', 'Bs ' + n2(res.cuenta1_fin_bs) + (res.cuenta1_fin_usd != null ? (' (US$ ' + n2(res.cuenta1_fin_usd) + ')') : '')) : '') +
+      (res.cuenta2_fin_bs != null ? fila('Cierre Cuenta 2 (SENIAT)', 'Bs ' + n2(res.cuenta2_fin_bs)) : '') +
+      (res.cuenta3_fin_usd != null ? fila('Cierre Cuenta 3 (Dólares BNC)', 'US$ ' + n2(res.cuenta3_fin_usd)) : '') +
+      (res.fondo_divisas_usd != null ? fila('Libro Fondo de Divisas', 'US$ ' + n2(res.fondo_divisas_usd)) : '') +
+      (res.viajes_semana != null ? fila('Viajes ejecutados (Lun–Dom)', String(res.viajes_semana)) : '') +
+      fila('Emitido el', fmtTs(d.emitido_at)) +
+    '</div>'+
+    '<div class="aviso"><b>Compare estos cierres con el PDF firmado y sellado.</b> Emitido oficialmente por INVERSIONES BETANGAR, C.A. (RIF J-29566107-0).</div>');
+    return;
+  }
+
   pintar('<div class="tarj ok"><div class="tit" style="color:#166534">✅ Documento Oficial Auténtico</div>'+
     fila('Documento', d.titulo || 'Documento') +
     fila('Código', d.codigo) +

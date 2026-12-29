@@ -34,6 +34,7 @@ test('Edge Function implementa los 6 cierres de auditoría (amarre Pág 2, alert
   assert.ok(fn.includes('Deuda 12 camiones JAC Auto Unión'), 'Bloque 3 debe incluir saldo deuda camiones')
   assert.ok(fn.includes('ANEXO CUENTA 2 - RETENCIONES IVA / SENIAT'), 'PDF debe incluir Hoja Anexa separada para Cuenta 2')
   assert.ok(fn.includes('ANEXO CUENTA 3 - DÓLARES BNC Y FONDO DE DIVISAS'), 'PDF debe incluir Hoja Anexa separada para Cuenta 3 Divisas')
+  assert.ok(fn.includes('empresa_sello?clave=eq.retencion') && fn.includes('VERIFICACIÓN OFICIAL'), 'PDF debe incluir firma, sello oficial y QR verificable')
   assert.ok(!/generado autom[aá]ticamente|inteligencia artificial|\u{1F916}/iu.test(fn), 'Cero rastro de IA')
 })
 

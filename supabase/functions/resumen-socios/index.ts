@@ -18,6 +18,7 @@
 //      lenguaje artificial.
 // ════════════════════════════════════════════════════════════════════════════════════════════
 import { PDFDocument, StandardFonts, rgb } from "https://esm.sh/pdf-lib@1.17.1";
+import QRCode from "https://esm.sh/qrcode@1.5.4";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -139,10 +140,71 @@ const NOMBRE_GASTO: Record<string, string> = {
   sin_clasificar: "Pendientes por clasificar en administración",
 };
 
+const VERIFY_BASE_URL = "https://betangar.com/verificar.html?c=";
+
+async function obtenerOCrearCodigoVerif(r: any, firmante: string): Promise<string | null> {
+  try {
+    const p = r?.periodo || {};
+    const tes = r?.tesoreria || {};
+    const op = tes.operativa || {};
+    const fi = tes.fiscal_seniat || {};
+    const cu = tes.cuenta_divisas_bnc || {};
+    const pos = r?.posicion_cierre || {};
+    const canon = JSON.stringify({
+      d: p.desde, h: p.hasta,
+      c1: Number(op.saldo_final_bs || 0).toFixed(2),
+      c2: Number(fi.saldo_final_bs || 0).toFixed(2),
+      c3: Number(cu.saldo_final_usd || 0).toFixed(2),
+      fd: Number(tes.fondo_divisas_usd || 0).toFixed(2),
+      v: Number(pos.viajes_semana || 0),
+    });
+    const hashBuf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canon));
+    const huella = Array.from(new Uint8Array(hashBuf)).map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 16);
+
+    const ex = await sel(`documentos_verificacion?tipo=eq.resumen_socios&huella=eq.${huella}&estado=eq.vigente&select=codigo&limit=1`);
+    if (ex[0]?.codigo) return String(ex[0].codigo);
+
+    const ABC = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const rnd = new Uint8Array(8);
+    for (let i = 0; i < 5; i++) {
+      crypto.getRandomValues(rnd);
+      const cod = "DC-" + Array.from(rnd).map((b) => ABC[b % ABC.length]).join("");
+      const ins = await fetch(`${SUPABASE_URL}/rest/v1/documentos_verificacion`, {
+        method: "POST",
+        headers: { ...HDR, "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify([{
+          codigo: cod,
+          tipo: "resumen_socios",
+          huella,
+          titulo: "Informe Semanal de Tesorería y Posición",
+          referencia: `Del ${ddmm(String(p.desde))} al ${ddmm(String(p.hasta))}`,
+          resumen: {
+            desde: p.desde,
+            hasta: p.hasta,
+            cuenta1_fin_bs: Number(op.saldo_final_bs || 0),
+            cuenta1_fin_usd: Number(op.saldo_final_usd || 0),
+            cuenta2_fin_bs: Number(fi.saldo_final_bs || 0),
+            cuenta3_fin_usd: Number(cu.saldo_final_usd || 0),
+            fondo_divisas_usd: Number(tes.fondo_divisas_usd || 0),
+            viajes_semana: Number(pos.viajes_semana || 0),
+          },
+          estado: "vigente",
+          emitido_por: firmante || "Máximo Alberto Betancourt García",
+        }]),
+      });
+      if (ins.ok) return cod;
+    }
+    return null;
+  } catch (e) {
+    console.error("obtenerOCrearCodigoVerif", String(e));
+    return null;
+  }
+}
+
 // ─────────────────────────────────────────────────────────────────────────────────────────────
-// EL PDF ESTÁNDAR CFO / AUDITORÍA (A4, WinAnsi limpio, 3 Bloques + Proveedores + Firma)
+// EL PDF ESTÁNDAR CFO / AUDITORÍA (A4, WinAnsi limpio, 4 Hojas + Firma/Sello + QR Verificación)
 // ─────────────────────────────────────────────────────────────────────────────────────────────
-async function armarPdf(r: any, empresa: string, membrete: any): Promise<Uint8Array> {
+async function armarPdf(r: any, empresa: string, membrete: any, selloDataUrl: string | null, codVerif: string | null): Promise<Uint8Array> {
   const doc = await PDFDocument.create();
   const normal = await doc.embedFont(StandardFonts.Helvetica);
   const negrita = await doc.embedFont(StandardFonts.HelveticaBold);
@@ -555,73 +617,91 @@ async function armarPdf(r: any, empresa: string, membrete: any): Promise<Uint8Ar
     }
   }
 
-  // ── FIRMA DE MÁXIMO ──
-  sitio(72);
-  y -= 24;
-  pag.drawLine({ start: { x: M, y }, end: { x: M + 190, y }, thickness: 0.9, color: TINTA });
+  // ── FIRMA + SELLO HÚMEDO OFICIAL + CÓDIGO QR DE VERIFICACIÓN ──
+  sitio(128);
+  y -= 18;
+  const bloqueTopY = y;
+
+  // Izquierda: Sello húmedo + firma azul de Máximo Betancourt (desde empresa_sello)
+  if (selloDataUrl) {
+    try {
+      const b64 = selloDataUrl.replace(/^data:image\/\w+;base64,/, "");
+      const imgSello = await doc.embedPng(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)));
+      const wSello = 178;
+      const hSello = (imgSello.height / imgSello.width) * wSello;
+      pag.drawImage(imgSello, { x: M + 4, y: bloqueTopY - hSello + 8, width: wSello, height: hSello });
+      y = bloqueTopY - hSello + 6;
+    } catch (e) {
+      console.error("sello", String(e));
+      y = bloqueTopY - 46;
+    }
+  } else {
+    y = bloqueTopY - 46;
+  }
+  pag.drawLine({ start: { x: M, y }, end: { x: M + 195, y }, thickness: 0.9, color: TINTA });
   y -= 13;
-  txt(membrete?.firmante || "Maximo Betancourt", M, 10, negrita, TINTA);
+  txt(membrete?.firmante || "Máximo Alberto Betancourt García", M, 10, negrita, TINTA);
   y -= 12;
   if (membrete?.cargo) { txt(membrete.cargo, M, 8.5, normal, SUAVE); y -= 11; }
   txt(empresa, M, 8.5, normal, SUAVE);
+
+  // Derecha: QR vectorial nítido + código verificable en betangar.com/verificar.html
+  if (codVerif) {
+    try {
+      const verifyUrl = VERIFY_BASE_URL + codVerif;
+      const qr = QRCode.create(verifyUrl, { errorCorrectionLevel: "M" });
+      const count = qr.modules.size;
+      const qrBox = 76;
+      const quiet = 4;
+      const modSize = (qrBox - quiet * 2) / count;
+      const qrX = ANCHO - M - qrBox;
+      const qrY = bloqueTopY - qrBox + 6;
+
+      pag.drawRectangle({ x: qrX, y: qrY, width: qrBox, height: qrBox, color: rgb(1, 1, 1), borderColor: RAYA, borderWidth: 0.7 });
+      for (let row = 0; row < count; row++) {
+        for (let col = 0; col < count; col++) {
+          if (qr.modules.get(row, col)) {
+            pag.drawRectangle({
+              x: qrX + quiet + col * modSize,
+              y: qrY + qrBox - quiet - (row + 1) * modSize,
+              width: modSize + 0.12,
+              height: modSize + 0.12,
+              color: AZUL,
+            });
+          }
+        }
+      }
+      const lblX = qrX - 134;
+      pag.drawText(limpio("VERIFICACIÓN OFICIAL"), { x: lblX, y: bloqueTopY - 8, size: 7.8, font: negrita, color: AZUL });
+      pag.drawText(limpio(`Código: ${codVerif}`), { x: lblX, y: bloqueTopY - 21, size: 8.6, font: negrita, color: TINTA });
+      pag.drawText(limpio("Escanee el QR o ingrese en"), { x: lblX, y: bloqueTopY - 34, size: 7.4, font: normal, color: SUAVE });
+      pag.drawText(limpio("betangar.com/verificar.html"), { x: lblX, y: bloqueTopY - 45, size: 7.6, font: negrita, color: AZUL });
+      pag.drawText(limpio("para validar autenticidad."), { x: lblX, y: bloqueTopY - 56, size: 7.4, font: normal, color: SUAVE });
+    } catch (e) {
+      console.error("qr", String(e));
+    }
+  }
 
   return await doc.save();
 }
 
 // ─────────────────────────────────────────────────────────────────────────────────────────────
-// TEXTO WHATSAPP EJECUTIVO A LOS SOCIOS (conciso, claro, cuadra de punta a punta)
+// TEXTO WHATSAPP EJECUTIVO A LOS SOCIOS (conciso, sin redundar las cifras que van en el PDF)
 // ─────────────────────────────────────────────────────────────────────────────────────────────
-function armarPieWhatsApp(r: any, desde: string, hasta: string): string {
-  const tes = r.tesoreria || {};
-  const op = tes.operativa || {};
-  const pos = r.posicion_cierre || {};
+function armarPieWhatsApp(r: any, desde: string, hasta: string, codVerif: string | null): string {
   const postCobros: any[] = r.hechos_posteriores?.cobros_alcaldia || [];
 
-  let s = `Les paso el cierre financiero de la semana del *${ddmm(desde)} al ${ddmm(hasta)}* (lunes a domingo).\n\n`;
-  s += `*Cuenta Operativa BNC:*\n`;
-  s += `• Arrancamos el lunes con: *${bs(op.saldo_inicial_bs)}* (${usd(op.saldo_inicial_usd)})\n`;
-  s += Number(op.entradas_alcaldia_bs) > 0
-    ? `• + Cobros Alcaldía (Lun–Dom): *+${usd(op.entradas_alcaldia_usd)}*\n`
-    : `• + Cobros Alcaldía (Lun–Dom): *US$ 0,00*\n`;
-  if (Number(op.entradas_otros_usd) > 0) s += `• + Otras entradas: *+${usd(op.entradas_otros_usd)}*\n`;
-  s += `• − Gasto operativo pagado: *-${usd(op.salidas_gasto_usd)}*\n`;
-  if (Number(op.salidas_no_gasto_usd) > 0) {
-    s += `• − Compra divisas / deuda camiones: *-${usd(op.salidas_no_gasto_usd)}*\n`;
-  }
-  if (Math.abs(Number(op.traspaso_a_fiscal_usd || 0)) > 0.01) {
-    s += `• − Paso a cuenta fiscal SENIAT: *-${usd(op.traspaso_a_fiscal_usd)}*\n`;
-  }
-  if (Math.abs(Number(op.efecto_cambiario_usd || 0)) >= 0.01) {
-    s += `• ± Diferencial cambiario: *${usdSign(op.efecto_cambiario_usd)}*\n`;
-  }
-  s += `• *= Cerramos el domingo con: ${bs(op.saldo_final_bs)} (${usd(op.saldo_final_usd)})*\n`;
-
-  s += `\n*Cuenta 2 — Retenciones SENIAT (...8290):*\n`;
-  const fi = tes.fiscal_seniat || {};
-  s += `• Inicio lunes: *${bs(fi.saldo_inicial_bs)}* (${usd(fi.saldo_inicial_usd)})\n`;
-  if (Number(fi.entradas_traspasos_bs) > 0) s += `• + Traspasos recibidos: *+${bs(fi.entradas_traspasos_bs)}*\n`;
-  if (Number(fi.salidas_impuestos_bs) > 0) s += `• − Pagos SENIAT: *-${bs(fi.salidas_impuestos_bs)}*\n`;
-  s += `• *= Cierre domingo: ${bs(fi.saldo_final_bs)} (${usd(fi.saldo_final_usd)})*\n`;
-
-  s += `\n*Producción y posición al domingo:*\n`;
-  s += `• Flota ejecutó *${pos.viajes_semana || 0} viajes* (${usd(pos.facturacion_generada_semana_usd)} generados)\n`;
-  if (tes.cuenta_divisas_bnc) {
-    s += `• Cuenta BNC Divisas (...1897): *${usd(tes.cuenta_divisas_bnc.saldo_final_usd)}* en banco\n`;
-  }
-  if (Number(tes.fondo_divisas_usd) > 0) {
-    s += `• Libro Fondo de Divisas: *${usd(tes.fondo_divisas_usd)}*\n`;
-  }
-  if (pos.deuda_camiones && Number(pos.deuda_camiones.total_contrato_usd) > 0) {
-    s += `• Deuda 12 camiones Auto Unión: resta *${usd(pos.deuda_camiones.saldo_restante_usd)}*\n`;
-  }
+  let s = `Les paso el informe financiero semanal del *${ddmm(desde)} al ${ddmm(hasta)}* (lunes a domingo), firmado, sellado y con código QR de verificación`
+    + (codVerif ? ` (*${codVerif}*)` : "") + `.\n\n`;
+  s += `En el PDF adjunto está todo el detalle separado en hojas limpias:\n`;
+  s += `• *Cuenta 1:* Operativa en Bolívares, producción de la flota, deuda de camiones y proveedores.\n`;
+  s += `• *Cuenta 2:* Retenciones IVA / SENIAT.\n`;
+  s += `• *Cuenta 3:* Dólares BNC y Libro Fondo de Divisas.`;
 
   if (postCobros.length > 0) {
-    s += `\n*Ya ingresado después del domingo (entra en la semana en curso):*\n`;
-    for (const pc of postCobros) {
-      s += `• ${ddmm(pc.fecha)}: *${bs(pc.bs)}* (${usd(pc.usd)})\n`;
-    }
+    const fechas = postCobros.map((pc: any) => ddmm(pc.fecha)).join(" y ");
+    s += `\n\nNota: los cobros de la Alcaldía recibidos el *${fechas}* (después del cierre del domingo) aparecen destacados al inicio de la primera hoja y entran en la semana en curso.`;
   }
-  s += `\nEn el PDF adjunto está el detalle completo y a quién le pagamos.`;
   return s;
 }
 
@@ -807,12 +887,14 @@ Deno.serve(async (req) => {
     const r = await rpc("btg_resumen_socios", { p_desde: desde, p_hasta: hasta });
     if (!r) return json({ ok: false, error: "btg_resumen_socios no devolvió nada" }, 500);
 
-    const [cfgW, cfgM, cfgE, cfgWA] = await Promise.all([
+    const [cfgW, cfgM, cfgE, cfgWA, selloRows] = await Promise.all([
       sel("configuracion?clave=eq.wassenger&select=valor"),
       sel("configuracion?clave=eq.informe_membrete&select=valor"),
       sel("configuracion?clave=eq.empresa&select=valor"),
       sel("configuracion?clave=eq.whatsapp&select=valor"),
+      sel("empresa_sello?clave=eq.retencion&select=png_dataurl&limit=1"),
     ]);
+    const selloDataUrl: string | null = selloRows[0]?.png_dataurl || null;
     let w: any = {};
     try { w = JSON.parse(cfgW[0]?.valor ?? "{}"); } catch { w = typeof cfgW[0]?.valor === "object" ? cfgW[0]?.valor : {}; }
     let membrete: any = {};
@@ -833,7 +915,8 @@ Deno.serve(async (req) => {
     if (!membrete?.firmante) faltan.push("configuracion.informe_membrete sin `firmante`");
     const sinLogo = !membrete?.logo_png_b64;
 
-    const pdf = await armarPdf(r, empresa, membrete);
+    const codVerif = await obtenerOCrearCodigoVerif(r, membrete?.firmante || "Máximo Alberto Betancourt García");
+    const pdf = await armarPdf(r, empresa, membrete, selloDataUrl, codVerif);
     const nombre = `Betangar - cierre semanal ${String(desde).slice(0, 10)} al ${String(hasta).slice(0, 10)}.pdf`;
 
     if (soloPdf) {
@@ -842,7 +925,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const pie = armarPieWhatsApp(r, String(desde), String(hasta));
+    const pie = armarPieWhatsApp(r, String(desde), String(hasta), codVerif);
     const h = horaVE();
     const enFranja = h >= HORA_DESDE && h < HORA_HASTA;
 
