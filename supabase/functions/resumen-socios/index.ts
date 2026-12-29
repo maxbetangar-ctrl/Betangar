@@ -536,10 +536,20 @@ function armarPieWhatsApp(r: any, desde: string, hasta: string): string {
   }
   s += `• *= Cerramos el domingo con: ${bs(op.saldo_final_bs)} (${usd(op.saldo_final_usd)})*\n`;
 
+  s += `\n*Cuenta 2 — Retenciones SENIAT (...8290):*\n`;
+  const fi = tes.fiscal_seniat || {};
+  s += `• Inicio lunes: *${bs(fi.saldo_inicial_bs)}* (${usd(fi.saldo_inicial_usd)})\n`;
+  if (Number(fi.entradas_traspasos_bs) > 0) s += `• + Traspasos recibidos: *+${bs(fi.entradas_traspasos_bs)}*\n`;
+  if (Number(fi.salidas_impuestos_bs) > 0) s += `• − Pagos SENIAT: *-${bs(fi.salidas_impuestos_bs)}*\n`;
+  s += `• *= Cierre domingo: ${bs(fi.saldo_final_bs)} (${usd(fi.saldo_final_usd)})*\n`;
+
   s += `\n*Producción y posición al domingo:*\n`;
   s += `• Flota ejecutó *${pos.viajes_semana || 0} viajes* (${usd(pos.facturacion_generada_semana_usd)} generados)\n`;
   if (tes.cuenta_divisas_bnc) {
     s += `• Cuenta BNC Divisas (...1897): *${usd(tes.cuenta_divisas_bnc.saldo_final_usd)}* en banco\n`;
+  }
+  if (Number(tes.fondo_divisas_usd) > 0) {
+    s += `• Libro Fondo de Divisas: *${usd(tes.fondo_divisas_usd)}*\n`;
   }
   if (pos.deuda_camiones && Number(pos.deuda_camiones.total_contrato_usd) > 0) {
     s += `• Deuda 12 camiones Auto Unión: resta *${usd(pos.deuda_camiones.saldo_restante_usd)}*\n`;
