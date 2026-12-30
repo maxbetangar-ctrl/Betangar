@@ -41,3 +41,22 @@ test('imprimirLoteRetenciones abre ventana síncrona, convierte PDFs a img liber
   assert.ok(bloqueAbr.indexOf("window.open('about:blank', '_blank')") < bloqueAbr.indexOf('await '), 'abrirLoteRetencionesDesdeLibro debe abrir la ventana antes de await')
   assert.ok(bloqueAbr.includes('cargarCxpAux()') && bloqueAbr.includes('imprimirLoteRetenciones(preWin)'), 'Debe precargar CXP_FACTURAS y pasar preWin a imprimirLoteRetenciones')
 })
+
+test('Solo las retenciones salen siempre en horizontal (landscape) en PDF descargable, lote y expediente', () => {
+  const iBlob = app.indexOf('async function _retGenerarPdfBlob(')
+  const iBlobFin = app.indexOf('function _blobADescarga(', iBlob)
+  const bBlob = app.slice(iBlob, iBlobFin)
+  assert.ok(bBlob.includes("orientation: 'landscape'"), '_retGenerarPdfBlob debe generar PDFs en horizontal (landscape)')
+  assert.ok(bBlob.includes('width:1020px') && bBlob.includes('windowWidth: 1020'), '_retGenerarPdfBlob debe usar ancho 1020px para landscape')
+
+  const iLote = app.indexOf('async function imprimirLoteRetenciones(')
+  const iLoteFin = app.indexOf('function _retfBuscarCompaneras(', iLote)
+  const bLote = app.slice(iLote, iLoteFin)
+  assert.ok(bLote.includes('@page ret-land{size:letter landscape;margin:6mm}') && bLote.includes('.lote-ret-page{page:ret-land'), 'Lote debe usar página nombrada landscape solo para retenciones')
+  assert.ok(bLote.includes('@page{size:letter portrait;margin:6mm}'), 'Carátula y facturas del lote deben mantenerse en portrait')
+
+  const iExp = app.indexOf('function _expImprimirCompleto(')
+  const iExpFin = app.indexOf('async function _expEnlazarFactura(', iExp)
+  const bExp = app.slice(iExp, iExpFin)
+  assert.ok(bExp.includes('@page ret-land{size:letter landscape;margin:6mm;}') && bExp.includes('.exp-ret-page{page:ret-land}'), 'Expediente debe usar landscape solo para retenciones')
+})

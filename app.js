@@ -25890,9 +25890,9 @@ async function _retGenerarPdfBlob(ctx){
   // ⛔ Acotar `body{` a `.ret-pdf-root{` para no blanquear la app oscura y conservar `--corp/--corp2` del <body>.
   var scopedCss = mStyle ? mStyle[1].replace(/(^|[}\s,])body(?=\s*\{)/gi, '$1.ret-pdf-root') : '';
   var wrap = document.createElement('div');
-  wrap.style.cssText = 'position:fixed;left:-99999px;top:0;width:780px;background:#fff;color:#111;z-index:-1';
+  wrap.style.cssText = 'position:fixed;left:-99999px;top:0;width:1020px;background:#fff;color:#111;z-index:-1';
   wrap.innerHTML = (scopedCss ? ('<style>' + scopedCss + '</style>') : '')
-    + '<div class="ret-pdf-root" style="width:780px;padding:12px 14px;background:#fff;' + bodyCssVars + '">'
+    + '<div class="ret-pdf-root" style="width:1020px;padding:10px 14px;background:#fff;' + bodyCssVars + '">'
     + (mBody ? mBody[1] : docHtml) + '</div>';
   document.body.appendChild(wrap);
   try{
@@ -25906,8 +25906,8 @@ async function _retGenerarPdfBlob(ctx){
       margin: [6, 6, 6, 6],
       filename: 'Retencion_' + (ctx.tipo||'COMPROBANTE') + '_' + String(ctx.numero||'').replace(/[^\w-]/g,'') + '.pdf',
       image: { type: 'jpeg', quality: 0.96 },
-      html2canvas: { scale: 2, useCORS: true, allowTaint: true, logging: false, backgroundColor: '#ffffff' },
-      jsPDF: { unit: 'mm', format: 'letter', orientation: 'portrait' }
+      html2canvas: { scale: 2, useCORS: true, allowTaint: true, logging: false, backgroundColor: '#ffffff', windowWidth: 1020 },
+      jsPDF: { unit: 'mm', format: 'letter', orientation: 'landscape' }
     }).from(root).outputPdf('blob');
     return blob;
   } finally {
@@ -46910,7 +46910,7 @@ async function imprimirLoteRetenciones(preWin){
       var uImg = urlMap[r.id];
       var esPdfArch = Boolean(uImg && /\.pdf($|\?)/i.test(String(r.imagen_path||'')));
       if(uImg && !esPdfArch){
-        pages.push('<div class="lote-page lote-img-page">'
+        pages.push('<div class="lote-page lote-ret-page lote-img-page">'
           + '<div class="lote-tag">'+esc(r.tipo)+' N° '+esc(r.numero)+' · '+esc(r.proveedor||'')+' · Fact. '+esc(r.factura||'—')+'</div>'
           + '<img src="'+uImg+'" class="lote-img" alt="'+esc(r.numero)+'">'
           + '</div>');
@@ -46919,7 +46919,7 @@ async function imprimirLoteRetenciones(preWin){
       }
       if(esPdfArch){
         hayPdfs = true;
-        pages.push('<div class="lote-page lote-pdf-slot" data-pdf-url="'+esc(uImg)+'" data-tag="'+esc(r.tipo+' N° '+r.numero+' · '+(r.proveedor||'')+' · Fact. '+(r.factura||'—'))+'">'
+        pages.push('<div class="lote-page lote-ret-page lote-pdf-slot" data-pdf-url="'+esc(uImg)+'" data-tag="'+esc(r.tipo+' N° '+r.numero+' · '+(r.proveedor||'')+' · Fact. '+(r.factura||'—'))+'">'
           + '<div class="lote-tag">'+esc(r.tipo)+' N° '+esc(r.numero)+' · '+esc(r.proveedor||'')+' · Fact. '+esc(r.factura||'—')+'</div>'
           + '<div class="lote-pdf-msg">⏳ Renderizando PDF '+esc(r.numero)+'…</div>'
           + '</div>');
@@ -46955,16 +46955,16 @@ async function imprimirLoteRetenciones(preWin){
         var bVars = mbs ? mbs[1] : '';
         var mb = fullH.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
         if(ms && !retStyles){
-          // Eliminar @page del comprobante individual para que no rompa la orientación del lote
+          // Eliminar @page del comprobante individual para respetar las páginas nombradas del lote
           retStyles = ms[1]
             .replace(/@page\s*\{[^}]*\}/gi, '')
             .replace(/(^|[}\s,])body(?=\s*\{)/gi, '$1.lote-ret-doc');
         }
-        pages.push('<div class="lote-page lote-ret-doc '+(r.tipo==='IVA'?'lote-ret-iva':'lote-ret-islr')+'" style="' + bVars + '">' + (mb ? mb[1] : fullH) + '</div>');
+        pages.push('<div class="lote-page lote-ret-page lote-ret-doc '+(r.tipo==='IVA'?'lote-ret-iva':'lote-ret-islr')+'" style="' + bVars + '">' + (mb ? mb[1] : fullH) + '</div>');
         agregarPaginaFacturaSiAplica(r);
         return;
       }
-      pages.push('<div class="lote-page" style="padding:24px;border:1px dashed #94a3b8;border-radius:8px">'
+      pages.push('<div class="lote-page lote-ret-page" style="padding:24px;border:1px dashed #94a3b8;border-radius:8px">'
         + '<h3 style="color:#0f2544;margin-bottom:8px">Comprobante de Retención '+esc(r.tipo)+' N° '+esc(r.numero)+'</h3>'
         + '<p style="font-size:12px;color:#334155">Proveedor: <b>'+esc(r.proveedor||'—')+'</b> ('+esc(r.rif||'—')+') · Factura: <b>'+esc(r.factura||'—')+'</b> · Emisión: '+(r.fecha_emision?formatFecha(r.fecha_emision):'—')+' · Monto retenido: <b>Bs '+n2(r.monto_bs||0)+'</b></p>'
         + '<p style="font-size:11px;color:#64748b;margin-top:8px">Este registro histórico no tiene archivo adjunto en el repositorio.</p>'
@@ -46976,17 +46976,19 @@ async function imprimirLoteRetenciones(preWin){
       + '.lote-bar{position:sticky;top:0;z-index:999;background:#0f2544;color:#fff;padding:10px 16px;display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:3px solid #7dc941;flex-wrap:wrap}'
       + '.lote-bar button{background:#7dc941;color:#0f2544;border:none;border-radius:6px;padding:8px 16px;font-weight:800;font-size:13px;cursor:pointer}'
       + '.lote-bar button:disabled{opacity:.55;cursor:wait}'
-      + '.lote-wrap{max-width:216mm;margin:12px auto;padding:0 6px}'
+      + '.lote-wrap{max-width:279mm;margin:12px auto;padding:0 6px}'
       + retStyles
-      + '.lote-page{background:#fff;padding:8mm;margin:0 auto 12px;box-shadow:0 2px 10px rgba(15,23,42,.1);page-break-after:always;break-after:page;overflow:hidden}'
+      + '.lote-page{background:#fff;padding:8mm;margin:0 auto 12px;max-width:216mm;box-shadow:0 2px 10px rgba(15,23,42,.1);page-break-after:always;break-after:page;overflow:hidden}'
+      + '.lote-ret-page{page:ret-land;max-width:279mm}'
       + '.lote-page:last-child{page-break-after:auto;break-after:auto}'
-      + '.lote-ret-iva .t{font-size:7px!important}.lote-ret-iva .t th,.lote-ret-iva .t td{padding:3px 2px!important}.lote-ret-iva .doc-box{min-width:250px!important}'
       + '.lote-img-page,.lote-pdf-slot{text-align:center}'
       + '.lote-tag{font-size:9px;color:#64748b;text-align:left;margin-bottom:6px;font-family:monospace}'
       + '.lote-img,.lote-pdf-canvas{max-width:100%;max-height:248mm;width:auto;height:auto;object-fit:contain;border:1px solid #e2e8f0;display:block;margin:0 auto 6px}'
+      + '.lote-ret-page .lote-img,.lote-ret-page .lote-pdf-canvas{max-height:188mm}'
       + '.lote-pdf-msg{padding:28px;color:#475569;font-size:12px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:6px}'
       + '@page{size:letter portrait;margin:6mm}'
-      + '@media print{body{background:#fff}.lote-bar,.lote-tag{display:none!important}.lote-wrap{max-width:none;margin:0;padding:0}.lote-page{margin:0;padding:2mm;box-shadow:none;page-break-after:always;break-after:page}.lote-page:last-child{page-break-after:auto;break-after:auto}}';
+      + '@page ret-land{size:letter landscape;margin:6mm}'
+      + '@media print{body{background:#fff}.lote-bar,.lote-tag{display:none!important}.lote-wrap{max-width:none;margin:0;padding:0}.lote-page,.lote-ret-page{max-width:none;margin:0;padding:2mm;box-shadow:none;page-break-after:always;break-after:page}.lote-page:last-child{page-break-after:auto;break-after:auto}}';
 
     var pdfJsTag = hayPdfs ? '<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"><\/script>' : '';
     var waitScript = '<script>(async function(){'
@@ -47496,7 +47498,7 @@ function _expImprimirCompleto(){
     if(u){
       var esPdfR = /\.pdf($|\?)/i.test(String(item.imagen_path||''));
       if(esPdfR) hayPdfs = true;
-      pages.push('<div class="exp-page'+(esPdfR?' exp-pdf-slot':'')+'"'+(esPdfR?(' data-pdf-url="'+esc(u)+'" data-tag="RETENCION '+esc(item.tipo)+' N° '+esc(item.numero)+'"'):'')+'>'
+      pages.push('<div class="exp-page exp-ret-page'+(esPdfR?' exp-pdf-slot':'')+'"'+(esPdfR?(' data-pdf-url="'+esc(u)+'" data-tag="RETENCION '+esc(item.tipo)+' N° '+esc(item.numero)+'"'):'')+'>'
         + '<div class="exp-tag">🖋️ RETENCIÓN '+esc(item.tipo)+' N° '+esc(item.numero)+' · '+esc(ctx.provTxt)+' · Fact. '+esc(ctx.factTxt)+'</div>'
         + (esPdfR
             ? '<div class="exp-note">⏳ Renderizando PDF '+esc(item.tipo)+' #'+esc(item.numero)+'…</div>'
@@ -47512,7 +47514,7 @@ function _expImprimirCompleto(){
           .replace(/@page\s*\{[^}]*\}/gi, '')
           .replace(/(^|[}\s,])body(?=\s*\{)/gi, '$1.exp-ret-root');
       }
-      pages.push('<div class="exp-page"><div class="exp-ret-root '+(item.tipo==='IVA'?'exp-ret-iva':'')+'" style="'+(mbs?mbs[1]:'')+'">'+(mb?mb[1]:hLive)+'</div></div>');
+      pages.push('<div class="exp-page exp-ret-page"><div class="exp-ret-root '+(item.tipo==='IVA'?'exp-ret-iva':'')+'" style="'+(mbs?mbs[1]:'')+'">'+(mb?mb[1]:hLive)+'</div></div>');
     }
   });
   if(!pages.length){ alert('No hay documentos imprimibles en este expediente.'); return; }
@@ -47521,12 +47523,14 @@ function _expImprimirCompleto(){
   var pdfTag = hayPdfs ? '<script src="https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js"><\/script>' : '';
   w.document.write('<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><title>Expediente Fiscal '+esc(ctx.factTxt)+'</title><style>'
     + '@page{size:letter portrait;margin:6mm;}'
+    + '@page ret-land{size:letter landscape;margin:6mm;}'
     + 'body{font-family:Arial,Helvetica,sans-serif;margin:0;padding:0;background:#fff;color:#0f172a;-webkit-print-color-adjust:exact;print-color-adjust:exact}'
     + '.exp-page{page-break-after:always;padding:4mm 2mm;overflow:hidden}.exp-page:last-child{page-break-after:auto}'
-    + '.exp-ret-iva .t{font-size:7px!important}.exp-ret-iva .t th,.exp-ret-iva .t td{padding:3px 2px!important}.exp-ret-iva .doc-box{min-width:250px!important}'
+    + '.exp-ret-page{page:ret-land}'
     + '.exp-hdr{background:linear-gradient(135deg,#0f2544,#1e3a5f);color:#fff;padding:10px 14px;border-radius:6px;border-bottom:3px solid #7dc941;display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:12px}'
     + '.exp-tag{font-size:10px;font-weight:700;color:#1e3a5f;border-bottom:1.5px solid #cbd5e1;padding-bottom:3px;margin-bottom:8px;font-family:monospace}'
     + '.exp-img,.exp-pdf-canvas{max-width:100%;max-height:238mm;width:auto;height:auto;object-fit:contain;border:1px solid #e2e8f0;border-radius:4px;display:block;margin:0 auto 6px}'
+    + '.exp-ret-page .exp-img,.exp-ret-page .exp-pdf-canvas{max-height:188mm}'
     + '.exp-note{padding:24px;border:1px dashed #94a3b8;border-radius:8px;text-align:center;font-size:12px;color:#334155}'
     + '.no-print{position:sticky;top:0;background:#0f2544;color:#fff;padding:8px 14px;display:flex;justify-content:space-between;align-items:center;z-index:99}'
     + '@media print{.no-print{display:none!important}}'
