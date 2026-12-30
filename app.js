@@ -2606,7 +2606,7 @@ async function acCargar(desde,hasta){
   };
   var _iHist=q.length;
   q.push(_acTodoCols('gasoil','f,lit,src,tipo_operacion,cam','id'));
-  q.push(_acTodoCols('surtidas','fecha,tanque,litros,validado_estado,anulada','id'));
+  q.push(_acTodoCols('surtidas','fecha,tanque,litros,estacion_nombre,desglose,validado_estado,anulada','id'));
   q.push(_acTodoCols('salidas_tanque','fecha,litros,validado_estado',null));
   // ── EL GASOIL QUE VUELVE DE LA UNIDAD AL TANQUE (13/11/2026) ─────────────────────────────
   // ⛔ Un movimiento que rompe el cuadre POR LOS DOS LADOS si no está: la unidad figura
@@ -4543,6 +4543,13 @@ function _acAnomalias(todas,desde,hasta,ref){
   //    Dice el número y a quién preguntarle. [[norma-una-asercion-mal-escrita-acusa-al-producto]]
   // ⚠️ Y se calla cuando no puede saber: sin períodos cargados no hay nada que comparar, y eso
   //    NO es «todo cuadra». [[norma-falta-de-dato-no-es-un-dato]]
+  // ⛔ USAR EL HISTÓRICO COMPLETO DE SURTIDAS (`AC_HIST.surtidas`), NO LA VENTANA RECORTADA `AC_SURTIDAS`.
+  //    Si un período de facturación arranca el 27/12 y cierra el 31/12, y el usuario audita del 29/12
+  //    al 30/12, `AC_SURTIDAS` solo trae desde el 28/12: las 11 surtidas del 27/12 (4.028 L) quedaban
+  //    fuera y R16 gritaba «solo hay 0 L repartidos · faltan 4.028 L» en un período que cuadraba exacto.
+  var _surtR16 = (typeof AC_HIST!=='undefined' && AC_HIST && Array.isArray(AC_HIST.surtidas) && AC_HIST.surtidas.length)
+    ? AC_HIST.surtidas
+    : (AC_SURTIDAS||[]).filter(function(x){ return !x.anulada && x.validado_estado!=='rechazado'; });
   (AC_PERIODOS||[]).forEach(function(p){
     var lf=_acNum(p.litros_facturados); if(lf==null||lf<=0)return;
     if(!p.desde||!p.hasta)return;
@@ -4551,7 +4558,16 @@ function _acAnomalias(todas,desde,hasta,ref){
     // octubre, un descuadre de julio no es de este informe.
     if(h<desde||d>hasta)return;
     var est=String(p.estacion_nombre||'').trim();
-    var asignado=(AC_SURTIDAS||[]).reduce(function(s,x){
+    var pId=p.id?String(p.id):'';
+    var asignado=_surtR16.reduce(function(s,x){
+      var desg=x.desglose;
+      if(typeof desg==='string'){ try{ desg=JSON.parse(desg); }catch(_e){ desg=null; } }
+      var xPid=(desg&&desg.periodo_id)?String(desg.periodo_id):'';
+      // Si la surtida fue vinculada explícitamente a ESTE período en Costeo, cuenta aunque la fecha quede al borde;
+      // si fue vinculada a OTRO período distinto, no se le roba.
+      if(pId && xPid){
+        return xPid===pId ? (s+(_acNum(x.litros)||0)) : s;
+      }
       var f=String(x.fecha||'').slice(0,10);
       if(f<d||f>h)return s;
       // El nombre de la estación se compara sin distinguir mayúsculas: en `surtidas` lo escribe

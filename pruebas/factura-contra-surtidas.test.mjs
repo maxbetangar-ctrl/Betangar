@@ -89,5 +89,32 @@ ok('8. un período sin litros facturados NO se inventa un cuadre',
    /var lf=_acNum\(p\.litros_facturados\); if\(lf==null\|\|lf<=0\)return;/.test(plano),
    'un período vacío daría «faltan todos los litros»')
 
+// ── 4. ⛔ PERÍODO PARCIALMENTE ANTERIOR A LA VENTANA AUDITADA (caso 27/12–31/12 auditado 29/12–30/12)
+// Si el período arranca antes de `desde` (27/12) y cierra después (31/12), `AC_SURTIDAS` (recortada)
+// NO trae el 27/12, pero `AC_HIST.surtidas` sí. R16 NO puede gritar «faltan 4.028 L» cuando cuadra exacto.
+const ctxParc = cargarAuditoria(rutaApp)
+sembrar(ctxParc, datos)
+ctxParc.AC_PERIODOS = [{
+  id: 'per-27-31',
+  desde: '2026-12-27',
+  hasta: '2026-12-31',
+  estacion_nombre: 'E/S Servicios Maracaibo',
+  litros_facturados: 4028
+}]
+ctxParc.AC_SURTIDAS = [] // simula ventana recortada 29/12–30/12 sin las surtidas del 27/12
+ctxParc.AC_HIST = {
+  gasoil: [],
+  salidas: [],
+  surtidas: [
+    { fecha: '2026-12-27', tanque: 'estacion', litros: 2028, estacion_nombre: 'E/S Servicios Maracaibo', desglose: { periodo_id: 'per-27-31' }, anulada: false },
+    { fecha: '2026-12-27', tanque: 'estacion', litros: 2000, estacion_nombre: 'E/S Servicios Maracaibo', desglose: { periodo_id: 'per-27-31' }, anulada: false }
+  ]
+}
+const anomParc = auditar(ctxParc, '2026-12-29', '2026-12-30')
+const r16Parc = anomParc.filter((a) => (a.cod || a.regla) === 'R16')
+ok('9. R16 NO da falsa alerta cuando el período inicia antes de la ventana auditada (usa AC_HIST.surtidas)',
+   r16Parc.length === 0,
+   'disparó ' + r16Parc.length + ' falsa(s) alerta(s) sobre período 27/12–31/12 cuadrado exacto en 4.028 L')
+
 console.log('\n' + (fallos === 0 ? '✅ TODAS PASAN' : '⛔ ' + fallos + ' MAL'))
 process.exit(fallos === 0 ? 0 : 1)
