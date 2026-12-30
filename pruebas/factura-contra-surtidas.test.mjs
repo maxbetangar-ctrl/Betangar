@@ -89,32 +89,61 @@ ok('8. un período sin litros facturados NO se inventa un cuadre',
    /var lf=_acNum\(p\.litros_facturados\); if\(lf==null\|\|lf<=0\)return;/.test(plano),
    'un período vacío daría «faltan todos los litros»')
 
-// ── 4. ⛔ PERÍODO PARCIALMENTE ANTERIOR A LA VENTANA AUDITADA (caso 27/12–31/12 auditado 29/12–30/12)
-// Si el período arranca antes de `desde` (27/12) y cierra después (31/12), `AC_SURTIDAS` (recortada)
-// NO trae el 27/12, pero `AC_HIST.surtidas` sí. R16 NO puede gritar «faltan 4.028 L» cuando cuadra exacto.
-const ctxParc = cargarAuditoria(rutaApp)
-sembrar(ctxParc, datos)
-ctxParc.AC_PERIODOS = [{
+// ── 4. ⛔ SUITE HOSTIL DE VENTANAS Y CONTROL POSITIVO ────────────────────────────────────────
+// Escenarios que rompen bordes en clientes reales: Hoy, 3 días, cruce de año, error de carga y faltante real.
+function _ctxHostil(periodos, surtHist, surtOk) {
+  const c = cargarAuditoria(rutaApp)
+  sembrar(c, datos)
+  c.AC_PERIODOS = periodos
+  c.AC_SURTIDAS = [] // simula ventana recortada que no trae días previos
+  c.AC_HIST = { gasoil: [], salidas: [], surtidas: surtHist, surtidasOk: surtOk }
+  return c
+}
+
+const perDic = [{
   id: 'per-27-31',
   desde: '2026-12-27',
   hasta: '2026-12-31',
   estacion_nombre: 'E/S Servicios Maracaibo',
   litros_facturados: 4028
 }]
-ctxParc.AC_SURTIDAS = [] // simula ventana recortada 29/12–30/12 sin las surtidas del 27/12
-ctxParc.AC_HIST = {
-  gasoil: [],
-  salidas: [],
-  surtidas: [
-    { fecha: '2026-12-27', tanque: 'estacion', litros: 2028, estacion_nombre: 'E/S Servicios Maracaibo', desglose: { periodo_id: 'per-27-31' }, anulada: false },
-    { fecha: '2026-12-27', tanque: 'estacion', litros: 2000, estacion_nombre: 'E/S Servicios Maracaibo', desglose: { periodo_id: 'per-27-31' }, anulada: false }
-  ]
-}
-const anomParc = auditar(ctxParc, '2026-12-29', '2026-12-30')
-const r16Parc = anomParc.filter((a) => (a.cod || a.regla) === 'R16')
-ok('9. R16 NO da falsa alerta cuando el período inicia antes de la ventana auditada (usa AC_HIST.surtidas)',
-   r16Parc.length === 0,
-   'disparó ' + r16Parc.length + ' falsa(s) alerta(s) sobre período 27/12–31/12 cuadrado exacto en 4.028 L')
+const surtDicOk = [
+  { fecha: '2026-12-27', tanque: 'estacion', litros: 2028, estacion_nombre: 'E/S Servicios Maracaibo', desglose: { periodo_id: 'per-27-31' }, anulada: false },
+  { fecha: '2026-12-27', tanque: 'estacion', litros: 2000, estacion_nombre: 'E/S Servicios Maracaibo', desglose: { periodo_id: 'per-27-31' }, anulada: false }
+]
+
+const r16Hoy = auditar(_ctxHostil(perDic, surtDicOk, true), '2026-12-30', '2026-12-30').filter((a) => (a.cod || a.regla) === 'R16')
+ok('9. Preset HOY (30/12–30/12) NO da falsa alerta en período abierto 27/12–31/12', r16Hoy.length === 0,
+   'disparó ' + r16Hoy.length + ' falsa(s) alerta(s) en preset Hoy')
+
+const r16Tres = auditar(_ctxHostil(perDic, surtDicOk, true), '2026-12-28', '2026-12-30').filter((a) => (a.cod || a.regla) === 'R16')
+ok('10. Ventana 3 días (28/12–30/12) NO da falsa alerta en período 27/12–31/12', r16Tres.length === 0,
+   'disparó ' + r16Tres.length + ' falsa(s) alerta(s) en ventana 3 días')
+
+const perAnio = [{
+  id: 'per-anio',
+  desde: '2026-12-29',
+  hasta: '2027-01-02',
+  estacion_nombre: 'E/S El Palotal',
+  litros_facturados: 1500
+}]
+const surtAnio = [
+  { fecha: '2026-12-30', tanque: 'estacion', litros: 1500, estacion_nombre: 'E/S El Palotal', desglose: { periodo_id: 'per-anio' }, anulada: false }
+]
+const r16Anio = auditar(_ctxHostil(perAnio, surtAnio, true), '2027-01-01', '2027-01-02').filter((a) => (a.cod || a.regla) === 'R16')
+ok('11. Cruce de fin de año (01/01–02/01 sobre período 29/12–02/01) NO da falsa alerta', r16Anio.length === 0,
+   'disparó ' + r16Anio.length + ' falsa(s) alerta(s) en cruce de año')
+
+const r16Err = auditar(_ctxHostil(perDic, [], false), '2026-12-27', '2026-12-31').filter((a) => (a.cod || a.regla) === 'R16')
+ok('12. Control positivo: si falla carga histórica (surtidasOk=false), R16 se abstiene y NO grita 0 L', r16Err.length === 0,
+   'gritó falsa alerta ante error de carga')
+
+const surtFaltante = [
+  { fecha: '2026-12-27', tanque: 'estacion', litros: 3628, estacion_nombre: 'E/S Servicios Maracaibo', desglose: { periodo_id: 'per-27-31' }, anulada: false }
+]
+const r16Real = auditar(_ctxHostil(perDic, surtFaltante, true), '2026-12-30', '2026-12-30').filter((a) => (a.cod || a.regla) === 'R16')
+ok('13. Faltante real de 400 L (surtidasOk=true) SÍ dispara R16 (no se cegó el control)', r16Real.length === 1,
+   'esperado 1 alerta real, obtuvo ' + r16Real.length)
 
 console.log('\n' + (fallos === 0 ? '✅ TODAS PASAN' : '⛔ ' + fallos + ' MAL'))
 process.exit(fallos === 0 ? 0 : 1)

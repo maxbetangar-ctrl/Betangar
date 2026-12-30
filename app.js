@@ -2657,9 +2657,10 @@ async function acCargar(desde,hasta){
   // cuadre dice que no lo sabe en vez de afirmar que no hay tanques.
   // [[norma-control-positivo-antes-de-creerle-al-vacio]]
   // La historia completa, solo para el saldo acumulado del tanque propio.
-  AC_HIST={gasoil:[],surtidas:[],salidas:[]};
+  AC_HIST={gasoil:[],surtidas:[],salidas:[],surtidasOk:false};
   try{
     AC_HIST.gasoil=(r[_iHist]&&!r[_iHist].error&&r[_iHist].data)||[];
+    AC_HIST.surtidasOk=Boolean(r[_iHist+1]&&!r[_iHist+1].error&&Array.isArray(r[_iHist+1].data));
     AC_HIST.surtidas=((r[_iHist+1]&&!r[_iHist+1].error&&r[_iHist+1].data)||[]).filter(function(x){return !x.anulada && x.validado_estado!=='rechazado';});
     AC_HIST.salidas=((r[_iHist+2]&&!r[_iHist+2].error&&r[_iHist+2].data)||[]).filter(function(x){return x.validado_estado!=='rechazado';});
   }catch(e){ console.log('historia del tanque:',e&&e.message); }
@@ -4547,10 +4548,13 @@ function _acAnomalias(todas,desde,hasta,ref){
   //    Si un período de facturación arranca el 27/12 y cierra el 31/12, y el usuario audita del 29/12
   //    al 30/12, `AC_SURTIDAS` solo trae desde el 28/12: las 11 surtidas del 27/12 (4.028 L) quedaban
   //    fuera y R16 gritaba «solo hay 0 L repartidos · faltan 4.028 L» en un período que cuadraba exacto.
+  // ⛔ CONTROL POSITIVO: si la consulta histórica falló (`AC_HIST.surtidasOk === false`), R16 se abstiene
+  //    en vez de leer el arreglo vacío como «0 L repartidos». [[norma-falta-de-dato-no-es-un-dato]]
+  var _histSurtFallo = (typeof AC_HIST!=='undefined' && AC_HIST && AC_HIST.surtidasOk === false);
   var _surtR16 = (typeof AC_HIST!=='undefined' && AC_HIST && Array.isArray(AC_HIST.surtidas) && AC_HIST.surtidas.length)
     ? AC_HIST.surtidas
     : (AC_SURTIDAS||[]).filter(function(x){ return !x.anulada && x.validado_estado!=='rechazado'; });
-  (AC_PERIODOS||[]).forEach(function(p){
+  if(!_histSurtFallo) (AC_PERIODOS||[]).forEach(function(p){
     var lf=_acNum(p.litros_facturados); if(lf==null||lf<=0)return;
     if(!p.desde||!p.hasta)return;
     var d=String(p.desde).slice(0,10), h=String(p.hasta).slice(0,10);
@@ -21613,10 +21617,13 @@ async function _soGuardar(){
 function abrirModalPeriodo(){
   _perTramos=[{litros:'',precio:'',tasaTipo:'bcvDolar'}];
   _perModo='tramos'; _perEsc={litros:80,p1:'',p2:''}; _perSel={};
+  var hoy = (typeof fechaVE==='function') ? fechaVE() : new Date().toISOString().slice(0,10);
   var des=gv('sc-des')||new Date(Date.now()-14*86400000).toISOString().slice(0,10);
-  var hta=gv('sc-hta')||fechaVE();
+  var htaRaw=gv('sc-hta')||hoy;
+  // Nunca abrir por defecto con fecha futura (ej. 31/12 cuando hoy es 28/12); el usuario puede editarla si la factura lo exige.
+  var hta=(htaRaw && htaRaw > hoy) ? hoy : htaRaw;
   var body=''
-    +'<div class="fr2"><div class="fg"><label>Desde</label><input class="fc" id="per-des" type="date" value="'+des+'" onchange="_perRenderSel();_perCalc()"></div><div class="fg"><label>Hasta</label><input class="fc" id="per-hta" type="date" value="'+hta+'" onchange="_perRenderSel();_perCalc()"></div></div>'
+    +'<div class="fr2"><div class="fg"><label>Desde</label><input class="fc" id="per-des" type="date" value="'+des+'" onchange="this.dataset.manual=\'1\';_perRenderSel();_perCalc()"></div><div class="fg"><label>Hasta</label><input class="fc" id="per-hta" type="date" value="'+hta+'" onchange="this.dataset.manual=\'1\';_perRenderSel();_perCalc()"></div></div>'
     +'<div class="fg"><label>Estación</label><input class="fc" id="per-est" list="per-est-lista" placeholder="Nombre de la estación" oninput="_perSyncProvAuto();_perCalc()" onchange="_perRenderSel();_perSyncProvAuto();_perCalc()"><datalist id="per-est-lista"></datalist></div>'
     +'<div class="fg"><label>Proveedor (Cuenta por Pagar)</label><select class="fc" id="per-prov" onchange="this.dataset.manual=(this.value?\'1\':\'\');_perCalc()"><option value="">— Automático según estación —</option></select></div>'
     +'<div style="font-weight:700;font-size:13px;margin:10px 0 4px">¿Cuáles surtidas cubre esta factura?</div>'
@@ -21714,7 +21721,7 @@ function _perRenderSel(){
     if(_perSel[s.id]===undefined) _perSel[s.id] = est ? (sEst.toLowerCase()===est) : true;
     var etq=sEst?_surEsc(sEst):'<span style="color:#ffb020">sin estación</span>';
     return '<label style="display:flex;align-items:center;gap:8px;padding:4px 2px;border-bottom:1px solid #17304d;cursor:pointer">'
-      +'<input type="checkbox" '+(_perSel[s.id]?'checked':'')+' onchange="_perSel[\''+_surEscC(s.id)+'\']=this.checked;_perCalc()">'
+      +'<input type="checkbox" '+(_perSel[s.id]?'checked':'')+' onchange="_perSel[\''+_surEscC(s.id)+'\']=this.checked;_perSyncFechasAuto();_perCalc()">'
       +'<span style="font-family:var(--m);font-size:11px;color:#9fb3c8">'+_surEsc(String(s.fecha||'').slice(8,10)+'/'+String(s.fecha||'').slice(5,7))+'</span>'
       +'<span style="font-weight:700;font-size:12px">'+_surEsc(s.cam||'')+'</span>'
       +'<span style="font-family:var(--m);font-size:12px;margin-left:auto">'+(parseFloat(s.litros)||0).toLocaleString('es-VE')+' L</span>'
@@ -21722,6 +21729,15 @@ function _perRenderSel(){
   }).join('');
 }
 function _perMarcados(){ return _perPend().filter(function(s){ return _perSel[s.id]; }); }
+function _perSyncFechasAuto(){
+  var elD=g('per-des'), elH=g('per-hta');
+  if(!elD || !elH || elD.dataset.manual==='1' || elH.dataset.manual==='1') return;
+  var marc=_perMarcados();
+  var fs=marc.map(function(s){ return String(s.fecha||'').slice(0,10); }).filter(function(f){ return /^\d{4}-\d{2}-\d{2}$/.test(f); }).sort();
+  if(!fs.length) return;
+  elD.value=fs[0];
+  elH.value=fs[fs.length-1];
+}
 function _perRenderTramos(){
   var c=g('per-tramos'); if(!c)return;
   var opts=['bcvDolar','bcvEuro','binance','promedio'];
