@@ -192,7 +192,8 @@ html[data-ui="v10"][data-theme="light"] .v10-bcv-pill {
     width: calc(100% - var(--v10-side-w));
   }
   html[data-ui="v10"] body.v10-auth:not(.v10-single) .topnav .nav-logo,
-  html[data-ui="v10"] body.v10-auth:not(.v10-single) .topnav button[onclick*="toggleMenu"] {
+  html[data-ui="v10"] body.v10-auth:not(.v10-single) .topnav button[onclick*="toggleMenu"],
+  html[data-ui="v10"] body.v10-auth:not(.v10-single) .topnav #nav-user-info {
     display: none !important;
   }
   html[data-ui="v10"] body.v10-auth:not(.v10-single) .app-body {

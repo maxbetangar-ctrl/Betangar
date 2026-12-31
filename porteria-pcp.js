@@ -664,14 +664,25 @@
       cont.innerHTML = '<div style="padding:10px 0;color:var(--text3)">No hay visitas, proveedores ni cisternas con permanencia abierta en este momento.</div>';
       return;
     }
-    cont.innerHTML = adentro.map(function (x) {
+    var hoyStr = (typeof fechaVE === 'function') ? fechaVE() : new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10);
+    var viejos = adentro.filter(function (x) { return x.fecha && String(x.fecha).slice(0, 10) < hoyStr; }).length;
+    var avisoViejos = viejos > 0
+      ? '<div style="background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.4);border-radius:8px;padding:7px 10px;margin-bottom:8px;font-size:11.5px;color:#fbbf24;font-weight:700">⚠️ Hay ' + viejos + ' ingreso(s) de días anteriores todavía abiertos sin marcar salida.</div>'
+      : '';
+    cont.innerHTML = avisoViejos + adentro.map(function (x) {
       var mins = minutosDesdeApertura(x);
+      var fIso = String(x.fecha || '').slice(0, 10);
+      var esAnterior = !!(fIso && fIso < hoyStr);
+      var fCorta = fIso.length === 10 ? (fIso.slice(8, 10) + '/' + fIso.slice(5, 7)) : '';
+      var badgeFecha = esAnterior
+        ? ('<span style="background:rgba(245,158,11,.18);color:#fbbf24;border:1px solid rgba(245,158,11,.4);border-radius:5px;padding:1px 6px;font-weight:800;margin-right:4px">' + esc(fCorta) + '</span>')
+        : (fCorta ? (esc(fCorta) + ' · ') : '');
       var alertaTiempo = mins >= 180 ? 'color:#f59e0b;font-weight:800' : 'color:var(--text2)';
       return '<div style="padding:8px 0;border-bottom:1px dashed var(--border);display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">' +
         '<div style="flex:1;min-width:170px">' +
           '<div style="font-size:12.5px;font-weight:700;color:var(--text1)">' + x._catInfo.ico + ' ' + esc(x.nombre) +
             (x.empresa_ext ? (' <span style="color:var(--teal);font-size:11px">· ' + esc(x.empresa_ext) + '</span>') : '') + '</div>' +
-          '<div style="font-size:11px;color:var(--text3)">Entró ' + esc(x.hora || '') +
+          '<div style="font-size:11px;color:var(--text3)">Entró ' + badgeFecha + esc(x.hora || '') +
             (x.placa_ext ? (' · Placa ' + esc(x.placa_ext)) : '') +
             (x.ref_doc ? (' · Guía/Ref ' + esc(x.ref_doc)) : '') +
             ' · <span style="' + alertaTiempo + '">⏱ ' + fmtDuracion(mins) + '</span></div>' +

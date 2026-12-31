@@ -336,6 +336,11 @@
       var camsTot = Object.keys(porCam).length;
       var camsFalta = new Set(altas.map(function (a) { return a.cam; }).filter(Boolean)).size;
       var enNorma = Math.max(0, camsTot - camsFalta);
+      // Fuente única de verdad compartida con el Radar de eficiencia
+      if (window._AC_RADAR_RESUMEN && window._AC_RADAR_RESUMEN.total > 0) {
+        camsTot = window._AC_RADAR_RESUMEN.total;
+        enNorma = window._AC_RADAR_RESUMEN.enNorma;
+      }
 
       var fallasArr = (typeof window.ANOM_ABIERTAS !== 'undefined' && Array.isArray(window.ANOM_ABIERTAS)) ? window.ANOM_ABIERTAS : [];
       var topTieneFalla = topAnom && fallasArr.some(function (f) { return f && f.cam === topAnom.cam; });
@@ -470,7 +475,7 @@
           wrapKpi(g3El.children[2], 'v10-sp-cons', serieCons, '#3B82F6', 'L', '');
         }
 
-        // 2c) Organizar en Workspace de 2 columnas en escritorio (Izquierda: Gráfico + Radar | Derecha: Para decidir y resolver)
+        // 2c) Orden vertical a ancho completo: Para decidir y resolver (protagonista arriba) → Gráfico 14d → Radar
         var cardDecision = null, cardRadar = null;
         cont.querySelectorAll(':scope > .card').forEach(function (cd) {
           var t = (cd.querySelector('.st') && cd.querySelector('.st').textContent) || '';
@@ -478,22 +483,13 @@
           else if (/Radar de eficiencia/i.test(t)) cardRadar = cd;
         });
         if (cardDecision && cardRadar) {
-          var split = document.createElement('div');
-          split.className = 'v10-aud-split';
-          var leftCol = document.createElement('div');
-          leftCol.className = 'v10-aud-left';
-          var rightCol = document.createElement('div');
-          rightCol.className = 'v10-aud-right';
-          cont.insertBefore(split, cardDecision);
-          leftCol.appendChild(chart);
-          leftCol.appendChild(cardRadar);
-          rightCol.appendChild(cardDecision);
-          split.appendChild(leftCol);
-          split.appendChild(rightCol);
+          var g3 = cont.querySelector('.g3');
+          if (g3 && g3.nextSibling) cont.insertBefore(cardDecision, g3.nextSibling);
+          cont.insertBefore(chart, cardRadar);
           render14dChart();
         } else {
-          var g3 = cont.querySelector('.g3');
-          if (g3 && g3.nextSibling) cont.insertBefore(chart, g3.nextSibling);
+          var g3b = cont.querySelector('.g3');
+          if (g3b && g3b.nextSibling) cont.insertBefore(chart, g3b.nextSibling);
           else cont.appendChild(chart);
           render14dChart();
         }

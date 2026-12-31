@@ -4414,9 +4414,13 @@ function _acAnomalias(todas,desde,hasta,ref){
         var txtChoferes = (ant.chofer && hoy.chofer && ant.chofer !== hoy.chofer)
           ? (' Entregó ' + ant.chofer + ' y recibió ' + hoy.chofer + '.')
           : '';
+        var _tieneCm = (ant.llegadaCm != null && hoy.salidaCm != null);
+        var _cmLleg = _tieneCm ? (' (' + _acFmt(ant.llegadaCm, 1) + ' cm)') : '';
+        var _cmSal  = _tieneCm ? (' (' + _acFmt(hoy.salidaCm, 1) + ' cm)') : '';
+        var _cmDif  = _tieneCm ? (' (−' + _acFmt(Math.abs(Number(ant.llegadaCm) - Number(hoy.salidaCm)), 1) + ' cm)') : '';
         add('alta','R1', tituloR1,
-          'La unidad '+U(u)+' quedó con '+_acFmt(ant.llegada,1)+' L el '+formatFecha(fLle)+' '+_cuando+
-          ' con '+_acFmt(hoy.salida,1)+' L: faltan '+_acFmt(faltan,1)+' L'+$(delta)+'. '+
+          'La unidad '+U(u)+' quedó con '+_acFmt(ant.llegada,1)+' L'+_cmLleg+' el '+formatFecha(fLle)+' '+_cuando+
+          ' con '+_acFmt(hoy.salida,1)+' L'+_cmSal+': faltan '+_acFmt(faltan,1)+' L'+_cmDif+$(delta)+'. '+
           _porque.join(', y ')+'. '+
           'Es más de lo que puede explicar todo eso junto más el error de la regla (±'+_acFmt(umbralFalta,0)+' L). '+
           (esMismoDia ? 'Novedad de custodia durante el cambio de turno en patio.' : 'Revisá quién tuvo acceso al patio en ese tramo y volvé a tomar las dos lecturas para confirmarlo.') +
@@ -5612,25 +5616,37 @@ function _acRender(){
     var nAn=activas.filter(function(a){return a.cam===u&&_acGrupoDe(a.cod)==='plata';}).length;
     var _estU=(typeof _estadoCamReal==='function')?_estadoCamReal(u):((typeof KM_DATA!=='undefined'&&KM_DATA&&KM_DATA[u])?KM_DATA[u].estado:'');
     var enTaller=(_estU==='taller')||(fallasPorCam[u]>0);
-    var fuera=false, prio=0, senal='Normal', colS='var(--green2)';
-    if(lpv && lpv.confirmado){
+    var fuera=false, faltaCarga=false, prio=0, senal='Normal', colS='var(--green2)';
+    if(lpv && lpv.confirmado && lpv.dif>0){
       fuera=true; prio=3;
-      senal=(lpv.dif>0?('Gasta +'+Math.round(lpv.dif*100)+'%'):('Falta surtida ('+Math.round(lpv.dif*100)+'%)'));
-      colS=(lpv.dif>0?'var(--red)':'var(--yellow)');
-    } else if(pSem && Math.abs(pSem.desvio)>pSem.umbral){
-      fuera=true; prio=2;
-      senal=(pSem.desvio>0?'Desvío +':'Falta carga ')+_acFmt(pSem.desvio,0)+' L/sem';
-      colS=(pSem.desvio>0?'var(--red)':'var(--yellow)');
+      senal='Gasta +'+Math.round(lpv.dif*100)+'%';
+      colS='var(--red)';
+    } else if(pSem && pSem.desvio>pSem.umbral){
+      fuera=true; prio=3;
+      senal='Desvío +'+_acFmt(pSem.desvio,0)+' L/sem';
+      colS='var(--red)';
     } else if(rend!=null&&refU&&refU.n>=3&&((rend-refU.mediana)/refU.mediana)<-0.25){
       fuera=true; prio=2; senal='Km/L bajo'; colS='var(--red)';
     } else if(nAn>0){
-      fuera=true; prio=1; senal=nAn+' alerta(s) plata'; colS='var(--red)';
+      fuera=true; prio=2; senal=nAn+' alerta(s) plata'; colS='var(--red)';
+    } else if(lpv && lpv.confirmado && lpv.dif<0){
+      faltaCarga=true; prio=1;
+      senal='Falta surtida ('+Math.round(lpv.dif*100)+'%)';
+      colS='var(--yellow)';
+    } else if(pSem && pSem.desvio<-pSem.umbral){
+      faltaCarga=true; prio=1;
+      senal='Falta carga '+_acFmt(pSem.desvio,0)+' L/sem';
+      colS='var(--yellow)';
     }
-    return { u:u, rend:rend, lpv:lpv, pSem:pSem, enTaller:enTaller, fuera:fuera, prio:prio, senal:senal, colS:colS };
+    return { u:u, rend:rend, lpv:lpv, pSem:pSem, enTaller:enTaller, fuera:fuera, faltaCarga:faltaCarga, prio:prio, senal:senal, colS:colS };
   }).sort(function(a,b){ return (b.prio-a.prio) || a.u.localeCompare(b.u); });
 
   var fueraList=filasU.filter(function(x){return x.fuera;});
-  var normList=filasU.filter(function(x){return !x.fuera;});
+  var faltaCargaList=filasU.filter(function(x){return !x.fuera&&x.faltaCarga;});
+  var normList=filasU.filter(function(x){return !x.fuera&&!x.faltaCarga;});
+  try{
+    window._AC_RADAR_RESUMEN={ total:filasU.length, fuera:fueraList.length, faltaCarga:faltaCargaList.length, enNorma:Math.max(0,filasU.length-fueraList.length) };
+  }catch(_e){}
   var pintarFilaU=function(x){
     var sg=function(v){ return (v>0?'+':'')+_acFmt(v,0)+' L'; };
     var semTxt=x.pSem?('<span style="color:'+(Math.abs(x.pSem.desvio)>x.pSem.umbral?(x.pSem.desvio>0?'var(--red)':'var(--yellow)'):'var(--text3)')+'">'+sg(x.pSem.desvio)+'</span>'):'—';
@@ -5647,7 +5663,8 @@ function _acRender(){
   };
 
   var vistaR=(AC_UI.vistaRadar==='chofer')?'chofer':'unidad';
-  var mostrarU=(fueraList.length && !AC_UI.mostrarNormales)?fueraList:filasU;
+  var destacList=fueraList.concat(faltaCargaList);
+  var mostrarU=(destacList.length && !AC_UI.mostrarNormales)?destacList:filasU;
   var tablaRadarHtml='';
   if(vistaR==='chofer'){
     var filasCh=Object.keys(porCh).map(function(k){
@@ -5677,13 +5694,16 @@ function _acRender(){
   html+='<div class="card" style="margin-bottom:10px">'+
     '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px">'+
       '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+
-        '<div class="st" style="margin:0">📊 Radar de eficiencia'+(vistaR==='unidad'?(fueraList.length?(' · <span style="color:var(--yellow)">'+fueraList.length+' fuera de norma</span>'):' · <span style="color:var(--green2)">Todas en norma</span>'):' · <span style="color:var(--text3)">Ordenado de menor a mayor Km/L</span>')+'</div>'+
+        '<div class="st" style="margin:0">📊 Radar de eficiencia'+(vistaR==='unidad'
+          ? ((fueraList.length?(' · <span style="color:var(--red)">'+fueraList.length+' fuera de norma</span>'):' · <span style="color:var(--green2)">Todas en norma</span>')
+            +(faltaCargaList.length?(' · <span style="color:var(--yellow);font-size:11px">'+faltaCargaList.length+' con carga pendiente</span>'):''))
+          : ' · <span style="color:var(--text3)">Ordenado de menor a mayor Km/L</span>')+'</div>'+
         '<div style="display:flex;gap:4px">'+
           '<button type="button" class="btn '+(vistaR==='unidad'?'btn-g':'btn-s')+' btn-xs" onclick="_acSetFiltro(\'vistaRadar\',\'unidad\')">🚛 Por Unidad</button>'+
           '<button type="button" class="btn '+(vistaR==='chofer'?'btn-g':'btn-s')+' btn-xs" onclick="_acSetFiltro(\'vistaRadar\',\'chofer\')">👤 Por Chofer</button>'+
         '</div>'+
       '</div>'+
-      (vistaR==='unidad'&&fueraList.length&&normList.length
+      (vistaR==='unidad'&&destacList.length&&normList.length
         ? ('<button type="button" class="btn btn-s btn-xs" onclick="_acSetFiltro(\'mostrarNormales\','+(!AC_UI.mostrarNormales)+')">'+(AC_UI.mostrarNormales?('Ocultar '+normList.length+' normales'):('Ver las '+normList.length+' normales'))+'</button>')
         : '')+
     '</div>'+
@@ -32201,10 +32221,60 @@ var WASSENGER_ON=false; // se setea al cargar la config (configuracion.wassenger
 // avisó. Desde que la cola tiene lista blanca (`wa_destino_permitido`), un destino no autorizado
 // hace que el INSERT falle por RLS — y eso se veía SOLO en la consola, o ni eso.
 // Se le dice a la persona, y con el motivo real cuando es la lista blanca.
-function _waColaFallo(res, num){
+var _WA_RETRY_QUEUE=[], _WA_NET_TOAST_AT=0, _WA_DEDUP={};
+function _waEsErrorRed(m){ return /Failed to fetch|NetworkError|Load failed|AbortError|timeout|network/i.test(String(m||'')); }
+function _waAvisarRedSuave(){
+  var ahora=Date.now();
+  if(ahora-_WA_NET_TOAST_AT<10000)return;
+  _WA_NET_TOAST_AT=ahora;
+  try{ if(typeof mostrarToast==='function')mostrarToast('Conexión inestable: el aviso de WhatsApp se reintentará automáticamente al volver la red.','info'); }catch(e){}
+}
+function _waDrenarReintentos(){
+  if(!_WA_RETRY_QUEUE.length||typeof DB_READY==='undefined'||!DB_READY||!supabase)return;
+  var pend=_WA_RETRY_QUEUE.splice(0,_WA_RETRY_QUEUE.length);
+  pend.forEach(function(item){
+    try{
+      supabase.from('cola_mensajes').insert([{telefono:item.num,mensaje:item.msg,tipo:'app'}]).then(function(r){
+        if(r&&r.error&&_waEsErrorRed(r.error.message)){
+          if((item.n||0)<3){ item.n=(item.n||0)+1; _WA_RETRY_QUEUE.push(item); }
+        }
+      }, function(){
+        if((item.n||0)<3){ item.n=(item.n||0)+1; _WA_RETRY_QUEUE.push(item); }
+      });
+    }catch(e){
+      if((item.n||0)<3){ item.n=(item.n||0)+1; _WA_RETRY_QUEUE.push(item); }
+    }
+  });
+}
+if(typeof window!=='undefined'&&typeof window.addEventListener==='function'&&!window._waOnlineHook){
+  window._waOnlineHook=true;
+  window.addEventListener('online',function(){ setTimeout(_waDrenarReintentos,1200); });
+}
+function _waColaFallo(res, num, msgTexto, yaReintento){
   if(!res||!res.error)return false;
   var m=String(res.error.message||'');
   var esLista=/row-level security|policy/i.test(m);
+  if(_waEsErrorRed(m)){
+    console.log('[cola WA red]', num, m);
+    if(!yaReintento&&msgTexto){
+      setTimeout(function(){
+        try{
+          supabase.from('cola_mensajes').insert([{telefono:num,mensaje:msgTexto,tipo:'app'}]).then(function(r2){
+            if(r2&&r2.error&&_waEsErrorRed(r2.error.message)){
+              _WA_RETRY_QUEUE.push({num:num,msg:msgTexto,n:1});
+              _waAvisarRedSuave();
+            } else if(r2&&r2.error){
+              _waColaFallo(r2,num,msgTexto,true);
+            }
+          });
+        }catch(e){ _WA_RETRY_QUEUE.push({num:num,msg:msgTexto,n:1}); _waAvisarRedSuave(); }
+      }, 2500);
+      return true;
+    }
+    if(msgTexto) _WA_RETRY_QUEUE.push({num:num,msg:msgTexto,n:1});
+    _waAvisarRedSuave();
+    return true;
+  }
   console.log('[cola WA]', num, m);
   try{
     if(typeof mostrarToast==='function')mostrarToast(
@@ -32213,12 +32283,6 @@ function _waColaFallo(res, num){
   }catch(e){}
   return true;
 }
-// PUNTO ÚNICO de envío de WhatsApp. Wassenger activo -> encola en cola_mensajes (el worker lo manda con la
-// etiqueta de la empresa, ej. "♻️ Betangar:"/"🚚 FLOTILLA:"). Si no -> CallMeBot directo (comportamiento previo).
-// El caller pasa el texto tal cual iría por CallMeBot; para Wassenger se quita el prefijo de marca
-// (lo pone el worker). La marca sale de brandTag(), NO de un literal: antes decía "BETANGAR" fijo, así
-// que en un clon no se limpiaba nada y la marca salía duplicada. Además el mensaje puede empezar con
-// emoji ("🏦 BETANGAR: ...") o traer raya larga ("— "), que la versión vieja no contemplaba.
 function _sinPrefijoMarca(t){
   var marca=(typeof brandTag==='function')?brandTag():'';
   if(!marca)return String(t||'').trim();
@@ -32230,7 +32294,10 @@ function WA_SEND(numero, apikey, texto){
   if(!num||!texto)return false;
   if(WASSENGER_ON){
     var limpio=_sinPrefijoMarca(texto);
-    try{ if(typeof DB_READY!=='undefined'&&DB_READY&&supabase){ supabase.from('cola_mensajes').insert([{telefono:num,mensaje:limpio,tipo:'app'}]).then(function(r){ _waColaFallo(r,num); }); } }catch(e){ console.log('[cola WA] exc',e); }
+    var dk=num+'|'+limpio.slice(0,80)+'|'+Math.floor(Date.now()/60000);
+    if(_WA_DEDUP[dk]) return true;
+    _WA_DEDUP[dk]=1;
+    try{ if(typeof DB_READY!=='undefined'&&DB_READY&&supabase){ supabase.from('cola_mensajes').insert([{telefono:num,mensaje:limpio,tipo:'app'}]).then(function(r){ _waColaFallo(r,num,limpio,false); }); } }catch(e){ _WA_RETRY_QUEUE.push({num:num,msg:limpio,n:1}); _waAvisarRedSuave(); }
     return true;
   }
   if(!apikey)return false; // CallMeBot requiere apikey por número
@@ -39932,6 +39999,200 @@ function getLunesWF(){
   var d=new Date(hoy+'T12:00:00');var day=d.getDay()||7;d.setDate(d.getDate()-(day-1));
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
+// ══════════════════════════════════════════════════════════════════════════════
+// CRUCE HISTÓRICO: VIAJES MARCADOS POR CHOFERES vs PLANILLAS OFICIALES (RRHH)
+// ══════════════════════════════════════════════════════════════════════════════
+var _CRUCE_VJ_DATA = { desde:'', hasta:'', rowsChofer:[], resumenU:[], resumenCh:[], detalle:[] };
+
+function switchHistTab(tab){
+  ['planillas','cruce'].forEach(function(k){
+    var p=g('tab-hist-'+k), s=g('sw-hist-'+k);
+    if(p) p.style.display=(k===tab?'block':'none');
+    if(s) s.classList.toggle('on', k===tab);
+  });
+  if(tab==='cruce'){
+    if(!gv('ch-cr-des')||!gv('ch-cr-hta')) cruceViajesRango(7);
+    else cargarCruceViajesChofer();
+  }
+}
+
+function cruceViajesRango(dias){
+  var h=(typeof fechaVE==='function')?fechaVE():new Date(Date.now()-4*3600000).toISOString().slice(0,10);
+  var dObj=new Date(h+'T12:00:00');
+  dObj.setDate(dObj.getDate()-Math.max(1,(dias||7)-1));
+  var d=dObj.toISOString().slice(0,10);
+  sv('ch-cr-des', d);
+  sv('ch-cr-hta', h);
+  cargarCruceViajesChofer();
+}
+
+async function cargarCruceViajesChofer(){
+  var des=gv('ch-cr-des'), hta=gv('ch-cr-hta');
+  var box=g('ch-cr-tabla');
+  if(!des||!hta){ cruceViajesRango(7); return; }
+  if(box) box.innerHTML='<div style="padding:18px;text-align:center;color:var(--text3);font-size:12px">Cargando viajes marcados por choferes ('+des+' al '+hta+')…</div>';
+  var rows=[];
+  try{
+    if(typeof _selectPaged==='function'){
+      var rp=await _selectPaged(function(){
+        return supabase.from('viajes_chofer').select('id,fecha,cam,chofer,viaje_num,hora,turno').gte('fecha',des).lte('fecha',hta).order('fecha',{ascending:false});
+      });
+      if(rp&&!rp.error&&Array.isArray(rp.data)) rows=rp.data;
+    } else if(supabase){
+      var r2=await supabase.from('viajes_chofer').select('id,fecha,cam,chofer,viaje_num,hora,turno').gte('fecha',des).lte('fecha',hta).order('fecha',{ascending:false}).limit(1000);
+      if(r2&&!r2.error&&Array.isArray(r2.data)) rows=r2.data;
+    }
+  }catch(e){ console.error('[cruce viajes]',e); }
+
+  _CRUCE_VJ_DATA.desde=des;
+  _CRUCE_VJ_DATA.hasta=hta;
+  _CRUCE_VJ_DATA.rowsChofer=rows;
+
+  // 1) Planillas RRHH en el rango
+  var regsR=(typeof REGS!=='undefined'?REGS:[]).filter(function(r){
+    var f=String(r.f||'').slice(0,10);
+    return f>=des && f<=hta;
+  });
+
+  // 2) Cruce por Unidad + Fecha (llave dura)
+  var detMap={}, uMap={}, chMap={};
+  var normCh=function(nm){
+    var s=String(nm||'').trim();
+    if(!s) return '(sin chofer)';
+    return (typeof _nombreCanonico==='function') ? (_nombreCanonico(s)||s) : s.toUpperCase();
+  };
+
+  regsR.forEach(function(r){
+    var f=String(r.f||'').slice(0,10), u=r.cam||'(sin unidad)', t=parseInt(r.t)||0, ch=normCh(r.ch);
+    var dk=f+'|'+u;
+    if(!detMap[dk]) detMap[dk]={fecha:f, cam:u, choferRRHH:ch, choferApp:'', rrhh:0, app:0};
+    detMap[dk].rrhh+=t;
+    if(ch&&ch!=='(sin chofer)') detMap[dk].choferRRHH=ch;
+
+    if(!uMap[u]) uMap[u]={cam:u, rrhh:0, app:0, diasRRHH:0, diasSinMarcar:0};
+    uMap[u].rrhh+=t;
+
+    if(!chMap[ch]) chMap[ch]={chofer:ch, cams:{}, rrhh:0, app:0};
+    chMap[ch].rrhh+=t; chMap[ch].cams[u]=1;
+  });
+
+  rows.forEach(function(v){
+    var f=String(v.fecha||'').slice(0,10), u=v.cam||'(sin unidad)', ch=normCh(v.chofer);
+    var dk=f+'|'+u;
+    if(!detMap[dk]) detMap[dk]={fecha:f, cam:u, choferRRHH:'', choferApp:ch, rrhh:0, app:0};
+    detMap[dk].app+=1;
+    if(ch&&ch!=='(sin chofer)') detMap[dk].choferApp=ch;
+
+    if(!uMap[u]) uMap[u]={cam:u, rrhh:0, app:0, diasRRHH:0, diasSinMarcar:0};
+    uMap[u].app+=1;
+
+    if(!chMap[ch]) chMap[ch]={chofer:ch, cams:{}, rrhh:0, app:0};
+    chMap[ch].app+=1; chMap[ch].cams[u]=1;
+  });
+
+  var detalle=Object.values(detMap).sort(function(a,b){
+    if(a.fecha!==b.fecha) return a.fecha<b.fecha?1:-1;
+    return a.cam.localeCompare(b.cam);
+  });
+  detalle.forEach(function(d){
+    if(d.rrhh>0 && uMap[d.cam]){
+      uMap[d.cam].diasRRHH++;
+      if(d.app===0) uMap[d.cam].diasSinMarcar++;
+    }
+  });
+
+  _CRUCE_VJ_DATA.detalle=detalle;
+  _CRUCE_VJ_DATA.resumenU=Object.values(uMap).sort(function(a,b){ return (a.app-a.rrhh)-(b.app-b.rrhh) || a.cam.localeCompare(b.cam); });
+  _CRUCE_VJ_DATA.resumenCh=Object.values(chMap).sort(function(a,b){ return (a.app-a.rrhh)-(b.app-b.rrhh) || a.chofer.localeCompare(b.chofer); });
+  renderCruceViajesChofer();
+}
+
+function renderCruceViajesChofer(){
+  var d=_CRUCE_VJ_DATA;
+  var vista=gv('ch-cr-vista')||'unidad';
+  var totR=d.detalle.reduce(function(s,x){return s+x.rrhh;},0);
+  var totA=d.detalle.reduce(function(s,x){return s+x.app;},0);
+  var adop=totR>0?Math.round((totA/totR)*100):0;
+  var sinM=d.detalle.filter(function(x){return x.rrhh>0&&x.app===0;}).length;
+
+  var kBox=g('ch-cr-kpis');
+  if(kBox){
+    kBox.innerHTML=
+      '<div class="stat"><div class="stat-lbl">Viajes RRHH (Oficial)</div><div class="stat-val" style="color:var(--green)">'+totR+'</div><div class="stat-sub">'+d.desde+' → '+d.hasta+'</div></div>'+
+      '<div class="stat b"><div class="stat-lbl">Marcados por Chofer</div><div class="stat-val" style="color:var(--blue)">'+totA+'</div><div class="stat-sub">Desde app móvil</div></div>'+
+      '<div class="stat '+(adop>=85?'':'y')+'"><div class="stat-lbl">Adopción App</div><div class="stat-val" style="color:'+(adop>=85?'var(--green2)':adop>=50?'var(--yellow)':'var(--red)')+'">'+adop+'%</div><div class="stat-sub">Marcados vs RRHH</div></div>'+
+      '<div class="stat '+(sinM>0?'r':'')+'"><div class="stat-lbl">Jornadas sin marcar</div><div class="stat-val" style="color:'+(sinM>0?'var(--red)':'var(--green2)')+'">'+sinM+'</div><div class="stat-sub">Con RRHH pero 0 en app</div></div>';
+  }
+
+  var box=g('ch-cr-tabla'); if(!box) return;
+  var badgeEst=function(r,a){
+    if(r===a && r>0) return '<span class="badge bg">✅ Cuadra</span>';
+    if(r>0 && a===0) return '<span class="badge br">⚠️ No marcó</span>';
+    if(a<r) return '<span class="badge by">🟡 Parcial ('+a+'/'+r+')</span>';
+    return '<span class="badge bb">ℹ️ App +'+(a-r)+'</span>';
+  };
+
+  if(vista==='unidad'){
+    box.innerHTML='<div class="tw"><table><thead><tr><th>Unidad</th><th style="text-align:right">Viajes RRHH</th><th style="text-align:right">Marcados App</th><th style="text-align:right">Dif.</th><th style="text-align:right">Días sin marcar</th><th>Estado</th></tr></thead><tbody>'+
+      (d.resumenU.length?d.resumenU.map(function(x){
+        var dif=x.app-x.rrhh;
+        return '<tr><td style="font-weight:700">'+_escHtml(x.cam)+'</td>'+
+          '<td style="text-align:right;font-family:var(--m);font-weight:700">'+x.rrhh+'</td>'+
+          '<td style="text-align:right;font-family:var(--m);color:var(--blue);font-weight:700">'+x.app+'</td>'+
+          '<td style="text-align:right;font-family:var(--m);color:'+(dif<0?'var(--red)':dif>0?'var(--blue)':'var(--green2)')+'">'+(dif>0?'+':'')+dif+'</td>'+
+          '<td style="text-align:right;font-family:var(--m)">'+(x.diasSinMarcar>0?('<b style="color:var(--red)">'+x.diasSinMarcar+'</b> / '+x.diasRRHH):('0 / '+x.diasRRHH))+'</td>'+
+          '<td>'+badgeEst(x.rrhh,x.app)+'</td></tr>';
+      }).join(''):'<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:14px">Sin registros en este rango</td></tr>')+
+    '</tbody></table></div>';
+  } else if(vista==='chofer'){
+    box.innerHTML='<div class="tw"><table><thead><tr><th>Chofer</th><th>Unidades</th><th style="text-align:right">Viajes RRHH</th><th style="text-align:right">Marcados App</th><th style="text-align:right">Dif.</th><th>Estado</th></tr></thead><tbody>'+
+      (d.resumenCh.length?d.resumenCh.map(function(x){
+        var dif=x.app-x.rrhh;
+        return '<tr><td style="font-weight:700">'+_escHtml(x.chofer)+'</td>'+
+          '<td style="font-size:11px;color:var(--text3)">'+_escHtml(Object.keys(x.cams).sort().join(', '))+'</td>'+
+          '<td style="text-align:right;font-family:var(--m);font-weight:700">'+x.rrhh+'</td>'+
+          '<td style="text-align:right;font-family:var(--m);color:var(--blue);font-weight:700">'+x.app+'</td>'+
+          '<td style="text-align:right;font-family:var(--m);color:'+(dif<0?'var(--red)':dif>0?'var(--blue)':'var(--green2)')+'">'+(dif>0?'+':'')+dif+'</td>'+
+          '<td>'+badgeEst(x.rrhh,x.app)+'</td></tr>';
+      }).join(''):'<tr><td colspan="6" style="text-align:center;color:var(--text3);padding:14px">Sin registros en este rango</td></tr>')+
+    '</tbody></table></div>';
+  } else {
+    box.innerHTML='<div class="tw"><table><thead><tr><th>Fecha</th><th>Unidad</th><th>Chofer (RRHH)</th><th>Chofer (App)</th><th style="text-align:right">RRHH</th><th style="text-align:right">App</th><th style="text-align:right">Dif.</th><th>Estado</th></tr></thead><tbody>'+
+      (d.detalle.length?d.detalle.map(function(x){
+        var dif=x.app-x.rrhh;
+        return '<tr><td style="font-family:var(--m)">'+formatFecha(x.fecha)+'</td>'+
+          '<td style="font-weight:700">'+_escHtml(x.cam)+'</td>'+
+          '<td style="font-size:11.5px">'+_escHtml(x.choferRRHH||'—')+'</td>'+
+          '<td style="font-size:11.5px;color:var(--text2)">'+_escHtml(x.choferApp||'—')+'</td>'+
+          '<td style="text-align:right;font-family:var(--m);font-weight:700">'+x.rrhh+'</td>'+
+          '<td style="text-align:right;font-family:var(--m);color:var(--blue);font-weight:700">'+x.app+'</td>'+
+          '<td style="text-align:right;font-family:var(--m);color:'+(dif<0?'var(--red)':dif>0?'var(--blue)':'var(--green2)')+'">'+(dif>0?'+':'')+dif+'</td>'+
+          '<td>'+badgeEst(x.rrhh,x.app)+'</td></tr>';
+      }).join(''):'<tr><td colspan="8" style="text-align:center;color:var(--text3);padding:14px">Sin registros en este rango</td></tr>')+
+    '</tbody></table></div>';
+  }
+}
+
+function exportCruceViajesExcel(){
+  var d=_CRUCE_VJ_DATA;
+  if(!d.detalle||!d.detalle.length){ alert('Primero consulta un rango con datos.'); return; }
+  if(typeof XLSX==='undefined'){ alert('Librería Excel no disponible.'); return; }
+  var wb=XLSX.utils.book_new();
+  var h1=[['Unidad','Viajes RRHH','Marcados App','Diferencia','Días RRHH','Días Sin Marcar']].concat(
+    d.resumenU.map(function(x){ return [x.cam, x.rrhh, x.app, x.app-x.rrhh, x.diasRRHH, x.diasSinMarcar]; })
+  );
+  var h2=[['Chofer','Unidades','Viajes RRHH','Marcados App','Diferencia']].concat(
+    d.resumenCh.map(function(x){ return [x.chofer, Object.keys(x.cams).sort().join(', '), x.rrhh, x.app, x.app-x.rrhh]; })
+  );
+  var h3=[['Fecha','Unidad','Chofer RRHH','Chofer App','Viajes RRHH','Marcados App','Diferencia']].concat(
+    d.detalle.map(function(x){ return [x.fecha, x.cam, x.choferRRHH||'', x.choferApp||'', x.rrhh, x.app, x.app-x.rrhh]; })
+  );
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(h1), 'Por Unidad');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(h2), 'Por Chofer');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(h3), 'Dia por Dia');
+  XLSX.writeFile(wb, 'Cruce_Viajes_Chofer_vs_RRHH_'+d.desde+'_al_'+d.hasta+'.xlsx');
+}
+
 function renderWidgetFlota(){
   if(!puedeVerWidgetFlota())return;
   var g1=document.getElementById('wf-grid-camiones'),g2=document.getElementById('wf-total-hoy'),g3=document.getElementById('wf-total-semana'),g4=document.getElementById('wf-semana-rango'),g5=document.getElementById('widget-flota-update');
