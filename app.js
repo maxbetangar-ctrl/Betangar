@@ -9287,50 +9287,90 @@ function _svgSinDatos(){
   return '<div style="height:125px;display:flex;align-items:center;justify-content:center;'
        + 'color:var(--text3);font-size:11px">Sin datos para este período</div>';
 }
+function _fmtGrafVal(v){
+  var n=Number(v)||0;
+  if(Math.abs(n)>=1000) return n.toLocaleString('es-VE',{maximumFractionDigits:2});
+  return Number.isInteger(n)?String(n):n.toLocaleString('es-VE',{minimumFractionDigits:1,maximumFractionDigits:2});
+}
+function _escGraf(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/\x22/g,'&quot;').replace(/</g,'&lt;');}
 function svgLine(vals,labs,color){
   if(!vals||!vals.length)return _svgSinDatos();
-  color=color||'#a3e635';
-  var W=360,H=120,pL=28,pB=22,pT=8;
+  color=color||'#10b981';
+  var W=360,H=132,pL=30,pR=12,pB=24,pT=14;
   var max=Math.max.apply(null,vals.concat([1]));
   var n=vals.length;
-  function x(i){return pL+i*(W-pL-8)/(n-1);}
+  function x(i){return n>1?(pL+i*(W-pL-pR)/(n-1)):(pL+(W-pL-pR)/2);}
   function y(v){return H-pB-(v/max)*(H-pB-pT);}
-  var pts=vals.map(function(v,i){return x(i)+','+y(v);}).join(' ');
-  var area='M'+x(0)+','+y(vals[0])+vals.map(function(v,i){return' L'+x(i)+','+y(v);}).join('')+' L'+x(n-1)+','+H+' L'+x(0)+','+H+' Z';
-  var dots=vals.map(function(v,i){return'<circle cx="'+x(i)+'" cy="'+y(v)+'" r="3" fill="'+color+'"/>';}).join('');
-  var lbls=labs.map(function(l,i){return'<text x="'+x(i)+'" y="'+(H-6)+'" fill="#2d5c7a" font-size="7" text-anchor="middle">'+l.slice(0,6)+'</text>';}).join('');
-  return'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:125px"><path d="'+area+'" fill="'+color+'" opacity=".08"/><polyline points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2"/>'+dots+lbls+'</svg>';
+  var grid=[0.5,1].map(function(f){
+    var gy=y(max*f).toFixed(1);
+    return '<line x1="'+pL+'" y1="'+gy+'" x2="'+(W-pR)+'" y2="'+gy+'" stroke="var(--border)" stroke-dasharray="3 3" opacity=".7"/>'+
+      '<text x="'+(pL-4)+'" y="'+(Number(gy)+3)+'" fill="var(--text3)" font-size="7" text-anchor="end">'+_fmtGrafVal(Math.round(max*f))+'</text>';
+  }).join('');
+  var pts=vals.map(function(v,i){return x(i).toFixed(1)+','+y(v).toFixed(1);}).join(' ');
+  var area='M'+x(0).toFixed(1)+','+y(vals[0]).toFixed(1)+vals.map(function(v,i){return' L'+x(i).toFixed(1)+','+y(v).toFixed(1);}).join('')+' L'+x(n-1).toFixed(1)+','+(H-pB)+' L'+x(0).toFixed(1)+','+(H-pB)+' Z';
+  var slotW=n>1?Math.max(12,(W-pL-pR)/(n-1)):(W-pL-pR);
+  var dots=vals.map(function(v,i){
+    var cx=x(i).toFixed(1), cy=y(v).toFixed(1);
+    var lbl=_escGraf(labs[i]||''), valTxt=_escGraf(_fmtGrafVal(v));
+    return '<g class="v10-pt-g" data-tip-title="'+lbl+'" data-tip-val="'+valTxt+'">'+
+      '<line class="v10-guide" x1="'+cx+'" y1="'+pT+'" x2="'+cx+'" y2="'+(H-pB)+'" stroke="'+color+'" stroke-width="1" stroke-dasharray="2 2"/>'+
+      '<circle class="v10-pt" cx="'+cx+'" cy="'+cy+'" r="3.5" fill="'+color+'" stroke="var(--card)" stroke-width="1.5"/>'+
+      '<rect x="'+(x(i)-slotW/2).toFixed(1)+'" y="'+pT+'" width="'+slotW.toFixed(1)+'" height="'+(H-pB-pT)+'" fill="transparent" style="cursor:pointer"/>'+
+      '</g>';
+  }).join('');
+  var step=n>8?Math.ceil(n/6):1;
+  var lbls=labs.map(function(l,i){
+    if(i%step!==0&&i!==n-1)return'';
+    return'<text x="'+x(i).toFixed(1)+'" y="'+(H-7)+'" fill="var(--text3)" font-size="7.5" text-anchor="middle">'+_escGraf(String(l||'').slice(0,7))+'</text>';
+  }).join('');
+  return'<svg class="v10-svg-chart" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:132px;overflow:visible">'+grid+'<path d="'+area+'" fill="'+color+'" opacity=".12"/><polyline class="v10-svg-line" points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'+dots+lbls+'</svg>';
 }
 
 function svgBar(vals,labs,color){
   if(!vals||!vals.length)return _svgSinDatos();
-  color=color||'rgba(163,230,53,.7)';
-  var W=360,H=120,pB=22,pT=8;
+  color=color||'#10b981';
+  var W=360,H=132,pL=8,pR=8,pB=24,pT=16;
   var max=Math.max.apply(null,vals.concat([1]));
   var n=vals.length;
-  var bw=Math.max(6,(W-20)/n-3);
-  var bars=vals.map(function(v,i){var bx=10+i*(W-20)/n+((W-20)/n-bw)/2;var bh=(v/max)*(H-pB-pT);var by=H-pB-bh;return'<rect x="'+bx+'" y="'+by+'" width="'+bw+'" height="'+bh+'" fill="'+color+'" rx="2"/><text x="'+(bx+bw/2)+'" y="'+(H-6)+'" fill="#2d5c7a" font-size="6" text-anchor="middle">'+labs[i]+'</text>';}).join('');
-  return'<svg viewBox="0 0 '+W+' '+H+'" style="width:100%;height:125px">'+bars+'</svg>';
+  var slot=(W-pL-pR)/n;
+  var bw=Math.max(8,slot-4);
+  var bars=vals.map(function(v,i){
+    var bx=pL+i*slot+(slot-bw)/2;
+    var bh=Math.max(2,(v/max)*(H-pB-pT));
+    var by=H-pB-bh;
+    var lbl=_escGraf(labs[i]||''), valTxt=_escGraf(_fmtGrafVal(v));
+    var topVal=(n<=14&&v>0)?'<text x="'+(bx+bw/2).toFixed(1)+'" y="'+(by-3).toFixed(1)+'" fill="var(--text2)" font-size="6.8" font-weight="700" text-anchor="middle">'+valTxt+'</text>':'';
+    return'<g class="v10-bar-g" data-tip-title="'+lbl+'" data-tip-val="'+valTxt+'" style="cursor:pointer">'+
+      '<rect class="v10-bar-rect" x="'+bx.toFixed(1)+'" y="'+by.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+bh.toFixed(1)+'" fill="'+color+'" rx="3"/>'+
+      topVal+
+      '<text x="'+(bx+bw/2).toFixed(1)+'" y="'+(H-7)+'" fill="var(--text3)" font-size="6.8" text-anchor="middle">'+lbl+'</text></g>';
+  }).join('');
+  return'<svg class="v10-svg-chart" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:132px;overflow:visible">'+bars+'</svg>';
 }
 
 function svgDonut(vals,labs,colors){
-  var total=vals.reduce(function(a,b){return a+b;},0)||1;
+  var total=vals.reduce(function(a,b){return a+(Number(b)||0);},0)||1;
   var cx=70,cy=68,r=54,ri=30,angle=-Math.PI/2;
   var slices='',legend='';
   vals.forEach(function(v,i){
-    var a=(v/total)*Math.PI*2;
+    var val=Number(v)||0;
+    var frac=val/total;
+    var a=Math.min(frac*Math.PI*2, Math.PI*1.9999);
     var x1=cx+r*Math.cos(angle),y1=cy+r*Math.sin(angle);
     var x2=cx+r*Math.cos(angle+a),y2=cy+r*Math.sin(angle+a);
     var xi1=cx+ri*Math.cos(angle),yi1=cy+ri*Math.sin(angle);
     var xi2=cx+ri*Math.cos(angle+a),yi2=cy+ri*Math.sin(angle+a);
     var lg=a>Math.PI?1:0;
-    slices+='<path d="M'+xi1+','+yi1+' L'+x1+','+y1+' A'+r+','+r+' 0 '+lg+' 1 '+x2+','+y2+' L'+xi2+','+yi2+' A'+ri+','+ri+' 0 '+lg+' 0 '+xi1+','+yi1+'" fill="'+colors[i]+'" opacity=".85"/>';
-    var pct=Math.round((v/total)*100);
-    if(pct>5){var mx=cx+(r+ri)/2*Math.cos(angle+a/2),my=cy+(r+ri)/2*Math.sin(angle+a/2);slices+='<text x="'+mx+'" y="'+(my+3)+'" fill="#fff" font-size="8" font-weight="900" text-anchor="middle">'+pct+'%</text>';}
-    legend+='<g transform="translate(148,'+(10+i*26)+')" ><rect width="9" height="9" fill="'+colors[i]+'" rx="2" y="1"/><text x="13" y="9" fill="#c0dff0" font-size="8">'+labs[i]+'</text><text x="13" y="20" fill="'+colors[i]+'" font-size="10" font-weight="900">'+pct+'%</text></g>';
+    var pct=Math.round(frac*100);
+    var lbl=_escGraf(labs[i]||''), valTxt=_escGraf(_fmtGrafVal(val)+' ('+pct+'%)');
+    if(val>0){
+      slices+='<path class="v10-slice" data-tip-title="'+lbl+'" data-tip-val="'+valTxt+'" d="M'+xi1.toFixed(1)+','+yi1.toFixed(1)+' L'+x1.toFixed(1)+','+y1.toFixed(1)+' A'+r+','+r+' 0 '+lg+' 1 '+x2.toFixed(1)+','+y2.toFixed(1)+' L'+xi2.toFixed(1)+','+yi2.toFixed(1)+' A'+ri+','+ri+' 0 '+lg+' 0 '+xi1.toFixed(1)+','+yi1.toFixed(1)+'" fill="'+colors[i]+'" opacity=".9" style="cursor:pointer"/>';
+    }
+    if(pct>6){var mx=cx+(r+ri)/2*Math.cos(angle+a/2),my=cy+(r+ri)/2*Math.sin(angle+a/2);slices+='<text x="'+mx.toFixed(1)+'" y="'+(my+3).toFixed(1)+'" fill="#fff" font-size="8" font-weight="900" text-anchor="middle" pointer-events="none">'+pct+'%</text>';}
+    legend+='<g class="v10-slice-leg" data-tip-title="'+lbl+'" data-tip-val="'+valTxt+'" transform="translate(146,'+(8+i*22)+')" style="cursor:pointer"><rect width="9" height="9" fill="'+colors[i]+'" rx="2" y="1"/><text x="13" y="9" fill="var(--text2)" font-size="8.2" font-weight="600">'+lbl+'</text><text x="13" y="19" fill="'+colors[i]+'" font-size="9.5" font-weight="800">'+pct+'% · '+_escGraf(_fmtGrafVal(val))+'</text></g>';
     angle+=a;
   });
-  return'<svg viewBox="0 0 280 136" style="width:100%;height:140px">'+slices+legend+'</svg>';
+  return'<svg class="v10-svg-chart" viewBox="0 0 296 144" style="width:100%;height:144px;overflow:visible">'+slices+legend+'</svg>';
 }
 
 // ═══════════════════════════════════════════════════
@@ -42378,13 +42418,16 @@ async function renderCCChartSemana(){
   var maxL=Math.max(1,Math.max.apply(null,datos.map(function(d){return d.litros;})));
   var maxV=Math.max(1,Math.max.apply(null,datos.map(function(d){return d.viajes;})));
   var W=Math.max(320,box.clientWidth||340), H=160, pad=24, bw=(W-pad*2)/datos.length;
-  var svg='<svg width="100%" viewBox="0 0 '+W+' '+H+'" style="font-family:var(--m)">';
+  var svg='<svg class="v10-svg-chart" width="100%" viewBox="0 0 '+W+' '+H+'" style="font-family:var(--m);overflow:visible">';
   datos.forEach(function(d,i){
     var x=pad+i*bw;
-    var hL=(d.litros/maxL)*(H-40), hV=(d.viajes/maxV)*(H-40);
-    svg+='<rect x="'+(x+bw*0.18)+'" y="'+(H-20-hL)+'" width="'+(bw*0.3)+'" height="'+hL+'" fill="#7dc941" rx="2"/>';
-    svg+='<rect x="'+(x+bw*0.52)+'" y="'+(H-20-hV)+'" width="'+(bw*0.3)+'" height="'+hV+'" fill="#3b82f6" rx="2"/>';
-    svg+='<text x="'+(x+bw*0.5)+'" y="'+(H-6)+'" font-size="9" fill="#888" text-anchor="middle">'+d.f.slice(8,10)+'/'+d.f.slice(5,7)+'</text>';
+    var hL=Math.max(2,(d.litros/maxL)*(H-40)), hV=Math.max(2,(d.viajes/maxV)*(H-40));
+    var fLbl=d.f.slice(8,10)+'/'+d.f.slice(5,7);
+    var tip=_escGraf(Math.round(d.litros)+' L despachados · '+d.viajes+' viajes');
+    svg+='<g class="v10-bar-g" data-tip-title="'+fLbl+'" data-tip-val="'+tip+'" style="cursor:pointer">';
+    svg+='<rect class="v10-bar-rect" x="'+(x+bw*0.18).toFixed(1)+'" y="'+(H-20-hL).toFixed(1)+'" width="'+(bw*0.3).toFixed(1)+'" height="'+hL.toFixed(1)+'" fill="#10b981" rx="3"/>';
+    svg+='<rect class="v10-bar-rect" x="'+(x+bw*0.52).toFixed(1)+'" y="'+(H-20-hV).toFixed(1)+'" width="'+(bw*0.3).toFixed(1)+'" height="'+hV.toFixed(1)+'" fill="#3b82f6" rx="3"/>';
+    svg+='<text x="'+(x+bw*0.5).toFixed(1)+'" y="'+(H-6)+'" font-size="9" fill="var(--text3)" text-anchor="middle">'+fLbl+'</text></g>';
   });
   svg+='</svg>';
   svg+='<div style="display:flex;gap:14px;justify-content:center;font-size:11px;margin-top:4px"><span style="color:#7dc941">■ Litros despachados</span><span style="color:#3b82f6">■ Viajes</span></div>';
@@ -43457,14 +43500,19 @@ function renderRentChart(rows){
   if(!rows.length){box.innerHTML='';return;}
   var maxU=Math.max.apply(null,rows.map(function(r){return Math.abs(r.utilidad);}))||1;
   var W=Math.max(360,box.clientWidth||600), H=200, pad=28, bw=(W-pad*2)/rows.length;
-  var svg='<svg width="100%" viewBox="0 0 '+W+' '+H+'" style="font-family:var(--m)">';
+  var svg='<svg class="v10-svg-chart" width="100%" viewBox="0 0 '+W+' '+H+'" style="font-family:var(--m);overflow:visible">';
   var zeroY=H-30;
+  svg+='<line x1="'+pad+'" y1="'+zeroY+'" x2="'+(W-pad)+'" y2="'+zeroY+'" stroke="var(--border)" stroke-width="1"/>';
   rows.forEach(function(r,i){
     var x=pad+i*bw;
-    var h=(Math.abs(r.utilidad)/maxU)*(H-50);
-    var c=r.utilidad<0?'#ef4444':'#7dc941';
-    svg+='<rect x="'+(x+bw*0.15)+'" y="'+(zeroY-h)+'" width="'+(bw*0.7)+'" height="'+h+'" fill="'+c+'" rx="2"/>';
-    svg+='<text x="'+(x+bw*0.5)+'" y="'+(H-16)+'" font-size="8" fill="#888" text-anchor="middle">'+r.cam.replace('JAC-','')+'</text>';
+    var h=Math.max(3,(Math.abs(r.utilidad)/maxU)*(H-54));
+    var c=r.utilidad<0?'#ef4444':'#10b981';
+    var uTxt=(r.utilidad<0?'-':'+')+'$'+Math.abs(Math.round(r.utilidad)).toLocaleString('es-VE');
+    var tip=_escGraf('Utilidad: '+uTxt+(r.ingresos!=null?(' · Ing: $'+Math.round(r.ingresos).toLocaleString('es-VE')):''));
+    svg+='<g class="v10-bar-g" data-tip-title="'+_escGraf(r.cam)+'" data-tip-val="'+tip+'" style="cursor:pointer">';
+    svg+='<rect class="v10-bar-rect" x="'+(x+bw*0.15).toFixed(1)+'" y="'+(zeroY-h).toFixed(1)+'" width="'+(bw*0.7).toFixed(1)+'" height="'+h.toFixed(1)+'" fill="'+c+'" rx="3"/>';
+    svg+='<text x="'+(x+bw*0.5).toFixed(1)+'" y="'+(zeroY-h-4).toFixed(1)+'" font-size="8" font-weight="700" fill="'+c+'" text-anchor="middle">'+uTxt+'</text>';
+    svg+='<text x="'+(x+bw*0.5).toFixed(1)+'" y="'+(H-14)+'" font-size="8.5" fill="var(--text3)" text-anchor="middle">'+_escGraf(r.cam.replace('JAC-',''))+'</text></g>';
   });
   svg+='</svg>';
   box.innerHTML=svg;

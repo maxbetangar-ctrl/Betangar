@@ -384,6 +384,20 @@
         var maxIdx = vals.indexOf(maxV);
         var peak = pts[maxIdx];
 
+        var slotW = (W - pad * 2) / Math.max(1, pts.length - 1);
+        var ptsHtml = pts.map(function (p, idx) {
+          var difPct = promV > 0 ? Math.round(((p.v - promV) / promV) * 100) : 0;
+          var difTxt = (difPct >= 0 ? '+' : '') + difPct + '% vs prom.';
+          var isPeak = idx === maxIdx;
+          var fLbl = p.d.slice(8, 10) + '/' + p.d.slice(5, 7);
+          var tipVal = Math.round(p.v) + ' L (' + difTxt + ')';
+          return '<g class="v10-pt-g" data-tip-title="' + _esc(fLbl) + '" data-tip-val="' + _esc(tipVal) + '" style="cursor:pointer">' +
+            '<line class="v10-guide" x1="' + p.x.toFixed(1) + '" y1="10" x2="' + p.x.toFixed(1) + '" y2="' + (H - 12) + '" stroke="var(--green)" stroke-width="1" stroke-dasharray="2 2"/>' +
+            '<circle class="v10-pt" cx="' + p.x.toFixed(1) + '" cy="' + p.y.toFixed(1) + '" r="' + (isPeak ? '4.8' : '3.4') + '" fill="' + (isPeak ? '#DC2626' : 'var(--green)') + '" stroke="var(--card)" stroke-width="1.8"/>' +
+            '<rect x="' + (p.x - slotW / 2).toFixed(1) + '" y="6" width="' + slotW.toFixed(1) + '" height="' + (H - 12) + '" fill="transparent"/>' +
+          '</g>';
+        }).join('');
+
         var chart = document.createElement('div');
         chart.className = 'v10-chart-card';
         chart.innerHTML =
@@ -391,11 +405,11 @@
             '<div style="font-size:12.5px;font-weight:700;color:var(--text)">Consumo diario real vs promedio (' + dias.length + ' días)</div>' +
             '<div style="font-size:11px;color:var(--text3)">Promedio: <b>' + Math.round(promV) + ' L/día</b> · Pico: <b style="color:var(--red)">' + peak.d.slice(5) + ' (' + Math.round(peak.v) + ' L)</b></div>' +
           '</div>' +
-          '<svg width="100%" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' +
+          '<svg class="v10-svg-chart" width="100%" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="overflow:visible">' +
             '<line x1="' + pad + '" y1="' + promY + '" x2="' + (W - pad) + '" y2="' + promY + '" stroke="var(--text3)" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.6"/>' +
             '<path d="' + areaD + '" fill="var(--green)" opacity="0.10"/>' +
-            '<path d="' + lineD + '" fill="none" stroke="var(--green)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
-            '<circle cx="' + peak.x.toFixed(1) + '" cy="' + peak.y.toFixed(1) + '" r="4.5" fill="#DC2626" stroke="var(--card)" stroke-width="2"/>' +
+            '<path class="v10-svg-line" d="' + lineD + '" fill="none" stroke="var(--green)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+            ptsHtml +
           '</svg>';
 
         // 2b) Sparklines SVG + proyección anualizada en las 3 tarjetas KPI (.g3)
@@ -694,7 +708,65 @@
     }
   }
 
+  // ── MOTOR GLOBAL DE TOOLTIPS INTERACTIVOS PARA TODOS LOS GRÁFICOS SVG ──
+  function _initChartTooltips() {
+    if (document.getElementById('v10-chart-tip')) return;
+    var tip = document.createElement('div');
+    tip.id = 'v10-chart-tip';
+    tip.className = 'v10-chart-tip';
+    document.body.appendChild(tip);
+    var activeEl = null;
+
+    function showTip(el, clientX, clientY) {
+      var t = el.getAttribute('data-tip-title') || '';
+      var v = el.getAttribute('data-tip-val') || '';
+      if (!t && !v) return;
+      if (activeEl && activeEl !== el) activeEl.classList.remove('v10-active');
+      activeEl = el;
+      el.classList.add('v10-active');
+      tip.innerHTML = '<div class="v10-ct-t">' + _esc(t) + '</div><div class="v10-ct-v">' + _esc(v) + '</div>';
+      tip.style.display = 'block';
+      var r = tip.getBoundingClientRect();
+      var x = clientX + 14;
+      var y = clientY - r.height - 12;
+      if (x + r.width > window.innerWidth - 10) x = clientX - r.width - 14;
+      if (x < 8) x = 8;
+      if (y < 8) y = clientY + 16;
+      tip.style.left = Math.round(x) + 'px';
+      tip.style.top = Math.round(y) + 'px';
+    }
+    function hideTip() {
+      if (activeEl) { activeEl.classList.remove('v10-active'); activeEl = null; }
+      tip.style.display = 'none';
+    }
+
+    document.addEventListener('mousemove', function (e) {
+      var el = e.target && e.target.closest ? e.target.closest('.v10-svg-chart [data-tip-title]') : null;
+      if (el) showTip(el, e.clientX, e.clientY);
+      else if (activeEl) hideTip();
+    }, { passive: true });
+
+    document.addEventListener('mouseleave', hideTip, { passive: true });
+    window.addEventListener('scroll', hideTip, { passive: true, capture: true });
+    document.addEventListener('click', function (e) {
+      if (!e.target || !e.target.closest || !e.target.closest('.v10-svg-chart')) hideTip();
+    }, { passive: true });
+    if (typeof window.sp === 'function' && !window.sp._v10TipWrapped) {
+      var _origSp = window.sp;
+      window.sp = function () { hideTip(); return _origSp.apply(this, arguments); };
+      window.sp._v10TipWrapped = true;
+    }
+
+    document.addEventListener('touchstart', function (e) {
+      var t0 = e.touches && e.touches[0];
+      var el = e.target && e.target.closest ? e.target.closest('.v10-svg-chart [data-tip-title]') : null;
+      if (el && t0) showTip(el, t0.clientX, t0.clientY);
+      else if (activeEl) hideTip();
+    }, { passive: true });
+  }
+
   function _boot() {
+    _initChartTooltips();
     _enhanceTopbar();
     _syncAuthState();
 
