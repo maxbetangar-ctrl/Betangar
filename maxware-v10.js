@@ -1,7 +1,10 @@
 /* ============================================================================
- * MAXWARE / FLOTAMAX v10 — APP SHELL ENHANCER (Zero-Risk Layer)
- * - No modifica lógica ni permisos; lee únicamente nodos vivos del DOM.
- * - Eventos enlazados vía addEventListener (100% compatible con test H1).
+ * MAXWARE / FLOTAMAX v10 ULTRA — APP SHELL + AUDITORÍA ULTRA (Zero-Risk Layer)
+ * - Muestra el LOGO REAL de cada empresa (#nav-logo-img / #dash-logo).
+ * - Sidebar en 3 zonas: Header fijo + Menú scrolleable + Footer fijo (Tanques + Usuario).
+ * - Buscador global Ctrl+K (lee SOLO los #mi-* vivos tras aplicarPermisos).
+ * - Fase 2 Auditoría ULTRA: Resumen Ejecutivo Marino/Dorado, Gráfico SVG real vs
+ *   esperado, mini-barras Km/L en Radar y Panel Derecho Deslizable por unidad.
  * - Desactivable al instante con localStorage.btg_ui = 'v9'.
  * ============================================================================ */
 (function () {
@@ -51,8 +54,58 @@
     return '<svg class="v10-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">' + (paths || DEFAULT_ICO) + '</svg>';
   }
 
+  function _esc(s) {
+    return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   function _stripLeadingEmoji(txt) {
     return String(txt || '').replace(/^[\u{1F000}-\u{1FAFF}\u2600-\u27BF\uFE0F\u200D]+\s*/gu, '').trim();
+  }
+
+  function _getRealLogoSrc() {
+    var imgs = [document.getElementById('nav-logo-img'), document.getElementById('dash-logo'), document.getElementById('login-logo-img')];
+    for (var i = 0; i < imgs.length; i++) {
+      var im = imgs[i];
+      if (im) {
+        var s = im.getAttribute('src') || '';
+        if (s && s.length > 5 && s !== 'null' && s !== 'undefined') return s;
+      }
+    }
+    return '';
+  }
+
+  function _syncBrandLogo() {
+    var slot = document.getElementById('v10-brand-slot');
+    var titleEl = document.getElementById('v10-brand-title');
+    var brandName = (document.getElementById('brand-dash') && document.getElementById('brand-dash').textContent) || 'Betangar';
+    var shortName = brandName.replace(/^Inversiones\s+/i, '').replace(/\s+C\.?A\.?$/i, '').trim() || 'Betangar';
+    if (titleEl) titleEl.textContent = shortName;
+    if (!slot) return;
+    var src = _getRealLogoSrc();
+    if (src) {
+      if (slot.getAttribute('data-logo-src') !== src) {
+        slot.className = 'v10-side-logo-box';
+        slot.innerHTML = '<img src="' + _esc(src) + '" alt="' + _esc(shortName) + '">';
+        slot.setAttribute('data-logo-src', src);
+      }
+    } else if (!slot.innerHTML) {
+      slot.className = 'v10-side-mark';
+      slot.textContent = shortName.charAt(0).toUpperCase();
+    }
+  }
+
+  function _syncSideUser() {
+    var box = document.getElementById('v10-side-user');
+    if (!box) return;
+    var ses = (typeof window.SESION !== 'undefined' && window.SESION) ? window.SESION : null;
+    if (!ses) { box.style.display = 'none'; return; }
+    var nm = ses.nombre || ses.user || 'Usuario';
+    var rl = ses.rol || '';
+    var ini = nm.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('') || 'U';
+    box.innerHTML =
+      '<div class="v10-side-avatar">' + _esc(ini) + '</div>' +
+      '<div style="min-width:0"><div class="v10-side-uname">' + _esc(nm) + '</div><div class="v10-side-urole">' + _esc(rl) + '</div></div>';
+    box.style.display = 'flex';
   }
 
   function _enhanceSidebar() {
@@ -61,47 +114,60 @@
     var inner = nav.firstElementChild;
     if (!inner) return;
 
-    // 1) Marca al tope del sidebar
-    if (!inner.querySelector('.v10-side-brand')) {
+    // Estructurar 3 zonas: Header fijo + Scroll medio + Footer fijo (Tanques + Usuario)
+    if (!inner.querySelector('.v10-side-scroll')) {
+      var scrollWrap = document.createElement('div');
+      scrollWrap.className = 'v10-side-scroll';
+      while (inner.firstChild) scrollWrap.appendChild(inner.firstChild);
+
       var brand = document.createElement('div');
       brand.className = 'v10-side-brand';
-      var brandName = (document.getElementById('brand-dash') && document.getElementById('brand-dash').textContent) || 'Betangar';
-      var shortName = brandName.replace(/^Inversiones\s+/i, '').replace(/\s+C\.?A\.?$/i, '').trim() || 'Betangar';
       brand.innerHTML =
-        '<div class="v10-side-mark">' + shortName.charAt(0).toUpperCase() + '</div>' +
-        '<div><div class="v10-side-title">' + shortName + '</div><div class="v10-side-sub">FlotaMax OS</div></div>';
-      inner.insertBefore(brand, inner.firstChild);
+        '<div id="v10-brand-slot" class="v10-side-mark">B</div>' +
+        '<div style="min-width:0"><div id="v10-brand-title" class="v10-side-title">Betangar</div><div class="v10-side-sub">FlotaMax OS</div></div>';
+
+      var foot = document.createElement('div');
+      foot.className = 'v10-side-foot';
+      foot.innerHTML =
+        '<div id="v10-side-tanks" class="v10-side-tanks" style="display:none;margin:0"></div>' +
+        '<div id="v10-side-user" class="v10-side-user" style="display:none"></div>';
+
+      inner.appendChild(brand);
+      inner.appendChild(scrollWrap);
+      inner.appendChild(foot);
+
+      var tqEl = document.getElementById('v10-side-tanks');
+      if (tqEl) {
+        tqEl.addEventListener('click', function () {
+          if (typeof window.sp === 'function') window.sp('combustible');
+        });
+      }
     }
 
-    // 2) Reemplazar emojis de #mi-* por íconos SVG limpios (preservando id y onclick)
+    // Reemplazar emojis de #mi-* por íconos SVG limpios (preservando id y onclick)
     inner.querySelectorAll('.menu-item').forEach(function (el) {
       if (el.getAttribute('data-v10-ico')) return;
       var clean = _stripLeadingEmoji(el.textContent);
       var paths = SVG_ICONS[el.id] || DEFAULT_ICO;
-      el.innerHTML = _svg(paths) + '<span>' + clean + '</span>';
+      el.innerHTML = _svg(paths) + '<span>' + _esc(clean) + '</span>';
       el.setAttribute('data-v10-ico', '1');
     });
 
-    // 3) Widget Tanques en vivo al pie del sidebar (solo si tiene acceso a combustible)
-    if (!inner.querySelector('#v10-side-tanks') && document.getElementById('mi-combustible')) {
-      var box = document.createElement('div');
-      box.id = 'v10-side-tanks';
-      box.className = 'v10-side-tanks';
-      box.style.display = 'none';
-      box.addEventListener('click', function () {
-        if (typeof window.sp === 'function') window.sp('combustible');
-      });
-      var sep = inner.querySelector('#mi-seguridad-2fa');
-      if (sep && sep.parentNode === inner) inner.insertBefore(box, sep);
-      else inner.appendChild(box);
-    }
+    _syncBrandLogo();
+    _syncSideUser();
   }
 
+  var _tanksRequested = false;
   function _syncSideTanks() {
     var box = document.getElementById('v10-side-tanks');
     if (!box) return;
+    if (!document.getElementById('mi-combustible')) { box.style.display = 'none'; return; }
     var s = window.SALDOS_TANQUES_GALPON;
     if (!s || !s.galpon_1 || !s.galpon_2) {
+      if (!_tanksRequested && typeof window.cargarSaldosTanquesGalpon === 'function' && window.DB_READY) {
+        _tanksRequested = true;
+        try { window.cargarSaldosTanquesGalpon(false); } catch (e) {}
+      }
       box.style.display = 'none';
       return;
     }
@@ -176,12 +242,207 @@
     }
   }
 
+  // ── FASE 2: AUDITORÍA ULTRA (Resumen Ejecutivo + Gráfico SVG 14d + Drawer Deslizable) ──
+  var _audBusy = false;
+  function _enhanceAuditoriaUltra() {
+    var cont = document.getElementById('ac-cuerpo');
+    if (!cont || _audBusy) return;
+    var J = (typeof window.AC_JORNADAS !== 'undefined' && Array.isArray(window.AC_JORNADAS)) ? window.AC_JORNADAS : [];
+    if (!J.length || cont.querySelector('.v10-briefing')) return;
+
+    _audBusy = true;
+    try {
+      var meta = window.AC_META || {};
+      var anoms = (typeof window.AC_ANOM !== 'undefined' && Array.isArray(window.AC_ANOM)) ? window.AC_ANOM : [];
+      var costoL = parseFloat(meta.costoL) || 0;
+      var kmTot = 0, consTot = 0, porDia = {}, porCam = {};
+      J.forEach(function (j) {
+        var f = String(j.fecha || '').slice(0, 10);
+        var c = parseFloat(j.consumo) || 0;
+        var k = parseFloat(j.km) || 0;
+        if (c > 0 && k > 0) { kmTot += k; consTot += c; }
+        if (f && c > 0) porDia[f] = (porDia[f] || 0) + c;
+        if (j.cam) {
+          if (!porCam[j.cam]) porCam[j.cam] = { cam: j.cam, cons: 0, km: 0, n: 0, jornadas: [] };
+          porCam[j.cam].cons += c;
+          porCam[j.cam].km += k;
+          porCam[j.cam].n++;
+          porCam[j.cam].jornadas.push(j);
+        }
+      });
+      var rendFlota = consTot > 0 ? (kmTot / consTot) : 0;
+      var altas = anoms.filter(function (a) { return a.sev === 'alta' && a.litros != null && a.litros < 0; });
+      var litFalta = altas.reduce(function (s, a) { return s + Math.abs(a.litros || 0); }, 0);
+      var usdFalta = costoL > 0 ? (litFalta * costoL) : 0;
+      var topAnom = altas.slice().sort(function (a, b) { return Math.abs(b.litros || 0) - Math.abs(a.litros || 0); })[0] || null;
+      var camsTot = Object.keys(porCam).length;
+      var camsFalta = new Set(altas.map(function (a) { return a.cam; }).filter(Boolean)).size;
+      var enNorma = Math.max(0, camsTot - camsFalta);
+
+      var fallasArr = (typeof window.ANOM_ABIERTAS !== 'undefined' && Array.isArray(window.ANOM_ABIERTAS)) ? window.ANOM_ABIERTAS : [];
+      var topTieneFalla = topAnom && fallasArr.some(function (f) { return f && f.cam === topAnom.cam; });
+
+      // 1) Resumen Ejecutivo Marino + Dorado MAXWARE
+      var briefTxt = 'Tu flota rindió <b>' + (rendFlota > 0 ? rendFlota.toFixed(2).replace('.', ',') + ' km/L' : '—') + '</b> con <b>' + enNorma + ' de ' + camsTot + ' unidades en norma</b>.';
+      if (topAnom && litFalta > 0) {
+        briefTxt += ' Desvío principal: <b>' + _esc(topAnom.cam) + ' (+' + Math.round(Math.abs(topAnom.litros)) + ' L' + (usdFalta > 0 ? ' / $' + usdFalta.toFixed(2).replace('.', ',') : '') + ')</b>' +
+          (topTieneFalla ? ', que coincide con falla mecánica abierta en taller.' : '.');
+      } else {
+        briefTxt += ' Sin faltantes graves activos en el período analizado.';
+      }
+      var briefEl = document.createElement('div');
+      briefEl.className = 'v10-briefing';
+      briefEl.innerHTML =
+        '<div style="flex:1;min-width:240px">' +
+          '<div class="v10-brief-kicker">Resumen Ejecutivo · ' + _esc(meta.desde || 'Período') + (meta.hasta ? ' al ' + _esc(meta.hasta) : '') + '</div>' +
+          '<div class="v10-brief-txt">' + briefTxt + '</div>' +
+        '</div>' +
+        '<div style="display:flex;gap:6px;flex-shrink:0">' +
+          '<button type="button" class="btn btn-sm" id="v10-aud-pdf" style="background:#D99B26;color:#0B1220;font-weight:700">Informe PDF</button>' +
+          '<button type="button" class="btn btn-sm" id="v10-aud-xls" style="background:rgba(255,255,255,0.12);color:#FFFFFF;border:1px solid rgba(255,255,255,0.2)">Excel</button>' +
+        '</div>';
+      cont.insertBefore(briefEl, cont.firstChild);
+      var bPdf = document.getElementById('v10-aud-pdf');
+      var bXls = document.getElementById('v10-aud-xls');
+      if (bPdf) bPdf.addEventListener('click', function () { if (typeof window.acImprimirInforme === 'function') window.acImprimirInforme(); });
+      if (bXls) bXls.addEventListener('click', function () { if (typeof window.acExcel === 'function') window.acExcel(); });
+
+      // 2) Gráfico SVG «Consumo diario real vs promedio» (si hay >= 2 días)
+      var dias = Object.keys(porDia).sort().slice(-14);
+      if (dias.length >= 2) {
+        var vals = dias.map(function (d) { return porDia[d]; });
+        var maxV = Math.max.apply(null, vals) || 1;
+        var promV = vals.reduce(function (a, b) { return a + b; }, 0) / vals.length;
+        var W = 680, H = 96, pad = 16;
+        var pts = vals.map(function (v, i) {
+          var x = pad + (i / Math.max(1, vals.length - 1)) * (W - pad * 2);
+          var y = H - 14 - ((v / maxV) * (H - 30));
+          return { x: x, y: y, v: v, d: dias[i] };
+        });
+        var lineD = pts.map(function (p, i) { return (i ? 'L' : 'M') + p.x.toFixed(1) + ' ' + p.y.toFixed(1); }).join(' ');
+        var areaD = lineD + ' L' + pts[pts.length - 1].x.toFixed(1) + ' ' + (H - 10) + ' L' + pts[0].x.toFixed(1) + ' ' + (H - 10) + ' Z';
+        var promY = (H - 14 - ((promV / maxV) * (H - 30))).toFixed(1);
+        var maxIdx = vals.indexOf(maxV);
+        var peak = pts[maxIdx];
+
+        var chart = document.createElement('div');
+        chart.className = 'v10-chart-card';
+        chart.innerHTML =
+          '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px">' +
+            '<div style="font-size:12.5px;font-weight:700;color:var(--text)">Consumo diario real vs promedio (' + dias.length + ' días)</div>' +
+            '<div style="font-size:11px;color:var(--text3)">Promedio: <b>' + Math.round(promV) + ' L/día</b> · Pico: <b style="color:var(--red)">' + peak.d.slice(5) + ' (' + Math.round(peak.v) + ' L)</b></div>' +
+          '</div>' +
+          '<svg width="100%" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none">' +
+            '<line x1="' + pad + '" y1="' + promY + '" x2="' + (W - pad) + '" y2="' + promY + '" stroke="var(--text3)" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.6"/>' +
+            '<path d="' + areaD + '" fill="var(--green)" opacity="0.10"/>' +
+            '<path d="' + lineD + '" fill="none" stroke="var(--green)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+            '<circle cx="' + peak.x.toFixed(1) + '" cy="' + peak.y.toFixed(1) + '" r="4.5" fill="#DC2626" stroke="var(--card)" stroke-width="2"/>' +
+          '</svg>';
+
+        // Insertar justo después de los 3 KPIs (.g3)
+        var g3 = cont.querySelector('.g3');
+        if (g3 && g3.nextSibling) cont.insertBefore(chart, g3.nextSibling);
+      }
+
+      // 3) Filas clickeables en Radar de eficiencia → abren Expediente en Vivo por Unidad
+      var radarTable = null;
+      cont.querySelectorAll('.card table').forEach(function (tb) {
+        var h0 = tb.querySelector('th');
+        if (h0 && /unidad/i.test(h0.textContent || '')) radarTable = tb;
+      });
+      if (radarTable) {
+        radarTable.querySelectorAll('tbody tr').forEach(function (tr) {
+          var td0 = tr.children[0];
+          var tdKm = tr.children[1];
+          if (!td0) return;
+          var txtU = (td0.textContent || '').trim();
+          var camKey = Object.keys(porCam).find(function (k) { return txtU.indexOf(k) >= 0; });
+          if (tdKm && rendFlota > 0) {
+            var kmVal = parseFloat((tdKm.textContent || '').replace(',', '.'));
+            if (!isNaN(kmVal) && kmVal > 0 && !tdKm.querySelector('.v10-mini-bar')) {
+              var pct = Math.min(100, Math.round((kmVal / (rendFlota * 1.35)) * 100));
+              var bCol = kmVal < rendFlota * 0.75 ? '#DC2626' : kmVal < rendFlota * 0.92 ? '#F59E0B' : '#10B981';
+              tdKm.innerHTML = '<span class="v10-mini-bar"><span class="v10-mini-fill" style="width:' + pct + '%;background:' + bCol + '"></span></span>' + tdKm.innerHTML;
+            }
+          }
+          if (camKey) {
+            tr.style.cursor = 'pointer';
+            tr.title = 'Clic para abrir expediente en vivo de ' + camKey;
+            tr.addEventListener('click', function () { _openUnitDrawer(camKey, porCam[camKey], anoms, fallasArr, costoL); });
+          }
+        });
+      }
+    } finally {
+      _audBusy = false;
+    }
+  }
+
+  var _drawerBackdrop = null;
+  function _openUnitDrawer(cam, info, anoms, fallasArr, costoL) {
+    if (!_drawerBackdrop) {
+      _drawerBackdrop = document.createElement('div');
+      _drawerBackdrop.className = 'v10-drawer-backdrop';
+      _drawerBackdrop.id = 'v10-drawer-backdrop';
+      _drawerBackdrop.addEventListener('click', function (e) {
+        if (e.target === _drawerBackdrop) _drawerBackdrop.classList.remove('open');
+      });
+      document.body.appendChild(_drawerBackdrop);
+    }
+    var uAnoms = (anoms || []).filter(function (a) { return a.cam === cam; });
+    var uFallas = (fallasArr || []).filter(function (f) { return f && f.cam === cam; });
+    var rend = (info && info.cons > 0 && info.km > 0) ? (info.km / info.cons).toFixed(2).replace('.', ',') : '—';
+    var litF = uAnoms.reduce(function (s, a) { return s + ((a.litros != null && a.litros < 0) ? Math.abs(a.litros) : 0); }, 0);
+    var usdF = costoL > 0 ? (litF * costoL) : 0;
+    var jor = (info && info.jornadas ? info.jornadas : []).slice().sort(function (a, b) { return String(b.fecha || '').localeCompare(String(a.fecha || '')); }).slice(0, 8);
+
+    _drawerBackdrop.innerHTML =
+      '<aside class="v10-drawer">' +
+        '<div class="v10-drawer-head">' +
+          '<div>' +
+            '<div style="font-family:var(--f-disp);font-size:17px;font-weight:800;color:var(--text)">' + _esc(cam) + (litF > 0 ? ' <span style="font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(220,38,38,.14);color:var(--red);font-weight:700">+$' + usdF.toFixed(2).replace('.', ',') + ' desvío</span>' : '') + '</div>' +
+            '<div style="font-size:11.5px;color:var(--text3);margin-top:2px">' + (info ? info.n : 0) + ' jornadas en el período · Rendimiento: <b>' + rend + ' km/L</b></div>' +
+          '</div>' +
+          '<button type="button" id="v10-drawer-close" class="btn btn-s btn-xs">✕</button>' +
+        '</div>' +
+        '<div class="v10-drawer-body">' +
+          '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' +
+            '<div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:9px 10px"><div style="font-size:10px;color:var(--text3);font-weight:700">CONSUMO</div><div style="font-size:15px;font-weight:800;margin-top:2px">' + Math.round(info ? info.cons : 0) + ' L</div></div>' +
+            '<div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:9px 10px"><div style="font-size:10px;color:var(--text3);font-weight:700">RECORRIDO</div><div style="font-size:15px;font-weight:800;margin-top:2px">' + Math.round(info ? info.km : 0) + ' km</div></div>' +
+            '<div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:9px 10px"><div style="font-size:10px;color:var(--text3);font-weight:700">DESVÍO</div><div style="font-size:15px;font-weight:800;margin-top:2px;color:' + (litF > 0 ? 'var(--red)' : 'var(--green2)') + '">' + (litF > 0 ? '+' + Math.round(litF) + ' L' : '0 L') + '</div></div>' +
+          '</div>' +
+          (uFallas.length ? '<div style="background:rgba(245,158,11,.12);border:1px solid rgba(245,158,11,.35);border-left:3.5px solid #D97706;border-radius:10px;padding:10px 12px"><div style="font-size:11.5px;font-weight:700;color:var(--amber);margin-bottom:2px">Cruce automático con Taller (' + uFallas.length + ' falla abierta)</div><div style="font-size:11.5px;color:var(--text2);line-height:1.4">' + _esc(uFallas.map(function (f) { return f.label || f.descripcion || f.item_norm || 'Falla reportada'; }).join(' · ')) + '. Verificar antes de sancionar al chofer.</div></div>' : '') +
+          '<div style="font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.05em">Últimas jornadas de ' + _esc(cam) + '</div>' +
+          '<div class="v10-tl">' +
+            (jor.length ? jor.map(function (j) {
+              var bad = uAnoms.some(function (a) { return a.fecha === j.fecha; });
+              return '<div class="v10-tl-item' + (bad ? ' bad' : '') + '">' +
+                '<div style="display:flex;justify-content:space-between;font-size:12px;font-weight:700"><span>' + _esc(j.fecha || '—') + ' · ' + _esc(j.chofer || 'Sin chofer') + '</span><span>' + (j.consumo != null ? Math.round(j.consumo) + ' L' : '—') + '</span></div>' +
+                '<div style="font-size:11px;color:var(--text3);margin-top:1px">Salida ' + (j.salida != null ? Math.round(j.salida) + ' L' : '—') + ' → Llegada ' + (j.llegada != null ? Math.round(j.llegada) + ' L' : '—') + ' · ' + Math.round(j.km || 0) + ' km</div>' +
+              '</div>';
+            }).join('') : '<div style="font-size:12px;color:var(--text3)">Sin jornadas detalladas</div>') +
+          '</div>' +
+        '</div>' +
+        '<div class="v10-drawer-foot">' +
+          '<button type="button" id="v10-dr-hist" class="btn btn-g btn-sm" style="flex:1">Ver Histórico Operativo</button>' +
+          '<button type="button" id="v10-dr-gps" class="btn btn-s btn-sm">Mapa GPS</button>' +
+        '</div>' +
+      '</aside>';
+
+    _drawerBackdrop.classList.add('open');
+    var bClose = document.getElementById('v10-drawer-close');
+    if (bClose) bClose.addEventListener('click', function () { _drawerBackdrop.classList.remove('open'); });
+    var bHist = document.getElementById('v10-dr-hist');
+    if (bHist) bHist.addEventListener('click', function () {
+      _drawerBackdrop.classList.remove('open');
+      if (typeof window.sp === 'function') window.sp('operativo');
+      setTimeout(function () { if (typeof window.operVerHistoricoCam === 'function') window.operVerHistoricoCam(cam); }, 250);
+    });
+    var bGps = document.getElementById('v10-dr-gps');
+    if (bGps) bGps.addEventListener('click', function () { window.location.href = 'mapa.html'; });
+  }
+
   // ── BUSCADOR GLOBAL Ctrl+K (lee SOLO los #mi-* vivos en el DOM — Trap #14) ──
-  var _cmdBackdrop = null;
-  var _cmdInput = null;
-  var _cmdList = null;
-  var _cmdItems = [];
-  var _cmdSel = 0;
+  var _cmdBackdrop = null, _cmdInput = null, _cmdList = null, _cmdItems = [], _cmdSel = 0;
 
   function _ensureCmdModal() {
     if (_cmdBackdrop) return;
@@ -200,10 +461,7 @@
     document.body.appendChild(_cmdBackdrop);
     _cmdInput = document.getElementById('v10-cmd-input');
     _cmdList = document.getElementById('v10-cmd-list');
-
-    _cmdBackdrop.addEventListener('click', function (e) {
-      if (e.target === _cmdBackdrop) _closeCmd();
-    });
+    _cmdBackdrop.addEventListener('click', function (e) { if (e.target === _cmdBackdrop) _closeCmd(); });
     _cmdInput.addEventListener('input', _renderCmd);
     _cmdInput.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { _closeCmd(); return; }
@@ -218,8 +476,7 @@
     document.querySelectorAll('#nav-menu .menu-item[id^="mi-"]').forEach(function (el) {
       if (el.id === 'mi-cerrar-sesion' || el.id === 'mi-seguridad-2fa') return;
       if (getComputedStyle(el).display === 'none') return;
-      var label = _stripLeadingEmoji(el.textContent);
-      pool.push({ label: label, tag: 'Módulo', run: function () { el.click(); } });
+      pool.push({ label: _stripLeadingEmoji(el.textContent), tag: 'Módulo', run: function () { el.click(); } });
     });
     if (document.getElementById('mi-combustible') && typeof window.sp === 'function') {
       pool.push({ label: 'Auditoría de Combustible', tag: 'Combustible', run: function () { window.sp('aud-combustible'); } });
@@ -231,9 +488,7 @@
           tag: 'Unidad',
           run: function () {
             if (typeof window.sp === 'function') window.sp('operativo');
-            setTimeout(function () {
-              if (typeof window.operVerHistoricoCam === 'function') window.operVerHistoricoCam(cam);
-            }, 250);
+            setTimeout(function () { if (typeof window.operVerHistoricoCam === 'function') window.operVerHistoricoCam(cam); }, 250);
           }
         });
       });
@@ -254,7 +509,7 @@
     _cmdItems.forEach(function (item, idx) {
       var row = document.createElement('div');
       row.className = 'v10-cmd-item' + (idx === 0 ? ' sel' : '');
-      row.innerHTML = '<span>' + item.label.replace(/</g, '&lt;') + '</span><span class="v10-cmd-tag">' + item.tag + '</span>';
+      row.innerHTML = '<span>' + _esc(item.label) + '</span><span class="v10-cmd-tag">' + _esc(item.tag) + '</span>';
       row.addEventListener('click', function () { item.run(); _closeCmd(); });
       _cmdList.appendChild(row);
     });
@@ -262,9 +517,7 @@
 
   function _paintSel() {
     if (!_cmdList) return;
-    Array.prototype.forEach.call(_cmdList.children, function (el, i) {
-      el.classList.toggle('sel', i === _cmdSel);
-    });
+    Array.prototype.forEach.call(_cmdList.children, function (el, i) { el.classList.toggle('sel', i === _cmdSel); });
   }
 
   function _openCmd() {
@@ -285,22 +538,35 @@
       e.preventDefault();
       if (_cmdBackdrop && _cmdBackdrop.classList.contains('open')) _closeCmd();
       else _openCmd();
+    } else if (e.key === 'Escape' && _drawerBackdrop && _drawerBackdrop.classList.contains('open')) {
+      _drawerBackdrop.classList.remove('open');
     }
   });
 
   function _boot() {
     _enhanceTopbar();
     _syncAuthState();
-    var lo = document.getElementById('login-overlay');
-    if (lo && typeof MutationObserver !== 'undefined') {
-      new MutationObserver(_syncAuthState).observe(lo, { attributes: true, attributeFilter: ['style', 'class'] });
+
+    if (typeof MutationObserver !== 'undefined') {
+      var lo = document.getElementById('login-overlay');
+      if (lo) new MutationObserver(_syncAuthState).observe(lo, { attributes: true, attributeFilter: ['style', 'class'] });
+
+      ['nav-logo-img', 'dash-logo'].forEach(function (id) {
+        var im = document.getElementById(id);
+        if (im) new MutationObserver(_syncBrandLogo).observe(im, { attributes: true, attributeFilter: ['src'] });
+      });
+
+      var acBody = document.getElementById('ac-cuerpo');
+      if (acBody) new MutationObserver(_enhanceAuditoriaUltra).observe(acBody, { childList: true });
     }
-    // Refrescar saldos de tanques y BCV suavemente cuando app.js los cargue
+
     setInterval(function () {
       if (!document.body.classList.contains('v10-auth')) return;
+      _syncBrandLogo();
+      _syncSideUser();
       _syncSideTanks();
       _syncBcvPill();
-    }, 3000);
+    }, 2500);
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', _boot);
