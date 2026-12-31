@@ -2238,7 +2238,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
 <div id="p-combustible" class="page">
   <div id="subnav-combustible"></div>
   <!-- Barra condicional: solo aparece cuando hay surtidas/trasvases/devoluciones pendientes de validar -->
-  <div id="comb-pend-bar" style="display:none;margin-bottom:10px;padding:9px 14px;border-radius:10px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.55);display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+  <div id="comb-pend-bar" style="display:none;margin-bottom:10px;padding:9px 14px;border-radius:10px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.55);align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
     <div style="font-size:12px;font-weight:700;color:var(--amber)" id="comb-pend-txt">🔔 Movimientos pendientes por validar</div>
     <button type="button" class="btn btn-y btn-xs" onclick="sp('validar-combustible')">✅ Revisar y validar ahora</button>
   </div>
@@ -3681,7 +3681,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261231-comb-gerencial"></script>
+<script src="app.js?v=20261231-1044"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">
@@ -4057,7 +4057,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     </div>
 
     <!-- SECCIÓN 2: RUTAS IMAU + CUMPLIMIENTO HISTÓRICO -->
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;margin-bottom:16px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-bottom:16px">
       <!-- Columna Rutas Hoy -->
       <div class="card" style="margin-bottom:0;padding:16px 20px">
         <div class="sh" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
@@ -4086,7 +4086,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     </div>
 
     <!-- SECCIÓN 3: COMBUSTIBLE DE PATIO (SALIDAS/TRASLADOS) + SURTIDAS DEL DÍA -->
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;margin-bottom:16px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-bottom:16px">
       <!-- Columna Herramientas de Tanque de Patio (compactada: saldo en vivo + formulario bajo 1 clic) -->
       <div class="card" style="margin-bottom:0;padding:16px 20px">
         <div class="sh" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">

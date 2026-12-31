@@ -5605,7 +5605,8 @@ function _acRender(){
     var lpv=lpvPorCam[u]||null;
     var pSem=peorSemPorCam[u]||null;
     var nAn=activas.filter(function(a){return a.cam===u&&_acGrupoDe(a.cod)==='plata';}).length;
-    var enTaller=(typeof KM_DATA!=='undefined'&&KM_DATA&&KM_DATA[u]&&KM_DATA[u].estado==='taller')||(fallasPorCam[u]>0);
+    var _estU=(typeof _estadoCamReal==='function')?_estadoCamReal(u):((typeof KM_DATA!=='undefined'&&KM_DATA&&KM_DATA[u])?KM_DATA[u].estado:'');
+    var enTaller=(_estU==='taller')||(fallasPorCam[u]>0);
     var fuera=false, prio=0, senal='Normal', colS='var(--green2)';
     if(lpv && lpv.confirmado){
       fuera=true; prio=3;
@@ -5647,7 +5648,9 @@ function _acRender(){
     var filasCh=Object.keys(porCh).map(function(k){
       var c=porCh[k], r=(c.cons>0&&c.km>0)?(c.km/c.cons):null;
       var camsLst=Object.keys(c.cams).sort().join(', ');
-      var bajo=(r!=null&&r<1.45), alertCh=(r!=null&&r<1.65);
+      var umbRojo=(rendFlota!=null&&rendFlota>0)?(rendFlota*0.75):1.45;
+      var umbAmb=(rendFlota!=null&&rendFlota>0)?(rendFlota*0.88):1.65;
+      var bajo=(r!=null&&r<umbRojo), alertCh=(r!=null&&r<umbAmb);
       return { ch:c.ch, dias:c.dias, km:c.km, cons:c.cons, rend:r, cams:camsLst, bajo:bajo, alertCh:alertCh };
     }).sort(function(a,b){
       if(a.rend==null&&b.rend==null) return a.ch.localeCompare(b.ch);
@@ -17920,16 +17923,19 @@ function renderDesgloseTanquesGalpon(res){
 async function cargarSaldosTanquesGalpon(avisar){
   if(!(DB_READY && supabase)) return null;
   try{
+    var hace60Tq = new Date(Date.now() - 60*86400000).toISOString().slice(0,10);
     var resArr = await Promise.all([
       supabase.from('devoluciones_tanque').select('id,fecha,cam,tanque,litros,validado_estado').limit(1000),
       supabase.from('surtidas').select('id,fecha,cam,tanque,litros,validado_estado,anulada').in('tanque',['galpon_1','galpon_2','tanque-galpon-1','tanque-galpon-2']).limit(1000),
       supabase.from('salidas_tanque').select('id,fecha,tanque,destino,litros,validado_estado').limit(1000),
-      supabase.from('trasvases_tanque').select('id,fecha,tanque_origen,tanque_destino,litros,nota,registrado_por,validado_estado').order('fecha',{ascending:false}).limit(1000)
+      supabase.from('trasvases_tanque').select('id,fecha,tanque_origen,tanque_destino,litros,nota,registrado_por,validado_estado').order('fecha',{ascending:false}).limit(1000),
+      supabase.from('trasvases_unidad').select('id,fecha,validado_estado').gte('fecha', hace60Tq).limit(200)
     ]);
     var devs = (resArr[0] && resArr[0].data) || [];
     var surs = (resArr[1] && resArr[1].data) || [];
     var sals = (resArr[2] && resArr[2].data) || [];
     var t2ts = (resArr[3] && !resArr[3].error && resArr[3].data) ? resArr[3].data : [];
+    var u2us = (resArr[4] && !resArr[4].error && resArr[4].data) ? resArr[4].data : [];
     window.SALIDAS_TANQUE_CACHE = sals;
     window.TRASV_TANQUE_CACHE = t2ts;
     var caps = { galpon_1: 2198.61, galpon_2: 2198.61 };
@@ -17967,13 +17973,19 @@ async function cargarSaldosTanquesGalpon(avisar){
         '</div>';
       }
     }catch(_eOp){}
-    // Actualizar barra condicional de movimientos pendientes por validar en Combustible
+    // Actualizar barra condicional de movimientos pendientes por validar en Combustible (misma ventana 60d que Validar Combustible)
     try{
       var nPend=0;
-      devs.forEach(function(x){if(!x.validado_estado||x.validado_estado==='pendiente')nPend++;});
-      surs.forEach(function(x){if(!x.anulada&&(!x.validado_estado||x.validado_estado==='pendiente'))nPend++;});
-      sals.forEach(function(x){if(!x.validado_estado||x.validado_estado==='pendiente')nPend++;});
-      t2ts.forEach(function(x){if(!x.validado_estado||x.validado_estado==='pendiente')nPend++;});
+      var _esPend60=function(x){
+        var f=String(x&&x.fecha||'').slice(0,10);
+        if(f && f<hace60Tq) return false;
+        return !x.validado_estado || x.validado_estado==='pendiente';
+      };
+      devs.forEach(function(x){if(_esPend60(x))nPend++;});
+      surs.forEach(function(x){if(!x.anulada && _esPend60(x))nPend++;});
+      sals.forEach(function(x){if(_esPend60(x))nPend++;});
+      t2ts.forEach(function(x){if(_esPend60(x))nPend++;});
+      u2us.forEach(function(x){if(_esPend60(x))nPend++;});
       var bar=document.getElementById('comb-pend-bar'), txt=document.getElementById('comb-pend-txt');
       if(bar){
         if(nPend>0){
