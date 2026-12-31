@@ -44429,6 +44429,7 @@ var PROVEEDOR_ALIAS = [
   { nombre:'ATLAS TRANSPORTE', re:/atlas/i },
   { nombre:'CODIZUCA',         re:/codizuca/i },
   { nombre:'FOUND PETROL',     re:/found\s*o?\s*petrol/i },
+  { nombre:'VAS ZULIANA',      re:/vas\s*zuliana/i },
   { nombre:'SERVICAR',         re:/servicar/i },
   { nombre:'E/S EL PALOTAL',   re:/palotal/i },
   { nombre:'TUMACA',           re:/tumaca/i },
