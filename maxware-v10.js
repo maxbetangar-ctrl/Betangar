@@ -543,6 +543,38 @@
     }
   });
 
+  // ── FASE 3: BANDEJA COLAPSABLE DE ALERTAS EN DASHBOARD GENERAL ──
+  var _alBusy = false;
+  function _compactDashAlerts() {
+    var box = document.getElementById('dash-alertas');
+    if (!box || _alBusy) return;
+    if (box.querySelector('.v10-alert-tray')) return;
+    var items = Array.prototype.slice.call(box.children).filter(function (el) {
+      return el && el.nodeType === 1 && getComputedStyle(el).display !== 'none' && (el.textContent || '').trim().length > 0;
+    });
+    if (items.length < 2) return;
+    _alBusy = true;
+    try {
+      var firstPreview = (items[0].textContent || '').replace(/\s+/g, ' ').trim();
+      if (firstPreview.length > 92) firstPreview = firstPreview.slice(0, 90) + '…';
+      var det = document.createElement('details');
+      det.className = 'v10-alert-tray';
+      var sum = document.createElement('summary');
+      sum.innerHTML =
+        '<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>' + items.length + ' alertas activas</b> · <span style="font-weight:500;opacity:.9">' + _esc(firstPreview) + '</span></span>' +
+        '<span style="font-size:11px;white-space:nowrap;opacity:.85">Ver todas (' + items.length + ') ▾</span>';
+      var body = document.createElement('div');
+      body.className = 'v10-alert-tray-body';
+      items.forEach(function (el) { body.appendChild(el); });
+      det.appendChild(sum);
+      det.appendChild(body);
+      box.innerHTML = '';
+      box.appendChild(det);
+    } finally {
+      _alBusy = false;
+    }
+  }
+
   function _boot() {
     _enhanceTopbar();
     _syncAuthState();
@@ -558,7 +590,11 @@
 
       var acBody = document.getElementById('ac-cuerpo');
       if (acBody) new MutationObserver(_enhanceAuditoriaUltra).observe(acBody, { childList: true });
+
+      var dashAl = document.getElementById('dash-alertas');
+      if (dashAl) new MutationObserver(_compactDashAlerts).observe(dashAl, { childList: true });
     }
+    _compactDashAlerts();
 
     setInterval(function () {
       if (!document.body.classList.contains('v10-auth')) return;

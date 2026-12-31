@@ -426,6 +426,101 @@ html[data-ui="v10"] .v10-side-urole {
   background: #DC2626;
 }
 
+/* ── FASE 3: DASHBOARD GENERAL, COMBUSTIBLE Y DASHBOARD OPERATIVO v10 ── */
+/* Dashboard General: grid de 6 KPIs adaptable con sidebar (evita compresión en 1280px) */
+html[data-ui="v10"] #p-dashboard .g6 {
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+  gap: 12px;
+}
+html[data-ui="v10"] #p-dashboard .stat {
+  padding: 14px 16px;
+  border-top-width: 3px;
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+html[data-ui="v10"] #p-dashboard .stat:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+}
+html[data-ui="v10"] #p-dashboard .stat-val {
+  font-size: 21px !important;
+  font-weight: 800;
+  margin-top: 2px;
+}
+html[data-ui="v10"] #tasas-widget {
+  background: var(--card) !important;
+  border: 1px solid var(--border) !important;
+  border-radius: 10px !important;
+  padding: 7px 12px !important;
+  box-shadow: var(--v10-shadow);
+}
+
+/* Bandeja colapsable de alertas en Dashboard General */
+.v10-alert-tray {
+  background: rgba(220, 38, 38, 0.07);
+  border: 1px solid rgba(220, 38, 38, 0.25);
+  border-left: 3.5px solid #DC2626;
+  border-radius: 11px;
+  padding: 9px 14px;
+  margin-bottom: 10px;
+}
+html[data-ui="v10"][data-theme="light"] .v10-alert-tray {
+  background: #FEF2F2;
+  border-color: #FECACA;
+}
+.v10-alert-tray > summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--red);
+  user-select: none;
+}
+.v10-alert-tray > summary::-webkit-details-marker { display: none; }
+.v10-alert-tray-body {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* Combustible: barra de tanque refinada y acordeones limpios */
+html[data-ui="v10"] #p-combustible .tank-viz {
+  height: 54px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg3);
+}
+html[data-ui="v10"] #p-combustible details.card {
+  transition: border-color .15s ease;
+}
+html[data-ui="v10"] #p-combustible details.card:hover {
+  border-color: var(--border2);
+}
+html[data-ui="v10"] #p-combustible details.card[open] {
+  border-color: rgba(16, 185, 129, 0.45);
+}
+
+/* Dashboard Operativo: tarjetas de unidades y KPIs con acabado limpio */
+html[data-ui="v10"] #sec-operativo .card {
+  border-radius: 13px;
+}
+html[data-ui="v10"] #sec-operativo details.card:hover {
+  border-color: var(--border2);
+}
+html[data-ui="v10"] #oper-flota-grid > div {
+  border-radius: 12px !important;
+  transition: transform .15s ease, border-color .15s ease, box-shadow .15s ease;
+}
+html[data-ui="v10"] #oper-flota-grid > div:hover {
+  transform: translateY(-1px);
+  border-color: var(--border2) !important;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
+}
+
 /* Estilo unificado del sidebar (tanto fijo en desktop como drawer en móvil) */
 html[data-ui="v10"] #nav-menu > div {
   background: var(--v10-side-bg) !important;
