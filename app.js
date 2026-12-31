@@ -10306,25 +10306,25 @@ async function renderChecklistAnomalias(){
       }catch(e){}
       // Una falla que lleva días abierta es peor que una de hoy → se marca.
       var alerta=dias>=3?'<span style="color:#ef4444;font-weight:700"> · '+dias+' días abierta</span>':(dias>0?' · hace '+dias+' día'+(dias>1?'s':''):' · hoy');
-      return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-bottom:1px dashed var(--border)">'+
+      return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:5px 0;border-top:1px dashed var(--border)">'+
         '<div style="flex:1;min-width:0">'+
-          '<div style="font-size:12px;color:'+(a.critico?'#ef4444':'#f59e0b')+';font-weight:700">'+(a.critico?'🔴 ':'🟡 ')+String(a.label||'').replace(/</g,'&lt;')+'</div>'+
-          (a.detalle?'<div style="font-size:10px;color:var(--text2)">📝 '+String(a.detalle).replace(/</g,'&lt;')+'</div>':'')+
-          '<div style="font-size:9px;color:var(--text3)">'+(a.reportado_por?String(a.reportado_por).replace(/</g,'&lt;')+' ':'')+alerta+'</div>'+
+          '<div style="font-size:11.5px;color:'+(a.critico?'#ef4444':'#f59e0b')+';font-weight:700">'+(a.critico?'🔴 ':'🟡 ')+String(a.label||'').replace(/</g,'&lt;')+'</div>'+
+          (a.detalle?'<div style="font-size:10.5px;color:var(--text2);line-height:1.3;margin-top:1px">📝 '+String(a.detalle).replace(/</g,'&lt;')+'</div>':'')+
+          '<div style="font-size:9.5px;color:var(--text3);margin-top:1px">'+(a.reportado_por?String(a.reportado_por).replace(/</g,'&lt;')+' ':'')+alerta+'</div>'+
         '</div>'+
-        // ⛔ EL PEDIDO SALE DE DONDE APARECIÓ LA FALLA. Si hay que ir a buscar el
-        //    módulo y copiar el número de la unidad, el circuito formal se esquiva
-        //    por WhatsApp — y ahí se pierde entero. Un toque, y el requisitorio ya
-        //    viene con la unidad, la falla y el detalle puestos.
-        (a.req_id?'<span style="font-size:10px;color:#22c55e;white-space:nowrap">📋 ya pedido</span>':'<button class="btn btn-sm" style="font-size:10px;padding:5px 9px;white-space:nowrap" onclick="reqDesdeAnomalia(\''+a.id+'\')">📋 Pedir repuesto</button>')+
-        (puedeCerrar?'<button class="btn btn-g btn-sm" style="font-size:10px;padding:5px 9px;white-space:nowrap" onclick="anomResolver(\''+a.id+'\')">✅ Resuelta</button>':'')+
+        '<div style="display:flex;gap:4px;flex-shrink:0;align-items:center">'+
+          // ⛔ EL PEDIDO SALE DE DONDE APARECIÓ LA FALLA.
+          (a.req_id?'<span style="font-size:10px;color:#22c55e;white-space:nowrap">📋 ya pedido</span>':'<button class="btn btn-s btn-xs" style="font-size:10px;padding:4px 8px;white-space:nowrap" onclick="reqDesdeAnomalia(\''+a.id+'\')">📋 Pedir</button>')+
+          (puedeCerrar?'<button class="btn btn-g btn-xs" style="font-size:10px;padding:4px 8px;white-space:nowrap" onclick="anomResolver(\''+a.id+'\')">✅ Resuelta</button>':'')+
+        '</div>'+
       '</div>';
     }).join('');
-    return '<div style="padding:7px 0;border-bottom:1px solid var(--border)">'+
-      '<div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:12px">'+cam+(crit?' <span style="color:#ef4444;font-size:9px">CRÍTICO</span>':'')+'</b>'+
-      '<span style="font-size:9px;color:var(--text3)">'+lista.length+' pendiente(s)</span></div>'+items+'</div>';
+    return '<div style="padding:8px 10px;background:var(--bg3);border:1px solid var(--border);border-left:3px solid '+(crit?'#ef4444':'#f59e0b')+';border-radius:9px">'+
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px"><b style="font-size:12px">'+cam+(crit?' <span style="color:#ef4444;font-size:9px;font-weight:800">CRÍTICO</span>':'')+'</b>'+
+      '<span style="font-size:9.5px;color:var(--text3)">'+lista.length+' pendiente(s)</span></div>'+items+'</div>';
   });
-  var html='<div style="font-size:10px;color:var(--text3);margin-bottom:4px">'+ANOM_ABIERTAS.length+' falla(s) pendiente(s) en '+Object.keys(porCam).length+' unidad(es)'+(nCrit?' · <b style="color:#ef4444">'+nCrit+' crítica(s)</b>':'')+'</div>'+filas.join('');
+  var html='<div style="font-size:10.5px;color:var(--text3);margin-bottom:8px">'+ANOM_ABIERTAS.length+' falla(s) pendiente(s) en '+Object.keys(porCam).length+' unidad(es)'+(nCrit?' · <b style="color:#ef4444">'+nCrit+' crítica(s)</b>':'')+'</div>'+
+    '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:8px">'+filas.join('')+'</div>';
   targets.forEach(function(el){el.innerHTML=html;});
   // Las abiertas y las reparadas salen de la MISMA tabla: cerrar una falla la saca
   // de esta lista y la mete en la otra. Pintar solo una deja la pantalla

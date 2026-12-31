@@ -486,10 +486,15 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     </div>
     <div id="av-lista" style="margin-top:10px"></div>
   </div>
-  <div class="g2" style="margin-bottom:10px">
-    <div class="card"><div class="sh" style="display:flex;justify-content:space-between;align-items:center"><div class="st">🚛 Estado de Flota</div><div style="font-size:10px;color:var(--text3)" id="flota-resumen"></div></div><div id="flota-status" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px"></div></div>
-    <div class="card"><div class="sh" style="display:flex;justify-content:space-between;align-items:center"><div class="st">📍 Rutas Hoy</div><div id="rutas-resumen" style="font-size:10px;color:var(--text3)"></div></div><div id="rutas-status" style="margin-top:8px"></div></div>
-    <div class="card" style="margin-bottom:10px">
+  <div class="card" style="margin-bottom:10px">
+    <div class="sh" style="display:flex;justify-content:space-between;align-items:center">
+      <div class="st">🚛 Estado de Flota</div>
+      <div style="font-size:10px;color:var(--text3)" id="flota-resumen"></div>
+    </div>
+    <div id="flota-status" style="margin-top:8px"></div>
+  </div>
+  <div class="g2" style="margin-bottom:10px;align-items:start">
+    <div class="card" style="margin-bottom:0">
       <div class="sh" style="display:flex;justify-content:space-between;align-items:center">
         <div class="st">🔧 KM / Servicio por Unidad</div>
         <button onclick="sp('km')" class="btn btn-s btn-sm" style="font-size:10px">Ver todo</button>
@@ -498,7 +503,13 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
         <div style="color:var(--text3);font-size:12px">Cargando...</div>
       </div>
     </div>
-    <!-- (quitado del dashboard: el Top 5 de choferes vive en el módulo Análisis/Ranking) -->
+    <div class="card" style="margin-bottom:0">
+      <div class="sh" style="display:flex;justify-content:space-between;align-items:center">
+        <div class="st">📍 Rutas Hoy</div>
+        <div id="rutas-resumen" style="font-size:10px;color:var(--text3)"></div>
+      </div>
+      <div id="rutas-status" style="margin-top:8px"></div>
+    </div>
   </div>
   <div class="g2">
     <div class="card"><div class="sh"><div class="st">🎯 Metas Semanales</div><button class="btn btn-s btn-xs" onclick="sp('metas')">Ver todo</button></div><div id="dash-metas"></div></div>
@@ -3703,7 +3714,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261231-1226"></script>
+<script src="app.js?v=20261231-1236"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">
