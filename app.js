@@ -17564,6 +17564,7 @@ function _ccAbrirCxP(o,provId,provNom,costo){
     sv('cxp-monto',costo?String(costo):'');
     sv('cxp-desc','Compra orden '+o.id+(o.item?(': '+o.item):''));
     if(typeof calcCXP==='function')calcCXP();
+    var det=g('det-nueva-cxp'); if(det)det.open=true;
     var el=g('cxp-monto'); if(el&&el.scrollIntoView)el.scrollIntoView({behavior:'smooth',block:'center'});
     if(typeof mostrarToast==='function')mostrarToast('Deuda $ prellenada y enlazada a '+o.id+'. La factura/retención se carga aparte en Bs.','info');
   },120);
@@ -24276,6 +24277,7 @@ function facturarDeuda(id){
   var c=CXP.find(function(x){return String(x.id)===String(id);});
   switchProvTab('ret');
   setTimeout(function(){
+    var det=g('det-cargar-fac'); if(det)det.open=true;
     var sel=g('fac-prov'); if(!sel||!c)return;
     var pid=String(c.provId||c.prov_id||'');
     sv('fac-prov',pid);
@@ -26601,6 +26603,7 @@ function editarProv(id){
   sv('pv-edit-id',pv.id);
   togglePvContrib();   // sincroniza los ocultos legacy y muestra/oculta la fila de ISLR
   switchProvTab('lista');
+  var det=g('det-nuevo-prov'); if(det)det.open=true;
   try{var n=g('pv-nombre'); if(n&&n.scrollIntoView)n.scrollIntoView({behavior:'smooth',block:'center'});}catch(e){}
 }
 

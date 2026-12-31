@@ -800,11 +800,28 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       </div>
     </div>
 
-    <div class="g2" style="margin-bottom:12px">
-      <!-- FORMULARIO NUEVA CxP -->
-      <div class="card">
-        <div class="st" style="margin-bottom:12px">📋 Nueva Cuenta por Pagar</div>
+    <div class="g4" style="margin-bottom:10px">
+      <div class="stat r"><div class="stat-lbl">Por Pagar</div><div class="stat-val" style="font-size:16px;color:var(--red)" id="cxp-stat-pend">$0</div><div class="stat-sub" id="cxp-cnt-pend">0 facturas</div></div>
+      <div class="stat y"><div class="stat-lbl">Vencidas</div><div class="stat-val" style="font-size:16px;color:var(--yellow)" id="cxp-stat-venc">$0</div><div class="stat-sub" id="cxp-cnt-venc">0 facturas</div></div>
+      <div class="stat" style="border-top:3px solid var(--blue)"><div class="stat-lbl">Ret. IVA Mes (Bs)</div><div class="stat-val" style="font-size:14px;color:var(--blue)" id="cxp-kpi-iva">Bs 0</div></div>
+      <div class="stat" style="border-top:3px solid var(--teal)"><div class="stat-lbl">Ret. ISLR Mes (Bs)</div><div class="stat-val" style="font-size:14px;color:var(--teal)" id="cxp-kpi-islr">Bs 0</div></div>
+    </div>
 
+    <div class="g3" style="margin-bottom:12px">
+      <div class="card"><div class="st" style="margin-bottom:8px">💼 Deuda por proveedor</div><div id="cxp-por-prov" style="font-size:12px;color:var(--text3)">Sin deudas por pagar</div></div>
+      <div class="card"><div class="st" style="margin-bottom:8px">⏰ Próximas a Vencer</div><div id="cxp-proximas" style="font-size:12px;color:var(--text3)">Sin facturas pendientes</div></div>
+      <!-- Cuenta por pagar del SENIAT. Va APARTE y en BOLÍVARES a propósito: el resto de este
+           módulo está en dólares, y las retenciones se cierran, declaran y pagan en Bs. -->
+      <div class="card" style="border-color:rgba(239,68,68,.35)"><div class="st" style="margin-bottom:8px">🏛️ SENIAT — Retenciones por enterar (Bs)</div><div id="cxp-seniat" style="font-size:12px;color:var(--text3)">Sin retenciones pendientes</div></div>
+    </div>
+
+    <!-- FORMULARIO NUEVA CxP (colapsado por defecto para ver deudas e historial directo) -->
+    <details class="card" id="det-nueva-cxp" style="margin-bottom:12px">
+      <summary class="st" style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;user-select:none">
+        <span>📋 Nueva Cuenta por Pagar <span style="font-size:11px;font-weight:400;color:var(--text3)">(clic para registrar deuda en $)</span></span>
+        <span style="font-size:11px;color:var(--text3)">Abrir formulario ▾</span>
+      </summary>
+      <div style="margin-top:12px">
         <div style="font-size:11px;color:var(--text2);background:var(--bg3);border-radius:8px;padding:8px 10px;margin-bottom:10px">La deuda se lleva <b>en dólares</b> (base imponible). El IVA y las retenciones se cargan aparte, en la pestaña <b>Facturas y Retenciones (Bs)</b>, cuando llegue la factura.</div>
 
         <div class="fr2">
@@ -837,24 +854,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
 
         <button class="btn btn-g" style="width:100%" onclick="guardarCXP()">✔ Registrar deuda por pagar</button>
       </div>
-
-      <!-- PANEL DERECHO: Stats + Próximas a vencer -->
-      <div>
-        <div class="g2" style="margin-bottom:8px">
-          <div class="stat r"><div class="stat-lbl">Por Pagar</div><div class="stat-val" style="font-size:16px;color:var(--red)" id="cxp-stat-pend">$0</div><div class="stat-sub" id="cxp-cnt-pend">0 facturas</div></div>
-          <div class="stat y"><div class="stat-lbl">Vencidas</div><div class="stat-val" style="font-size:16px;color:var(--yellow)" id="cxp-stat-venc">$0</div><div class="stat-sub" id="cxp-cnt-venc">0 facturas</div></div>
-        </div>
-        <div class="g2" style="margin-bottom:8px">
-          <div class="stat" style="border-top:3px solid var(--blue)"><div class="stat-lbl">Ret. IVA Mes (Bs)</div><div class="stat-val" style="font-size:13px;color:var(--blue)" id="cxp-kpi-iva">Bs 0</div></div>
-          <div class="stat" style="border-top:3px solid var(--teal)"><div class="stat-lbl">Ret. ISLR Mes (Bs)</div><div class="stat-val" style="font-size:13px;color:var(--teal)" id="cxp-kpi-islr">Bs 0</div></div>
-        </div>
-        <div class="card" style="margin-bottom:8px"><div class="st" style="margin-bottom:8px">💼 Deuda por proveedor</div><div id="cxp-por-prov" style="font-size:12px;color:var(--text3)">Sin deudas por pagar</div></div>
-        <div class="card"><div class="st" style="margin-bottom:8px">⏰ Próximas a Vencer</div><div id="cxp-proximas" style="font-size:12px;color:var(--text3)">Sin facturas pendientes</div></div>
-        <!-- Cuenta por pagar del SENIAT. Va APARTE y en BOLÍVARES a propósito: el resto de este
-             módulo está en dólares, y las retenciones se cierran, declaran y pagan en Bs. -->
-        <div class="card" style="margin-top:8px;border-color:rgba(239,68,68,.35)"><div class="st" style="margin-bottom:8px">🏛️ SENIAT — Retenciones por enterar (Bs)</div><div id="cxp-seniat" style="font-size:12px;color:var(--text3)">Sin retenciones pendientes</div></div>
-      </div>
-    </div>
+    </details>
 
     <!-- TABLA HISTÓRICO CxP -->
     <div class="card">
@@ -889,9 +889,12 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     </div>
   </div>
   <div id="tab-prov-lista" style="display:none">
-    <div class="g2">
-      <div class="card">
-        <div class="st" style="margin-bottom:12px">Nuevo Proveedor</div>
+    <details class="card" id="det-nuevo-prov" style="margin-bottom:12px">
+      <summary class="st" style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;user-select:none">
+        <span>➕ Nuevo / Editar Proveedor <span style="font-size:11px;font-weight:400;color:var(--text3)">(clic para desplegar formulario)</span></span>
+        <span style="font-size:11px;color:var(--text3)">Abrir formulario ▾</span>
+      </summary>
+      <div style="margin-top:12px">
         <div class="fr2">
           <div class="fg"><label>Nombre / Razon Social</label><input class="fc" id="pv-nombre" placeholder="Empresa SA"></div>
           <div class="fg"><label>RIF <button class="btn btn-s btn-xs" onclick="abrirSENIAT()" style="margin-left:4px">SENIAT↗</button></label><input class="fc" id="pv-rif" placeholder="J-00000000-0"></div>
@@ -960,20 +963,23 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
         <input type="hidden" id="pv-edit-id">
         <button class="btn btn-g" style="width:100%" onclick="guardarProveedor()">Guardar Proveedor</button>
       </div>
-      <div class="card"><div class="st" style="margin-bottom:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">Proveedores Registrados
+    </details>
+    <div class="card"><div class="st" style="margin-bottom:10px;display:flex;gap:6px;align-items:center;flex-wrap:wrap">Proveedores Registrados
         <!-- Carga masiva: bajar la plantilla, llenarla y subirla. Se reconocen por
              RIF o nombre, así que subirla dos veces NO duplica.
              [[norma-todo-modulo-lleva-su-excel-y-su-carga-masiva]] -->
         <button class="btn btn-s btn-sm" style="margin-left:auto" onclick="descargarPlantillaProveedores()" title="Descargá el Excel, que lo llenen con RIF, cuentas y retenciones, y volvé a subirlo">⬇️ Plantilla Excel</button>
         <label class="btn btn-s btn-sm" style="cursor:pointer" title="Subí el Excel lleno. Los que ya existen se actualizan, no se duplican">📥 Importar Excel<input type="file" accept=".xlsx,.xlsm,.xls" style="display:none" onchange="importarProveedoresExcel(this)"></label>
       </div><div id="pv-lista-render"></div></div>
-    </div>
   </div>
   <div id="tab-prov-ret" style="display:none">
-    <div class="g2" style="margin-bottom:12px">
-      <!-- FORM: cargar factura (Bs) contra una deuda -->
-      <div class="card">
-        <div class="st" style="margin-bottom:10px">🧾 Cargar factura (en Bolívares)</div>
+    <!-- FORM: cargar factura (Bs) contra una deuda (colapsado por defecto para que el Libro de Retenciones use todo el ancho) -->
+    <details class="card" id="det-cargar-fac" style="margin-bottom:12px">
+      <summary class="st" style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;user-select:none">
+        <span>🧾 Cargar factura (en Bolívares) <span style="font-size:11px;font-weight:400;color:var(--text3)">(clic para registrar factura y emitir retención)</span></span>
+        <span style="font-size:11px;color:var(--text3)">Abrir formulario ▾</span>
+      </summary>
+      <div style="margin-top:10px">
         <div style="font-size:11px;color:var(--text2);margin-bottom:10px">Una factura puede cubrir <b>varias órdenes</b> (el proveedor acumula y factura junto), y una orden puede entrar <b>completa o en parte</b>. Marcá las órdenes que te facturaron: <b>las que no marques siguen debiendo</b>.</div>
         <div class="fg"><label>Proveedor</label><select class="fc" id="fac-prov" onchange="renderFacDeudas()"><option value="">-- Seleccionar proveedor --</option></select></div>
         <div class="fg">
@@ -1066,8 +1072,9 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
         <button class="btn btn-g" style="width:100%" onclick="guardarFactura()">✔ Guardar factura</button>
         <div id="fac-post-ret" style="display:none;margin-top:8px"></div>
       </div>
-      <!-- RESUMEN del mes (Bs) -->
-      <div class="card">
+    </details>
+    <!-- RESUMEN del mes (Bs) -->
+    <div class="card" style="margin-bottom:12px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
           <div class="st">Libro de Retenciones (Bs)</div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -1089,7 +1096,6 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
           </div>
         </div>
         <div id="ret-resumen"></div>
-      </div>
     </div>
     <div class="tw"><table><thead><tr><th>Fecha</th><th>Proveedor</th><th>Factura</th><th>Órdenes</th><th>Concepto</th><th>Base Bs</th><th>IVA Bs</th><th>%Ret</th><th>Ret. IVA Bs</th><th>%ISLR</th><th>Ret. ISLR Bs</th><th>Neto Bs</th><th>Pago / Ref</th><th></th></tr></thead><tbody id="tb-ret"></tbody></table></div>
   </div>
@@ -1227,35 +1233,45 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     </div>
   </div>
   <div id="tab-doc-cams" style="display:none">
-    <div class="card" style="margin-bottom:10px">
-      <div class="st" style="margin-bottom:10px">Actualizar Documento de Camion</div>
-      <div class="fr3">
-        <div class="fg"><label>Camion</label><select class="fc" id="doc-cam-sel"><option value="">-- Seleccionar --</option></select></div>
-        <div class="fg"><label>Documento</label><select class="fc" id="doc-cam-tipo"><option value="seguro">Seguro del Camion</option><option value="circulacion">Carnet de Circulacion</option><option value="revision">Revision Tecnica INTT</option></select></div>
-        <div class="fg"><label>Fecha de Vencimiento</label><input type="date" class="fc" id="doc-cam-venc"></div>
+    <details class="card" style="margin-bottom:10px">
+      <summary class="st" style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;user-select:none">
+        <span>✏️ Actualizar Documento de Camión</span>
+        <span style="font-size:11px;color:var(--text3)">Abrir formulario ▾</span>
+      </summary>
+      <div style="margin-top:10px">
+        <div class="fr3">
+          <div class="fg"><label>Camion</label><select class="fc" id="doc-cam-sel"><option value="">-- Seleccionar --</option></select></div>
+          <div class="fg"><label>Documento</label><select class="fc" id="doc-cam-tipo"><option value="seguro">Seguro del Camion</option><option value="circulacion">Carnet de Circulacion</option><option value="revision">Revision Tecnica INTT</option></select></div>
+          <div class="fg"><label>Fecha de Vencimiento</label><input type="date" class="fc" id="doc-cam-venc"></div>
+        </div>
+        <div class="fr2">
+          <div class="fg"><label>N. Poliza o Documento</label><input class="fc" id="doc-cam-num" placeholder="Numero de poliza..."></div>
+          <div class="fg"><label>Aseguradora / Ente</label><input class="fc" id="doc-cam-ente" placeholder="Seguros Caracas, INTT..."></div>
+        </div>
+        <button class="btn btn-g btn-sm" onclick="guardarDocCam()">Guardar</button>
       </div>
-      <div class="fr2">
-        <div class="fg"><label>N. Poliza o Documento</label><input class="fc" id="doc-cam-num" placeholder="Numero de poliza..."></div>
-        <div class="fg"><label>Aseguradora / Ente</label><input class="fc" id="doc-cam-ente" placeholder="Seguros Caracas, INTT..."></div>
-      </div>
-      <button class="btn btn-g btn-sm" onclick="guardarDocCam()">Guardar</button>
-    </div>
+    </details>
     <div id="doc-cam-tabla"></div>
   </div>
   <div id="tab-doc-emps" style="display:none">
-    <div class="card" style="margin-bottom:10px">
-      <div class="st" style="margin-bottom:10px">Actualizar Documento de Empleado</div>
-      <div class="fr3">
-        <div class="fg"><label>Empleado</label><select class="fc" id="doc-emp-sel"><option value="">-- Seleccionar --</option></select></div>
-        <div class="fg"><label>Documento</label><select class="fc" id="doc-emp-tipo"><option value="cedula">Cedula de Identidad</option><option value="licencia">Licencia de Conducir</option><option value="medico">Certificado Medico</option></select></div>
-        <div class="fg"><label>Fecha de Vencimiento</label><input type="date" class="fc" id="doc-emp-venc"></div>
+    <details class="card" style="margin-bottom:10px">
+      <summary class="st" style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;user-select:none">
+        <span>✏️ Actualizar Documento de Empleado</span>
+        <span style="font-size:11px;color:var(--text3)">Abrir formulario ▾</span>
+      </summary>
+      <div style="margin-top:10px">
+        <div class="fr3">
+          <div class="fg"><label>Empleado</label><select class="fc" id="doc-emp-sel"><option value="">-- Seleccionar --</option></select></div>
+          <div class="fg"><label>Documento</label><select class="fc" id="doc-emp-tipo"><option value="cedula">Cedula de Identidad</option><option value="licencia">Licencia de Conducir</option><option value="medico">Certificado Medico</option></select></div>
+          <div class="fg"><label>Fecha de Vencimiento</label><input type="date" class="fc" id="doc-emp-venc"></div>
+        </div>
+        <div class="fr2">
+          <div class="fg"><label>N. Documento</label><input class="fc" id="doc-emp-num" placeholder="V-12345678 / 0000000"></div>
+          <div class="fg"><label>Grado Licencia</label><select class="fc" id="doc-emp-grado"><option value="">N/A</option><option value="3">3er Grado</option><option value="4">4to Grado</option><option value="5">5to Grado</option></select></div>
+        </div>
+        <button class="btn btn-g btn-sm" onclick="guardarDocEmp()">Guardar</button>
       </div>
-      <div class="fr2">
-        <div class="fg"><label>N. Documento</label><input class="fc" id="doc-emp-num" placeholder="V-12345678 / 0000000"></div>
-        <div class="fg"><label>Grado Licencia</label><select class="fc" id="doc-emp-grado"><option value="">N/A</option><option value="3">3er Grado</option><option value="4">4to Grado</option><option value="5">5to Grado</option></select></div>
-      </div>
-      <button class="btn btn-g btn-sm" onclick="guardarDocEmp()">Guardar</button>
-    </div>
+    </details>
     <div id="doc-emp-tabla"></div>
   </div>
 </div>
@@ -2144,109 +2160,131 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     <div style="min-width:0"><div class="sh" style="margin-bottom:6px"><div class="st">Personal IMAU <span style="font-size:10px;color:var(--text3);font-weight:400">(externo — cobra por escalon segun los viajes que hizo ESE DIA, en la unidad en que haya andado)</span></div><div style="font-size:11px;color:var(--purple)" id="nm-imau-total">-</div></div><div class="tw"><table><thead><tr><th>#</th><th>Nombre</th><th title="Donde anda casi siempre. Es solo el valor por defecto: el dia que se monte en otra, se declara en la lupa.">Unidad habitual</th><th title="Dias en que hizo 2 o mas viajes (los de 1 viaje o ninguno no pagan)">Dias pagos</th><th title="Resumen: P=dias pagados, ⏳=dias sin declarar la asistencia, A=dias que no fue, —=dias que no pagan, ↔=dias en OTRA unidad. La lupa abre el dia por dia y permite declarar unidad, viajes y asistencia.">Desglose</th><th>Total $</th></tr></thead><tbody id="tb-nom-imau"></tbody></table></div></div>
     <div style="min-width:0"><div class="sh" style="margin-bottom:6px"><div class="st">🏢 Nómina Fija — Administración, Supervisión, Taller y Vigilancia <span style="font-size:10px;color:var(--text3);font-weight:400">(editable en vivo — conectada a Empleados + préstamos y deducciones configurables)</span></div><div style="font-size:11px;color:var(--teal)" id="nm-adm-total">-</div></div><div class="tw"><table><thead><tr><th>#</th><th>Trabajador</th><th>Cargo</th><th>Mensual $</th><th>Base Período $</th><th>Descuentos / Débitos $</th><th>Total Neto $</th><th class="solo-ui"></th></tr></thead><tbody id="tb-nom-adm"></tbody></table></div></div>
   </div>
-  <!-- ACTIVIDADES ESPECIALES (planilla especial): pagos fuera de viajes, suman al total de la semana -->
-  <div class="card" style="margin-top:10px;border:1px solid var(--teal)">
-    <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:8px">
-      <div class="st">⭐ Actividades especiales (traslados, etc.)</div>
-      <button class="btn btn-g btn-sm" onclick="abrirPlanillaEspecial()">+ Planilla especial</button>
+  <!-- ACTIVIDADES ESPECIALES (colapsado por defecto para mantener limpia la vista semanal) -->
+  <details class="card" style="margin-top:10px;border:1px solid var(--teal)">
+    <summary class="sh" style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;user-select:none">
+      <span class="st">⭐ Actividades especiales (traslados, etc.)</span>
+      <span style="font-size:11px;color:var(--text3)">Ver / agregar ▾</span>
+    </summary>
+    <div style="margin-top:10px">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <button class="btn btn-g btn-sm" onclick="abrirPlanillaEspecial()">+ Planilla especial</button>
+      </div>
+      <div class="tw"><table><thead><tr><th>Fecha</th><th>Trabajador</th><th>Actividad</th><th>Detalle</th><th>Paga $</th><th></th></tr></thead><tbody id="nm-extras-tabla"></tbody></table></div>
+      <div style="font-size:10px;color:var(--text3);margin-top:6px">Estos pagos se SUMAN al total de la nómina del período y la auditoría los reconoce. Se registran con el botón "Planilla especial" (también disponible en Registro Diario).</div>
     </div>
-    <div class="tw"><table><thead><tr><th>Fecha</th><th>Trabajador</th><th>Actividad</th><th>Detalle</th><th>Paga $</th><th></th></tr></thead><tbody id="nm-extras-tabla"></tbody></table></div>
-    <div style="font-size:10px;color:var(--text3);margin-top:6px">Estos pagos se SUMAN al total de la nómina del período y la auditoría los reconoce. Se registran con el botón "Planilla especial" (también disponible en Registro Diario).</div>
-  </div>
-  <!-- COTEJO PLANILLA vs ASISTENCIA (anomalías RRHH) — pegado a Choferes/Ayudantes para auditar de inmediato -->
-  <div class="card" style="margin-top:10px;border:1px solid var(--amber)">
-    <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-      <div class="st">🕵️ Cotejo Planilla vs Asistencia (anomalías RRHH)</div>
-      <div style="display:flex;gap:6px;align-items:center">
+  </details>
+  <!-- COTEJO PLANILLA vs ASISTENCIA (anomalías RRHH) -->
+  <details class="card" style="margin-top:10px;border:1px solid var(--amber)">
+    <summary class="sh" style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;user-select:none">
+      <span class="st">🕵️ Cotejo Planilla vs Asistencia (anomalías RRHH)</span>
+      <span style="font-size:11px;color:var(--text3)">Abrir cotejo ▾</span>
+    </summary>
+    <div style="margin-top:10px">
+      <div style="display:flex;gap:8px;align-items:center;justify-content:flex-end;margin-bottom:8px;flex-wrap:wrap">
         <label style="font-size:11px;color:var(--text3)"><input type="checkbox" id="nm-anom-ver-resueltas" onchange="renderAnomaliasRRHH()"> ver resueltas</label>
         <button class="btn btn-s btn-sm" onclick="enviarResumenAnomaliasWA()">📲 WA a RRHH</button>
       </div>
+      <div style="font-size:11px;color:var(--text3);margin-bottom:8px">El viaje SIEMPRE se cuenta y se paga. Esto solo marca posibles inconsistencias (tiene viaje pero no asistió) para que RRHH valide (falso positivo) o rechace (confirmado).</div>
+      <details style="margin-bottom:10px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:6px 10px">
+        <summary style="cursor:pointer;font-size:11px;font-weight:700;color:var(--amber)">ℹ️ ¿Cómo corregir los errores? (leer)</summary>
+        <div style="font-size:11px;color:var(--text2);line-height:1.7;margin-top:6px">
+          <b>Regla de oro:</b> el <b>Excel manda</b>. Si corriges solo en la app pero el Excel sigue con el error, al volver a subir el Excel el error <b>regresa</b>. Los datos se corrigen <b>en el Excel</b>.<br>
+          <b style="color:var(--green2)">✅ "Nombre sin identificar"</b> → se arregla SOLO al importar (el sistema convierte el nombre corto al completo). No reescribas nombres a mano: solo verifica que la persona esté en la <b>Lista Maestra (PARAMETROS)</b> como <b>ACTIVO</b>.<br>
+          <b style="color:var(--red)">❌ Dato equivocado</b> (otra persona, viajes o fecha mal) → corrígelo <b>en el Excel</b>, dejando el <b>mismo número</b> de planilla, y vuelve a subir.<br>
+          <b style="color:var(--red)">No</b> cambies el número de una planilla, <b>no</b> borres filas y <b>no</b> muevas columnas en el Excel. Si una planilla se cargó por error, avisa para borrarla en la app.
+        </div>
+      </details>
+      <div id="nm-anom-kpis" class="g4" style="margin-bottom:10px"></div>
+      <div id="nm-anom-lista"></div>
+      <div id="nm-anom-nocasados" style="margin-top:10px"></div>
     </div>
-    <div style="font-size:11px;color:var(--text3);margin-bottom:8px">El viaje SIEMPRE se cuenta y se paga. Esto solo marca posibles inconsistencias (tiene viaje pero no asistió) para que RRHH valide (falso positivo) o rechace (confirmado).</div>
-    <details style="margin-bottom:10px;background:var(--bg3);border:1px solid var(--border);border-radius:6px;padding:6px 10px">
-      <summary style="cursor:pointer;font-size:11px;font-weight:700;color:var(--amber)">ℹ️ ¿Cómo corregir los errores? (leer)</summary>
-      <div style="font-size:11px;color:var(--text2);line-height:1.7;margin-top:6px">
-        <b>Regla de oro:</b> el <b>Excel manda</b>. Si corriges solo en la app pero el Excel sigue con el error, al volver a subir el Excel el error <b>regresa</b>. Los datos se corrigen <b>en el Excel</b>.<br>
-        <b style="color:var(--green2)">✅ "Nombre sin identificar"</b> → se arregla SOLO al importar (el sistema convierte el nombre corto al completo). No reescribas nombres a mano: solo verifica que la persona esté en la <b>Lista Maestra (PARAMETROS)</b> como <b>ACTIVO</b>.<br>
-        <b style="color:var(--red)">❌ Dato equivocado</b> (otra persona, viajes o fecha mal) → corrígelo <b>en el Excel</b>, dejando el <b>mismo número</b> de planilla, y vuelve a subir.<br>
-        <b style="color:var(--red)">No</b> cambies el número de una planilla, <b>no</b> borres filas y <b>no</b> muevas columnas en el Excel. Si una planilla se cargó por error, avisa para borrarla en la app.
-      </div>
-    </details>
-    <div id="nm-anom-kpis" class="g4" style="margin-bottom:10px"></div>
-    <div id="nm-anom-lista"></div>
-    <div id="nm-anom-nocasados" style="margin-top:10px"></div>
-  </div>
+  </details>
 
   <!-- AUDITORÍA DE PAGOS: pagado (historial) vs corresponde (viajes en planilla × tarifa) -->
-  <div class="card" style="margin-top:12px;border:1px solid var(--border)">
-    <div class="sh"><div class="st">🔍 Auditoría de Pagos — cotejo contra planilla</div></div>
-    <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Compara lo PAGADO (del historial) contra lo que CORRESPONDE según los viajes de la planilla × tarifa. Marca 🚩 a quien recibió de más y ⚠️ pagos sin soporte de planilla. La planilla es la verdad.</div>
-    <div style="margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
-      <select class="fc" id="aud-sem" onchange="renderAuditoriaPagos()" style="font-size:12px;max-width:220px;padding:5px 8px"></select>
-      <label style="font-size:11px;color:var(--text3);cursor:pointer"><input type="checkbox" id="aud-patio" checked onchange="renderAuditoriaPagos()"> tolerar patio (±2 días)</label>
-      <button class="btn btn-s btn-sm" onclick="imprimirAuditoriaPagos()">🖨️ Imprimir</button>
-      <button class="btn btn-y btn-sm" onclick="reguardarTodasNominas()" title="Recalcula cada semana del historial con el motor actual (arregla doble-conteos y patio viejos). No avanza cuotas. No toca semanas sin rango de fechas.">♻️ Re-guardar todas</button>
-      <div id="aud-resumen" style="font-size:11px"></div>
-    </div>
-    <div id="aud-lista" class="tw"></div>
-    <!-- GESTOR DE ALIAS DE NOMBRES — arregla el cotejo cuando la planilla trae el nombre corto/mal escrito -->
-    <div style="margin-top:12px;border-top:1px dashed var(--border);padding-top:10px">
-      <div class="st" style="margin-bottom:6px;font-size:13px">🔤 Alias de nombres (planilla ↔ nombre completo)</div>
-      <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Si el cotejo "no reconoce" a alguien (la planilla trae el nombre corto/mal escrito), mapealo acá. Se guarda en la base y el cotejo lo reconoce al instante.</div>
-      <div class="fr2">
-        <div class="fg"><label>Nombre como sale en la planilla</label><input class="fc" id="alias-corto" placeholder="Alexander Hernandez"></div>
-        <div class="fg"><label>Nombre completo (empleado)</label><input class="fc" id="alias-full" list="dl-alias-emp" placeholder="ALEXANDER ... HERNANDEZ ..."></div>
+  <details class="card" style="margin-top:10px;border:1px solid var(--border)">
+    <summary class="sh" style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;user-select:none">
+      <span class="st">🔍 Auditoría de Pagos — cotejo contra planilla y alias</span>
+      <span style="font-size:11px;color:var(--text3)">Abrir auditoría ▾</span>
+    </summary>
+    <div style="margin-top:10px">
+      <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Compara lo PAGADO (del historial) contra lo que CORRESPONDE según los viajes de la planilla × tarifa. Marca 🚩 a quien recibió de más y ⚠️ pagos sin soporte de planilla. La planilla es la verdad.</div>
+      <div style="margin-bottom:8px;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+        <select class="fc" id="aud-sem" onchange="renderAuditoriaPagos()" style="font-size:12px;max-width:220px;padding:5px 8px"></select>
+        <label style="font-size:11px;color:var(--text3);cursor:pointer"><input type="checkbox" id="aud-patio" checked onchange="renderAuditoriaPagos()"> tolerar patio (±2 días)</label>
+        <button class="btn btn-s btn-sm" onclick="imprimirAuditoriaPagos()">🖨️ Imprimir</button>
+        <button class="btn btn-y btn-sm" onclick="reguardarTodasNominas()" title="Recalcula cada semana del historial con el motor actual (arregla doble-conteos y patio viejos). No avanza cuotas. No toca semanas sin rango de fechas.">♻️ Re-guardar todas</button>
+        <div id="aud-resumen" style="font-size:11px"></div>
       </div>
-      <datalist id="dl-alias-emp"></datalist>
-      <button class="btn btn-g btn-sm" onclick="agregarAlias()">Guardar alias</button>
-      <div id="alias-lista" style="margin-top:10px"></div>
+      <div id="aud-lista" class="tw"></div>
+      <!-- GESTOR DE ALIAS DE NOMBRES — arregla el cotejo cuando la planilla trae el nombre corto/mal escrito -->
+      <div style="margin-top:12px;border-top:1px dashed var(--border);padding-top:10px">
+        <div class="st" style="margin-bottom:6px;font-size:13px">🔤 Alias de nombres (planilla ↔ nombre completo)</div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Si el cotejo "no reconoce" a alguien (la planilla trae el nombre corto/mal escrito), mapealo acá. Se guarda en la base y el cotejo lo reconoce al instante.</div>
+        <div class="fr2">
+          <div class="fg"><label>Nombre como sale en la planilla</label><input class="fc" id="alias-corto" placeholder="Alexander Hernandez"></div>
+          <div class="fg"><label>Nombre completo (empleado)</label><input class="fc" id="alias-full" list="dl-alias-emp" placeholder="ALEXANDER ... HERNANDEZ ..."></div>
+        </div>
+        <datalist id="dl-alias-emp"></datalist>
+        <button class="btn btn-g btn-sm" onclick="agregarAlias()">Guardar alias</button>
+        <div id="alias-lista" style="margin-top:10px"></div>
+      </div>
     </div>
-  </div>
+  </details>
 
-  <!-- ════ IMPORTAR LA RELACIÓN DE PAGO (el Excel con que la oficina paga) ════
-       Va ANTES del historial porque es lo que lo LLENA: subir el Excel reconoce las semanas
-       que trae y las cierra. El motor de arriba calcula desde las planillas y da bien el total
-       de viajes, pero no la plata por persona ni el bloque de APOYO IMAU, que no sale de
-       ninguna planilla. -->
-  <div class="card" style="margin-top:12px;border:1px solid var(--blue)">
-    <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-      <div class="st">📥 Importar RELACIÓN DE PAGO (Excel de la oficina)</div>
-      <label class="btn btn-b btn-sm" style="cursor:pointer">Elegir archivo…<input type="file" id="np-file" accept=".xlsx,.xlsm,.xls" style="display:none" onchange="importarNominaPago(this)"></label>
+  <!-- ════ IMPORTAR LA RELACIÓN DE PAGO (el Excel con que la oficina paga) ════ -->
+  <details class="card" style="margin-top:10px;border:1px solid var(--blue)">
+    <summary class="sh" style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;user-select:none">
+      <span class="st">📥 Importar RELACIÓN DE PAGO (Excel de la oficina)</span>
+      <span style="font-size:11px;color:var(--text3)">Subir Excel ▾</span>
+    </summary>
+    <div style="margin-top:10px">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+        <label class="btn btn-b btn-sm" style="cursor:pointer">Elegir archivo…<input type="file" id="np-file" accept=".xlsx,.xlsm,.xls" style="display:none" onchange="importarNominaPago(this)"></label>
+      </div>
+      <div style="font-size:11px;color:var(--text3);margin-bottom:8px">
+        Subí el Excel de pago (<i>«relacion de pago octubre.xlsx»</i> y similares). Se reconocen solas
+        las semanas que trae, con sus cuatro bloques — <b>CHOFERES</b>, <b>AYUD</b>, <b>ADM</b> y
+        <b>APOYO IMAU</b> — y antes de guardar nada se muestra qué entendió y si <b>casa con las
+        planillas que ya tiene el sistema</b>. Recién entonces se cierra la semana en el historial.
+        <br>⚠️ Esto guarda <b>lo que se pagó</b>, no un cálculo: no avanza cuotas de préstamos ni
+        multas, porque el Excel ya trae los descuentos aplicados.
+        <br>👉 El Excel de <b>VIAJES</b> (las planillas) no va acá: ése entra por «Importar Excel» en
+        el módulo Histórico.
+      </div>
+      <div id="np-panel"></div>
     </div>
-    <div style="font-size:11px;color:var(--text3);margin-bottom:8px">
-      Subí el Excel de pago (<i>«relacion de pago octubre.xlsx»</i> y similares). Se reconocen solas
-      las semanas que trae, con sus cuatro bloques — <b>CHOFERES</b>, <b>AYUD</b>, <b>ADM</b> y
-      <b>APOYO IMAU</b> — y antes de guardar nada se muestra qué entendió y si <b>casa con las
-      planillas que ya tiene el sistema</b>. Recién entonces se cierra la semana en el historial.
-      <br>⚠️ Esto guarda <b>lo que se pagó</b>, no un cálculo: no avanza cuotas de préstamos ni
-      multas, porque el Excel ya trae los descuentos aplicados.
-      <br>👉 El Excel de <b>VIAJES</b> (las planillas) no va acá: ése entra por «Importar Excel» en
-      el módulo Histórico.
-    </div>
-    <div id="np-panel"></div>
-  </div>
+  </details>
 
   <!-- HISTORIAL DE NÓMINA (gasto total de la empresa, soporte por persona auditable) -->
-  <div class="card" style="margin-top:12px;border:1px solid var(--border)">
-    <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-      <div class="st">📚 Historial de Nómina — gasto total acumulado</div>
-      <div style="display:flex;gap:8px;align-items:center">
-        <div id="nm-hist-total" style="font-size:12px;color:var(--yellow);font-weight:700"></div>
+  <details class="card" style="margin-top:10px;border:1px solid var(--border)">
+    <summary class="sh" style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;user-select:none">
+      <span class="st">📚 Historial de Nómina — gasto total acumulado</span>
+      <span style="display:flex;gap:8px;align-items:center"><span id="nm-hist-total" style="font-size:12px;color:var(--yellow);font-weight:700"></span><span style="font-size:11px;color:var(--text3)">Ver historial ▾</span></span>
+    </summary>
+    <div style="margin-top:10px">
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-bottom:8px">
         <button class="btn btn-g btn-sm" onclick="abrirModalGuardarNominaHist()">💾 Guardar semana…</button>
         <button class="btn btn-s btn-sm" onclick="renderNominaHist()">↻</button>
       </div>
+      <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Cada semana pagada (importada del Excel + las que calcules y guardes acá). Calcula la nómina arriba, elige la semana y dale <b>💾 Guardar esta semana</b>. Toca "ver" para auditar el detalle por persona.</div>
+      <div style="margin-bottom:8px"><input class="fc" id="nm-hist-filtro" placeholder="🔎 Filtrar por chofer o ayudante (nombre)…" oninput="renderNominaHist()" style="font-size:12px"></div>
+      <div id="nm-hist-faltan"></div>
+      <div id="nm-hist-lista" class="tw"></div>
     </div>
-    <div style="font-size:11px;color:var(--text3);margin-bottom:8px">Cada semana pagada (importada del Excel + las que calcules y guardes acá). Calcula la nómina arriba, elige la semana y dale <b>💾 Guardar esta semana</b>. Toca "ver" para auditar el detalle por persona.</div>
-    <div style="margin-bottom:8px"><input class="fc" id="nm-hist-filtro" placeholder="🔎 Filtrar por chofer o ayudante (nombre)…" oninput="renderNominaHist()" style="font-size:12px"></div>
-    <div id="nm-hist-faltan"></div>
-    <div id="nm-hist-lista" class="tw"></div>
-  </div>
+  </details>
 
-  <!-- ════ FIJOS APOYO IMAU (al final: poco que auditar, son montos estables; Nómina Fija Admin ya está unificada y editable arriba) ════ -->
-  <!-- APOYO IMAU (fijos semanales) -->
-  <div style="margin-top:14px"><div class="st" style="margin-bottom:4px;font-size:12px;color:var(--text2)">🟡 Apoyo IMAU — fijos semanales (los 4 de apoyo/supervisor). Los ~16 ayudantes IMAU salen solos de la planilla: escribe <b>IMAU</b> en el ayudante.</div>
-    <div class="tw" style="max-width:340px"><table><thead><tr><th>Nombre</th><th>Semanal $</th></tr></thead><tbody id="tb-imau-apoyo"></tbody></table></div>
-  </div>
+  <!-- ════ FIJOS APOYO IMAU (al final: poco que auditar, son montos estables) ════ -->
+  <details class="card" style="margin-top:10px">
+    <summary class="st" style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text2);user-select:none">
+      <span>🟡 Apoyo IMAU — fijos semanales (los 4 de apoyo/supervisor)</span>
+      <span style="font-size:11px;color:var(--text3)">Ver ▾</span>
+    </summary>
+    <div style="margin-top:8px">
+      <div style="font-size:11px;color:var(--text3);margin-bottom:6px">Los ~16 ayudantes IMAU salen solos de la planilla: escribe <b>IMAU</b> en el ayudante.</div>
+      <div class="tw" style="max-width:340px"><table><thead><tr><th>Nombre</th><th>Semanal $</th></tr></thead><tbody id="tb-imau-apoyo"></tbody></table></div>
+    </div>
+  </details>
 </div>
 
 <!-- COMBUSTIBLE -->
@@ -2578,52 +2616,63 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     <button class="btn btn-g btn-sm" onclick="sp('proveedores');setTimeout(function(){switchProvTab('ordenes');},120)">🧾 Órdenes (Financiero)</button>
   </div>
   <div id="tab-km-odo">
-    <div class="g2" style="margin-bottom:10px">
-      <div class="card">
-        <div class="sh"><div class="st">Actualizar kilometraje</div></div>
+    <div class="card" style="margin-bottom:10px;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+      <div style="font-size:12px;color:var(--text2)"><b>🔔 Alertas de mantenimiento:</b> servicios, preventivos, vencidos y por vencer están unificados en <b>⏰ Preventivo</b>.</div>
+      <button class="btn btn-s btn-xs" onclick="switchKmTab('prog')">Ir a ⏰ Preventivo →</button>
+    </div>
+    <details class="card" style="margin-bottom:10px">
+      <summary class="st" style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;user-select:none">
+        <span>✏️ Corregir kilometraje o valor de mercado manualmente <span style="font-size:11px;font-weight:400;color:var(--text3)">(uso ocasional)</span></span>
+        <span style="font-size:11px;color:var(--text3)">Abrir formulario ▾</span>
+      </summary>
+      <div style="margin-top:10px">
         <div style="font-size:11px;color:var(--text3);margin-bottom:8px">El km se nutre solo del que carga el chofer a diario (checklist). Esto es solo para una <b>corrección manual</b> si hiciera falta. Para registrar un <b>mantenimiento</b>, usá el tab <b>🔧 Mantenimiento</b>.</div>
         <div class="fr3"><div class="fg"><label>Camion</label><select class="fc" id="km-cam"><option value="">-</option></select></div><div class="fg"><label>Km Odometro</label><input class="fc" id="km-val" type="number" placeholder="0" style="font-family:var(--m)"></div><div class="fg"><label>Fecha</label><input class="fc" id="km-f" type="date"></div></div>
         <div class="fr2"><div class="fg"><label>💰 Valor Mercado del Camión ($)</label><input class="fc" id="km-vmercado" type="number" placeholder="Ej: 35000" step="500"><small style="color:var(--text3);font-size:10px">Valor real actual en el mercado (actualizar cuando cambie)</small></div><div class="fg"></div></div>
         <button class="btn btn-g btn-sm" style="width:100%" onclick="guardarKm()">Actualizar km</button>
       </div>
-      <div class="card"><div class="sh"><div class="st">🔔 Alertas de mantenimiento</div></div><div style="font-size:12px;color:var(--text3);padding:6px 0">Todas las alertas (servicio, preventivos, vencidos y por vencer) están unificadas en el tab <b>⏰ Preventivo</b>.</div><button class="btn btn-s btn-sm" onclick="switchKmTab('prog')">Ir a ⏰ Preventivo</button></div>
-    </div>
+    </details>
     <div class="tw"><table><thead><tr><th>Camion</th><th>Chofer</th><th>Km Actual</th><th>Última act.</th><th>Nota</th><th></th></tr></thead><tbody id="tb-km"></tbody></table></div>
 
     <!-- HORÓMETRO DE MOTOR Y SERVICIO DUAL (KM U HORAS) -->
-    <div class="card" id="card-km-horometro" style="margin-top:12px">
-      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+    <details class="card" id="card-km-horometro" style="margin-top:12px">
+      <summary class="sh" style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;user-select:none">
         <div>
-          <div class="st">⏱️ Horómetro de Motor y Servicio por Horas (GPS Ignición)</div>
-          <div style="font-size:11px;color:var(--text3);margin-top:2px">Mantenimiento dual de flota pesada: avisa por <b>Kilómetros o por Horas de motor</b> (lo que ocurra primero).</div>
+          <span class="st">⏱️ Horómetro de Motor y Servicio por Horas (GPS Ignición)</span>
+          <span style="font-size:11px;color:var(--text3);margin-left:6px">Mantenimiento dual: Km o Horas de motor</span>
         </div>
-        <button type="button" class="btn btn-s btn-xs" onclick="cargarHorometroFlotaOficina(true)">🔄 Actualizar horas</button>
-      </div>
-      <details id="guia-km-horometro" ontoggle="try{localStorage.setItem('guia_km_horometro',this.open?'1':'0')}catch(e){}" style="margin:8px 0 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--text2)">
-        <summary style="cursor:pointer;font-weight:700;color:var(--text1);user-select:none">📘 Instructivo Operativo — Horómetro de Motor</summary>
-        <div style="margin-top:6px;line-height:1.5">
-          <div><b>Finalidad:</b> Controlar el desgaste real del motor y sistema hidráulico de las compactadoras, sumando automáticamente las horas con motor encendido reportadas por el GPS.</div>
-          <div style="margin-top:3px"><b>Procedimiento:</b> 1) Revise las horas del día y acumuladas. 2) Use <b>⚙️ Calibrar / Servicio</b> para fijar la lectura inicial de horas o registrar un cambio de aceite por horas (ej. cada 250 h).</div>
-          <div style="margin-top:3px"><b>Responsables habituales:</b> Jefe de Taller, Mecánico y Gerencia de Operaciones.</div>
+        <span style="font-size:11px;color:var(--text3)">Ver tabla de horas ▾</span>
+      </summary>
+      <div style="margin-top:10px">
+        <div style="display:flex;justify-content:flex-end;margin-bottom:8px">
+          <button type="button" class="btn btn-s btn-xs" onclick="cargarHorometroFlotaOficina(true)">🔄 Actualizar horas</button>
         </div>
-      </details>
-      <div class="tw">
-        <table>
-          <thead>
-            <tr>
-              <th>Unidad</th>
-              <th style="text-align:right">Motor Hoy</th>
-              <th style="text-align:right">Acumulado</th>
-              <th style="text-align:right">Últ. Servicio</th>
-              <th style="text-align:right">Intervalo</th>
-              <th>Estado por Horas</th>
-              <th></th>
-            </tr>
-          </thead>
-          <tbody id="tb-horometro-flota"><tr><td colspan="7" style="text-align:center;color:var(--text3)">Cargando horómetro…</td></tr></tbody>
-        </table>
+        <details id="guia-km-horometro" ontoggle="try{localStorage.setItem('guia_km_horometro',this.open?'1':'0')}catch(e){}" style="margin:0 0 10px;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:8px 12px;font-size:12px;color:var(--text2)">
+          <summary style="cursor:pointer;font-weight:700;color:var(--text1);user-select:none">📘 Instructivo Operativo — Horómetro de Motor</summary>
+          <div style="margin-top:6px;line-height:1.5">
+            <div><b>Finalidad:</b> Controlar el desgaste real del motor y sistema hidráulico de las compactadoras, sumando automáticamente las horas con motor encendido reportadas por el GPS.</div>
+            <div style="margin-top:3px"><b>Procedimiento:</b> 1) Revise las horas del día y acumuladas. 2) Use <b>⚙️ Calibrar / Servicio</b> para fijar la lectura inicial de horas o registrar un cambio de aceite por horas (ej. cada 250 h).</div>
+            <div style="margin-top:3px"><b>Responsables habituales:</b> Jefe de Taller, Mecánico y Gerencia de Operaciones.</div>
+          </div>
+        </details>
+        <div class="tw">
+          <table>
+            <thead>
+              <tr>
+                <th>Unidad</th>
+                <th style="text-align:right">Motor Hoy</th>
+                <th style="text-align:right">Acumulado</th>
+                <th style="text-align:right">Últ. Servicio</th>
+                <th style="text-align:right">Intervalo</th>
+                <th>Estado por Horas</th>
+                <th></th>
+              </tr>
+            </thead>
+            <tbody id="tb-horometro-flota"><tr><td colspan="7" style="text-align:center;color:var(--text3)">Cargando horómetro…</td></tr></tbody>
+          </table>
+        </div>
       </div>
-    </div>
+    </details>
   </div>
   <div id="tab-km-lav" style="display:none">
     <div class="g2" style="margin-bottom:10px">
@@ -2966,10 +3015,14 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
   </div>
   <div id="tab-fin-gastos" style="display:none"><div id="gastos-fijos-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px;margin-bottom:14px"></div><div class="card"><div class="st" style="margin-bottom:8px;font-size:11px">Agregar Gasto Fijo</div><div class="fr2"><div class="fg"><label>Nombre</label><input class="fc" id="gf-nombre" placeholder="Alquiler, Seguro..."></div><div class="fg"><label>Monto USD</label><input class="fc" id="gf-monto" type="number" placeholder="0" style="font-family:var(--m)"></div></div><div class="fr2"><div class="fg"><label>Tasa</label><select class="fc" id="gf-tasa"><option value="bcvDolar">BCV Dolar</option><option value="bcvEuro">BCV Euro</option><option value="binance">Binance</option><option value="promedio">Promedio</option></select></div><div class="fg"><label>Dia venc.</label><input class="fc" id="gf-dia" type="number" placeholder="5" min="1" max="31"></div></div><button class="btn btn-g btn-sm" style="width:100%" onclick="agregarGastoFijo()">Agregar</button></div></div>
   <div id="tab-fin-vars" style="display:none">
-    <div class="g2" style="margin-bottom:10px">
-      <div class="card"><div class="st" style="margin-bottom:10px">Registrar Gasto Variable</div><div class="fr2"><div class="fg"><label>Fecha</label><input class="fc" id="gv-fecha" type="date"></div><div class="fg"><label>Categoria</label><select class="fc" id="gv-cat"></select><div style="margin-top:5px"><div id="gv-cats-admin" style="margin-bottom:4px"></div><div style="display:flex;gap:5px"><input class="fc" id="gv-cat-nueva" placeholder="Agregar categoria..." style="font-size:11px;padding:5px 8px" onkeydown="if(event.key==='Enter')gvAgregarCat()"><button class="btn btn-s btn-xs solo-ui" onclick="gvAgregarCat()" style="white-space:nowrap">+ Agregar</button></div></div></div></div><div class="fg"><label>Descripcion</label><input class="fc" id="gv-desc" placeholder="Detalle..."></div><div class="fr2"><div class="fg"><label>Monto USD $</label><input class="fc" id="gv-usd" type="number" placeholder="0.00" oninput="calcGastoVar()" style="font-family:var(--m)"></div><div class="fg"><label>Bs (auto)</label><input class="fc" id="gv-bs" type="number" oninput="gvBsEditado()" title="Se calcula solo con la tasa del dia del gasto. Si el desembolso fue otro, escribilo." style="font-family:var(--m)"><div id="gv-tasa-hint" style="font-size:11px;color:var(--text3);margin-top:3px;min-height:15px"></div></div></div><div class="fr2"><div class="fg"><label>Referencia</label><input class="fc" id="gv-ref" placeholder="00000000000" style="font-family:var(--m)"></div><div class="fg"><label>Factura</label><input class="fc" id="gv-fact" placeholder="F-001"></div></div><button class="btn btn-g" style="width:100%" onclick="guardarGastoVar()">Registrar</button></div>
-      <div class="card"><div class="st" style="margin-bottom:8px">Resumen Variables</div><div id="gv-resumen"></div></div>
-    </div>
+    <div class="card" style="margin-bottom:10px"><div class="st" style="margin-bottom:8px">Resumen Variables</div><div id="gv-resumen"></div></div>
+    <details class="card" style="margin-bottom:10px">
+      <summary class="st" style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;user-select:none">
+        <span>➕ Registrar Gasto Variable</span>
+        <span style="font-size:11px;color:var(--text3)">Abrir formulario ▾</span>
+      </summary>
+      <div style="margin-top:10px"><div class="fr2"><div class="fg"><label>Fecha</label><input class="fc" id="gv-fecha" type="date"></div><div class="fg"><label>Categoria</label><select class="fc" id="gv-cat"></select><div style="margin-top:5px"><div id="gv-cats-admin" style="margin-bottom:4px"></div><div style="display:flex;gap:5px"><input class="fc" id="gv-cat-nueva" placeholder="Agregar categoria..." style="font-size:11px;padding:5px 8px" onkeydown="if(event.key==='Enter')gvAgregarCat()"><button class="btn btn-s btn-xs solo-ui" onclick="gvAgregarCat()" style="white-space:nowrap">+ Agregar</button></div></div></div></div><div class="fg"><label>Descripcion</label><input class="fc" id="gv-desc" placeholder="Detalle..."></div><div class="fr2"><div class="fg"><label>Monto USD $</label><input class="fc" id="gv-usd" type="number" placeholder="0.00" oninput="calcGastoVar()" style="font-family:var(--m)"></div><div class="fg"><label>Bs (auto)</label><input class="fc" id="gv-bs" type="number" oninput="gvBsEditado()" title="Se calcula solo con la tasa del dia del gasto. Si el desembolso fue otro, escribilo." style="font-family:var(--m)"><div id="gv-tasa-hint" style="font-size:11px;color:var(--text3);margin-top:3px;min-height:15px"></div></div></div><div class="fr2"><div class="fg"><label>Referencia</label><input class="fc" id="gv-ref" placeholder="00000000000" style="font-family:var(--m)"></div><div class="fg"><label>Factura</label><input class="fc" id="gv-fact" placeholder="F-001"></div></div><button class="btn btn-g" style="width:100%" onclick="guardarGastoVar()">Registrar</button></div>
+    </details>
     <!-- ⛔ VER UN PERÍODO, NO «TODO». el jefe de operaciones de otra empresa, 05/11/2026: «el resumen variable me muestra
          un solo total de todo lo cargado sin importar la fecha». Un total sin período no se puede
          comparar con nada: ni con el mes anterior, ni con un presupuesto, ni con una factura. -->
@@ -3247,21 +3300,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     <div class="sw" id="sw-cfg-combustible" onclick="switchCfgTab('combustible')">⛽ Combustible</div>
   </div>
   <div id="tab-cfg-general">
-    <div class="card" style="margin-bottom:12px;border-color:rgba(59,130,246,.35)">
-      <div class="st" style="margin-bottom:6px">🚀 Kit de alta de cliente nuevo (plantillas Excel)</div>
-      <div style="font-size:11px;color:var(--text3);margin-bottom:10px">Descargá estas 3 plantillas, mandáselas al cliente para que las llene, y cargá su flota y su personal en minutos. Con "Datos de la empresa" se configura el alta (identidad + cuentas + logo).</div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-s btn-sm" onclick="descargarPlantillaEmpresa()">🏢 Datos de la empresa</button>
-        <button class="btn btn-s btn-sm" onclick="descargarPlantillaUnidades()">🚛 Unidades y equipos</button>
-        <button class="btn btn-s btn-sm" onclick="descargarPlantillaEmpleados()">👤 Empleados</button>
-      </div>
-    </div>
-    <div class="card" style="margin-bottom:12px;border-color:rgba(125,201,65,.3)">
-      <div class="st" style="margin-bottom:8px">🔐 Seguridad — Verificación en dos pasos (2FA)</div>
-      <div style="font-size:11px;color:var(--text3);margin-bottom:10px">Suma una segunda capa a tu cuenta: además de la contraseña, un código de tu teléfono (Google Authenticator / Authy). Recomendado para administradores — ISO 27001 A.9.</div>
-      <div id="cfg-2fa-estado" style="display:flex;align-items:center;flex-wrap:wrap;gap:6px">Cargando…</div>
-    </div>
-    <div class="g2">
+    <div class="g2" style="margin-bottom:12px">
       <div class="card">
         <div class="st" style="margin-bottom:10px">Parametros del Sistema</div>
         <div class="fr2"><div class="fg"><label>Tasa BsD/USD</label><input class="fc" id="cfg-tasa" type="number" placeholder="487.12" style="font-family:var(--m)"></div><div class="fg"><label>Tarifa de contrato ($/tonelada)</label><input class="fc" id="cfg-tarifa" type="number" step="0.01" value="32.65" style="font-family:var(--m)"><div style="font-size:10px;color:var(--text3);margin-top:3px">El viaje son 8 t · a $32,65 son <b>$261,20</b> por viaje, vigente desde el <b>lunes 05/10/2026</b>. Antes eran $39,61/t = $316,88. Cada viaje se valora con la tarifa de SU fecha: el historial vive en <code>tarifas_contrato</code>.</div></div></div>
@@ -3296,6 +3335,30 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
         <div id="tb-temporales"></div>
       </div>
     </div>
+    <details class="card" style="margin-bottom:10px;border-color:rgba(125,201,65,.3)">
+      <summary class="st" style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;user-select:none">
+        <span>🔐 Seguridad — Verificación en dos pasos (2FA)</span>
+        <span style="font-size:11px;color:var(--text3)">Configurar ▾</span>
+      </summary>
+      <div style="margin-top:10px">
+        <div style="font-size:11px;color:var(--text3);margin-bottom:10px">Suma una segunda capa a tu cuenta: además de la contraseña, un código de tu teléfono (Google Authenticator / Authy). Recomendado para administradores — ISO 27001 A.9.</div>
+        <div id="cfg-2fa-estado" style="display:flex;align-items:center;flex-wrap:wrap;gap:6px">Cargando…</div>
+      </div>
+    </details>
+    <details class="card" style="border-color:rgba(59,130,246,.35)">
+      <summary class="st" style="cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;user-select:none">
+        <span>🚀 Kit de alta de cliente nuevo (plantillas Excel)</span>
+        <span style="font-size:11px;color:var(--text3)">Descargar plantillas ▾</span>
+      </summary>
+      <div style="margin-top:10px">
+        <div style="font-size:11px;color:var(--text3);margin-bottom:10px">Descargá estas 3 plantillas, mandáselas al cliente para que las llene, y cargá su flota y su personal en minutos. Con "Datos de la empresa" se configura el alta (identidad + cuentas + logo).</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-s btn-sm" onclick="descargarPlantillaEmpresa()">🏢 Datos de la empresa</button>
+          <button class="btn btn-s btn-sm" onclick="descargarPlantillaUnidades()">🚛 Unidades y equipos</button>
+          <button class="btn btn-s btn-sm" onclick="descargarPlantillaEmpleados()">👤 Empleados</button>
+        </div>
+      </div>
+    </details>
   </div>
   <div id="tab-cfg-flota" style="display:none">
     <div class="g2">
@@ -3714,7 +3777,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261231-1236"></script>
+<script src="app.js?v=20261231-1249"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">
