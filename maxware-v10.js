@@ -285,7 +285,8 @@
       // 1) Resumen Ejecutivo Marino + Dorado MAXWARE
       var briefTxt = 'Tu flota rindió <b>' + (rendFlota > 0 ? rendFlota.toFixed(2).replace('.', ',') + ' km/L' : '—') + '</b> con <b>' + enNorma + ' de ' + camsTot + ' unidades en norma</b>.';
       if (topAnom && litFalta > 0) {
-        briefTxt += ' Desvío principal: <b>' + _esc(topAnom.cam) + ' (+' + Math.round(Math.abs(topAnom.litros)) + ' L' + (usdFalta > 0 ? ' / $' + usdFalta.toFixed(2).replace('.', ',') : '') + ')</b>' +
+        var usdTop = costoL > 0 ? (Math.abs(topAnom.litros || 0) * costoL) : 0;
+        briefTxt += ' Desvío principal: <b>' + _esc(topAnom.cam) + ' (+' + Math.round(Math.abs(topAnom.litros)) + ' L' + (usdTop > 0 ? ' / $' + usdTop.toFixed(2).replace('.', ',') : '') + ')</b>' +
           (topTieneFalla ? ', que coincide con falla mecánica abierta en taller.' : '.');
       } else {
         briefTxt += ' Sin faltantes graves activos en el período analizado.';
