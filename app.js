@@ -5047,7 +5047,7 @@ function _acCard(lbl,val,sub,color){
 //   3) Radar por Unidad (5 columnas móviles) con excepciones primero.
 //   4) Bloques de investigación (Modo sombra, Tanque propio, L/viaje, Cuadre semanal, Jornadas)
 //      compactados en desplegables <details> de 1 clic.
-var AC_UI = { ambito: 'todo', cam: '', mostrarNormales: false, vistaRadar: 'unidad', abiertos: { plata: true } };
+var AC_UI = { ambito: 'fuga', cam: '', mostrarNormales: false, vistaRadar: 'unidad', abiertos: { plata: true } };
 function _acOnToggle(k, el){
   if(!AC_UI.abiertos) AC_UI.abiertos={plata:true};
   AC_UI.abiertos[k]=!!(el&&el.open);
@@ -5152,15 +5152,18 @@ function _acRenderCaso(a, U, esRev){
         btnC+
       '</div>';
     }).join('');
-    cuerpoHtml='<div style="font-size:11px;color:var(--text2);line-height:1.45;margin-top:4px">'+intro+'</div>'+filasC;
-  } else {
-    cuerpoHtml='<div style="font-size:11px;color:var(--text2);line-height:1.45;margin-top:3px">'+_mEsc(a.texto)+'</div>';
+    cuerpoHtml='<details style="margin-top:4px"><summary style="cursor:pointer;font-size:10.5px;color:var(--text3);user-select:none">Ver detalle técnico ▾</summary><div style="font-size:11px;color:var(--text2);line-height:1.45;margin-top:4px">'+intro+'</div>'+filasC+'</details>';
+  } else if(a.texto){
+    cuerpoHtml='<details style="margin-top:4px"><summary style="cursor:pointer;font-size:10.5px;color:var(--text3);user-select:none">Ver explicación ▾</summary><div style="font-size:11px;color:var(--text2);line-height:1.45;margin-top:4px">'+_mEsc(a.texto)+'</div></details>';
   }
   var _turBadge=a.turno?(' · <span style="font-weight:700;color:'+(a.turno==='nocturno'?'#a78bfa':'var(--yellow)')+'">'+(a.turno==='nocturno'?'🌙 Nocturno':'☀️ Diurno')+'</span>'):'';
-  return '<div style="padding:8px 10px;margin-bottom:6px;border-left:3px solid '+col+';background:var(--bg3);border-radius:0 8px 8px 0">'+
-    '<div style="font-size:11px;font-weight:800;color:'+col+'">'+ico+' '+_mEsc(a.titulo)+
-      (a.cam?(' · '+_mEsc(U(a.cam))):'')+(a.fecha?(' · '+formatFecha(a.fecha)):'')+_turBadge+
-      (a.quien?('<span style="font-weight:600;color:var(--text2)"> · '+_mEsc(a.quien)+'</span>'):'')+'</div>'+
+  var _litBadge=(a.litros!=null&&Math.abs(a.litros)>0)?(' · <span style="font-family:var(--m);font-weight:800;color:'+col+'">'+_acFmt(Math.abs(a.litros),0)+' L'+(_acUsd(Math.abs(a.litros))!=null?(' ($'+_acFmt(_acUsd(Math.abs(a.litros)),2)+')'):'')+'</span>'):'';
+  return '<div style="padding:7px 10px;margin-bottom:5px;border-left:3px solid '+col+';background:var(--bg3);border-radius:0 8px 8px 0">'+
+    '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">'+
+      '<div style="font-size:11.5px;font-weight:800;color:'+col+'">'+ico+' '+_mEsc(a.titulo)+
+        (a.cam?(' · '+_mEsc(U(a.cam))):'')+(a.fecha?(' · '+formatFecha(a.fecha)):'')+_litBadge+_turBadge+
+        (a.quien?('<span style="font-weight:600;color:var(--text2)"> · '+_mEsc(a.quien)+'</span>'):'')+'</div>'+
+    '</div>'+
     cuerpoHtml+
     _acAccionBtns(a, esRev)+
   '</div>';
@@ -5491,6 +5494,7 @@ function _acRender(){
   var camsConAnom=Array.from(new Set(todasAnom.map(function(a){return a.cam;}).filter(Boolean))).sort();
   var nFuga=activas.filter(function(a){var gk=_acGrupoDe(a.cod);return gk==='plata'||gk==='sincomp';}).length;
   var nDatos=activas.length-nFuga;
+  if(AC_UI.ambito==='fuga' && nFuga===0 && activas.length>0) AC_UI.ambito='todo';
   var filtradas=activas.filter(function(a){
     var gk=_acGrupoDe(a.cod);
     if(AC_UI.ambito==='fuga' && gk!=='plata' && gk!=='sincomp') return false;
@@ -18035,6 +18039,18 @@ function combSwitchScTab(tab){
   });
 }
 window.combSwitchScTab = combSwitchScTab;
+
+function combToggleScPendientes(){
+  var est=document.getElementById('sc-estado');
+  var btn=document.getElementById('sc-btn-pend');
+  if(!est) return;
+  var activar=(est.value!=='pend');
+  est.value=activar?'pend':'';
+  if(btn) btn.className='btn '+(activar?'btn-y':'btn-s')+' btn-xs';
+  combSwitchScTab('surtidas');
+  if(typeof renderSurtidasCosteo==='function') renderSurtidasCosteo();
+}
+window.combToggleScPendientes = combToggleScPendientes;
 
 async function addCombustible(){
   var f=gv('tank-f');

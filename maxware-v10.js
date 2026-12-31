@@ -179,11 +179,41 @@
     var p2 = Math.min(100, Math.round((g2 / c2) * 100));
     var tot = Math.round(s.total || (g1 + g2));
     var col = function (p) { return p < 20 ? '#F87171' : p < 40 ? '#FBBF24' : '#10B981'; };
+    // Calcular días de autonomía estimados (desde consumo real reciente o promedio operativo)
+    var consDia = 0;
+    try {
+      if (Array.isArray(window.AC_JORNADAS) && window.AC_JORNADAS.length) {
+        var dMap = {};
+        window.AC_JORNADAS.forEach(function (j) {
+          var f = String(j.fecha || '').slice(0, 10);
+          if (f && j.consumo > 0) dMap[f] = (dMap[f] || 0) + parseFloat(j.consumo);
+        });
+        var ds = Object.keys(dMap);
+        if (ds.length) consDia = ds.reduce(function (acc, k) { return acc + dMap[k]; }, 0) / ds.length;
+      }
+    } catch (e) {}
+    if (!consDia || consDia < 50) consDia = 650;
+    var diasAut = tot > 0 ? (tot / consDia) : 0;
+    var autTxt = '~' + diasAut.toFixed(1).replace('.', ',') + ' días' + (diasAut < 2 ? ' · Pedir cisterna' : '');
+    var autCol = diasAut < 2 ? '#F87171' : diasAut < 4 ? '#FBBF24' : '#34D399';
     box.innerHTML =
       '<div class="v10-st-head"><span>Tanques en vivo</span><span>' + tot.toLocaleString('es-VE') + ' L</span></div>' +
       '<div class="v10-st-row"><div class="v10-st-lbl"><span>Galpón 1</span><span>' + g1.toLocaleString('es-VE') + ' L · ' + p1 + '%</span></div><div class="v10-st-bar"><div class="v10-st-fill" style="width:' + p1 + '%;background:' + col(p1) + '"></div></div></div>' +
-      '<div class="v10-st-row"><div class="v10-st-lbl"><span>Galpón 2</span><span>' + g2.toLocaleString('es-VE') + ' L · ' + p2 + '%</span></div><div class="v10-st-bar"><div class="v10-st-fill" style="width:' + p2 + '%;background:' + col(p2) + '"></div></div></div>';
+      '<div class="v10-st-row"><div class="v10-st-lbl"><span>Galpón 2</span><span>' + g2.toLocaleString('es-VE') + ' L · ' + p2 + '%</span></div><div class="v10-st-bar"><div class="v10-st-fill" style="width:' + p2 + '%;background:' + col(p2) + '"></div></div></div>' +
+      '<div style="margin-top:6px;font-size:10px;font-weight:700;color:' + autCol + ';display:flex;justify-content:space-between"><span>Autonomía est.</span><span>' + autTxt + '</span></div>';
     box.style.display = 'block';
+    // Reflejar también píldora de autonomía en el subtítulo de Tanques Internos (#p-combustible)
+    var subTq = document.getElementById('tank-cap-sub');
+    if (subTq && !subTq.querySelector('.v10-autonomia-pill')) {
+      var bgA = diasAut < 2 ? 'rgba(220,38,38,.14)' : diasAut < 4 ? 'rgba(245,158,11,.15)' : 'rgba(16,185,129,.14)';
+      var txA = diasAut < 2 ? 'var(--red)' : diasAut < 4 ? 'var(--amber)' : 'var(--green2)';
+      var spA = document.createElement('span');
+      spA.className = 'v10-autonomia-pill';
+      spA.style.background = bgA;
+      spA.style.color = txA;
+      spA.textContent = 'Autonomía ' + autTxt;
+      subTq.appendChild(spA);
+    }
   }
 
   function _enhanceTopbar() {

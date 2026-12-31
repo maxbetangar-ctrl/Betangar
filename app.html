@@ -213,7 +213,7 @@ tr:hover td{background:rgba(45,255,122,.02)}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="maxware-v10.css?v=20261231-1213">
+<link rel="stylesheet" href="maxware-v10.css?v=20261231-1226">
 <script>
 // Tema (claro/oscuro): aplicar el guardado ANTES de pintar (sin parpadeo). Default: oscuro.
 (function(){ try{ var t=localStorage.getItem('btg_theme'); if(t==='light') document.documentElement.setAttribute('data-theme','light'); }catch(e){} })();
@@ -2288,18 +2288,24 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       </div>
     </div>
     <div id="sc-kpis" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"></div>
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px;margin-bottom:8px">
-      <div class="fg" style="margin-bottom:0"><label style="font-size:10px">Desde</label><input class="fc" id="sc-des" type="date" onchange="scRecargar()" style="padding:5px 7px;font-size:11.5px"></div>
-      <div class="fg" style="margin-bottom:0"><label style="font-size:10px">Hasta</label><input class="fc" id="sc-hta" type="date" onchange="scRecargar()" style="padding:5px 7px;font-size:11.5px"></div>
-      <div class="fg" style="margin-bottom:0"><label style="font-size:10px">Unidad</label><select class="fc" id="sc-cam" onchange="renderSurtidasCosteo()" style="padding:5px 7px;font-size:11.5px"><option value="">Todas</option></select></div>
-      <div class="fg" style="margin-bottom:0"><label style="font-size:10px">Origen</label><select class="fc" id="sc-origen" onchange="renderSurtidasCosteo()" style="padding:5px 7px;font-size:11.5px"><option value="">Todos</option><option value="estacion">Estación</option><option value="sin_confirmar">❓ Sin ubicar (el GPS no pudo)</option><option value="galpon_1">Galpón 1</option><option value="galpon_2">Galpón 2</option></select></div>
-      <div class="fg" style="margin-bottom:0"><label style="font-size:10px">Costo</label><select class="fc" id="sc-estado" onchange="renderSurtidasCosteo()" style="padding:5px 7px;font-size:11.5px"><option value="">Todos</option><option value="def">Definido</option><option value="pend">Pendiente</option></select></div>
+    <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin-bottom:8px">
+      <div class="fg" style="margin-bottom:0;min-width:130px"><label style="font-size:10px">Desde</label><input class="fc" id="sc-des" type="date" onchange="scRecargar()" style="padding:5px 7px;font-size:11.5px"></div>
+      <div class="fg" style="margin-bottom:0;min-width:130px"><label style="font-size:10px">Hasta</label><input class="fc" id="sc-hta" type="date" onchange="scRecargar()" style="padding:5px 7px;font-size:11.5px"></div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">
+        <button type="button" id="sc-tab-surtidas" class="btn btn-g btn-xs" onclick="combSwitchScTab('surtidas')">📋 Surtidas por unidad</button>
+        <button type="button" id="sc-tab-estacion" class="btn btn-s btn-xs" onclick="combSwitchScTab('estacion')">⛽ Por estación</button>
+        <button type="button" id="sc-tab-periodos" class="btn btn-s btn-xs" onclick="combSwitchScTab('periodos')">💵 Períodos costeados</button>
+        <button type="button" id="sc-btn-pend" class="btn btn-s btn-xs" onclick="combToggleScPendientes()" title="Mostrar solo surtidas pendientes de costear">⚠️ Sin costear</button>
+      </div>
     </div>
-    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px">
-      <button type="button" id="sc-tab-surtidas" class="btn btn-g btn-xs" onclick="combSwitchScTab('surtidas')">📋 Surtidas por unidad</button>
-      <button type="button" id="sc-tab-estacion" class="btn btn-s btn-xs" onclick="combSwitchScTab('estacion')">⛽ Por estación</button>
-      <button type="button" id="sc-tab-periodos" class="btn btn-s btn-xs" onclick="combSwitchScTab('periodos')">💵 Períodos costeados</button>
-    </div>
+    <details id="sc-filtros-extra" style="margin-bottom:8px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--bg3)">
+      <summary style="cursor:pointer;font-size:11px;font-weight:700;color:var(--text2);user-select:none">Filtros avanzados (Unidad · Origen GPS · Costo) ▾</summary>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px;margin-top:8px">
+        <div class="fg" style="margin-bottom:0"><label style="font-size:10px">Unidad</label><select class="fc" id="sc-cam" onchange="renderSurtidasCosteo()" style="padding:5px 7px;font-size:11.5px"><option value="">Todas</option></select></div>
+        <div class="fg" style="margin-bottom:0"><label style="font-size:10px">Origen</label><select class="fc" id="sc-origen" onchange="renderSurtidasCosteo()" style="padding:5px 7px;font-size:11.5px"><option value="">Todos</option><option value="estacion">Estación</option><option value="sin_confirmar">❓ Sin ubicar (el GPS no pudo)</option><option value="galpon_1">Galpón 1</option><option value="galpon_2">Galpón 2</option></select></div>
+        <div class="fg" style="margin-bottom:0"><label style="font-size:10px">Costo</label><select class="fc" id="sc-estado" onchange="renderSurtidasCosteo()" style="padding:5px 7px;font-size:11.5px"><option value="">Todos</option><option value="def">Definido</option><option value="pend">Pendiente</option></select></div>
+      </div>
+    </details>
     <div id="sc-panel-surtidas">
       <div class="tw" style="max-height:280px;overflow-y:auto"><table><thead><tr><th>Fecha</th><th>Unidad</th><th>Origen</th><th>Litros</th><th>$/L</th><th>Costo</th><th>Estado</th></tr></thead><tbody id="sc-body"></tbody></table></div>
     </div>
@@ -2535,8 +2541,8 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       </div>
       <div style="display:flex;gap:5px;align-items:center">
         <button class="btn btn-g btn-sm" onclick="acBuscar()" style="padding:6px 12px">🔎 Analizar</button>
-        <button class="btn btn-s btn-sm" onclick="acImprimirInforme()" title="Imprimir informe" style="padding:6px 9px">🖨️</button>
-        <button class="btn btn-s btn-sm" onclick="acExcel()" title="Exportar Excel" style="padding:6px 9px">📊</button>
+        <button class="btn btn-s btn-sm v10-dup-aud-btn" onclick="acImprimirInforme()" title="Imprimir informe" style="padding:6px 9px">🖨️</button>
+        <button class="btn btn-s btn-sm v10-dup-aud-btn" onclick="acExcel()" title="Exportar Excel" style="padding:6px 9px">📊</button>
       </div>
     </div>
   </div>
@@ -3697,7 +3703,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261231-1104"></script>
+<script src="app.js?v=20261231-1226"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">
@@ -4601,6 +4607,6 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
 <script src="porteria-pcp.js?v=20261221-pcp-ciclo-v3"></script>
 <script src="guias-modulos.js?v=20261218-pcp1"></script>
 <script src="reportes-socios-excel.js?v=20261209-fix-solapamiento"></script>
-<script src="maxware-v10.js?v=20261231-1213"></script>
+<script src="maxware-v10.js?v=20261231-1226"></script>
 </body>
 </html>

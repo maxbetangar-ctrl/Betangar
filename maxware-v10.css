@@ -605,6 +605,19 @@ html[data-ui="v10"][data-theme="light"] .v10-flota-pill {
 html[data-ui="v10"]:not([data-theme="light"]) .v10-map-banner {
   background: linear-gradient(135deg, #0F1E36 0%, #162B4D 100%);
 }
+html[data-ui="v10"] .v10-dup-aud-btn {
+  display: none !important;
+}
+.v10-autonomia-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 99px;
+  margin-left: 8px;
+}
 
 /* Estilo unificado del sidebar (tanto fijo en desktop como drawer en móvil) */
 html[data-ui="v10"] #nav-menu > div {
