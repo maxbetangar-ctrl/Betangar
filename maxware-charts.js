@@ -114,9 +114,10 @@
     }
   }
 
-  function _buildConfig(cfg, pal) {
+  function _buildConfig(cfg, pal, boxW) {
     var type = cfg.type || 'bar';
     var isMobile = window.innerWidth < 640;
+    var isNarrow = isMobile || (boxW > 0 && boxW < 420);
     var baseTooltip = {
       enabled: true,
       backgroundColor: pal.tipBg,
@@ -155,14 +156,14 @@
           plugins: {
             legend: {
               display: true,
-              position: isMobile ? 'bottom' : 'right',
+              position: isNarrow ? 'bottom' : 'right',
               labels: {
                 color: pal.text2,
                 boxWidth: 10,
                 boxHeight: 10,
                 usePointStyle: true,
                 pointStyle: 'circle',
-                padding: isMobile ? 10 : 12,
+                padding: isNarrow ? 10 : 12,
                 font: { family: 'Inter, system-ui, sans-serif', size: 11.5, weight: '600' },
                 generateLabels: function (chart) {
                   var d = chart.data;
@@ -466,7 +467,8 @@
     if (!canvas) return false;
 
     var pal = _palette();
-    var chartCfg = _buildConfig(cfg, pal);
+    var boxW = el.clientWidth || (el.parentElement && el.parentElement.clientWidth) || window.innerWidth;
+    var chartCfg = _buildConfig(cfg, pal, boxW);
     try {
       var chart = new window.Chart(canvas.getContext('2d'), chartCfg);
       _INSTANCES[key] = { el: el, cfg: cfg, chart: chart };

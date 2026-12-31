@@ -757,6 +757,7 @@ html[data-ui="v10"] .stat {
   border: 1px solid var(--border);
   border-radius: 13px;
   box-shadow: var(--v10-shadow);
+  min-width: 0;
 }
 html[data-ui="v10"] .st {
   font-family: var(--f-disp);
