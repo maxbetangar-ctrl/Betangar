@@ -5531,14 +5531,12 @@ function _acRender(){
   if(!filtradas.length){
     html+='<div style="color:var(--green2);font-size:12px;padding:6px">✅ Sin alertas pendientes con este filtro.</div>';
   } else {
+    var cerosOk=[];
     AC_GRUPOS.forEach(function(gr){
       var lista=porGrupo[gr.k]||[];
       if(!lista.length){
-        if(gr.k==='plata'){
-          html+='<div style="padding:7px 10px;margin-bottom:6px;border-left:3px solid var(--green);background:var(--bg3);border-radius:0 8px 8px 0;font-size:11px;color:var(--green2)">✅ <b>Plata que no se explica:</b> 0 casos pendientes.</div>';
-        } else if(gr.k==='ck'){
-          html+='<div style="padding:7px 10px;margin-bottom:6px;border-left:3px solid var(--green);background:var(--bg3);border-radius:0 8px 8px 0;font-size:11px;color:var(--green2)">✅ <b>Checklists sin cerrar:</b> 0 pendientes en el período.</div>';
-        }
+        if(gr.k==='plata') cerosOk.push('Plata: 0');
+        else if(gr.k==='ck') cerosOk.push('Checklists: 0');
         return;
       }
       var litG=lista.reduce(function(s,a){return s+Math.abs(_acNum(a.litros)||0);},0);
@@ -5554,6 +5552,9 @@ function _acRender(){
         _acRenderListaAgrupada(lista, U, false)+
       '</details>';
     });
+    if(cerosOk.length){
+      html+='<div style="font-size:11px;color:var(--green2);padding:4px 8px;margin-bottom:6px;background:rgba(34,197,94,.08);border-radius:6px;display:inline-flex;gap:8px;flex-wrap:wrap">✅ Sin pendientes en: <b>'+cerosOk.join(' · ')+'</b></div>';
+    }
     if(sinClas.length){
       html+='<details style="margin-bottom:7px;border-left:3px solid var(--yellow);padding:7px 10px;background:var(--bg3);border-radius:0 8px 8px 0">'+
         '<summary style="cursor:pointer;font-size:11px;font-weight:800;color:var(--yellow)">⚠️ Otros avisos sin clasificar ('+sinClas.length+')</summary>'+
@@ -18018,6 +18019,16 @@ function combAbrirSeccion(id, tab){
   if(tab && typeof combSwitchMovTab==='function') combSwitchMovTab(tab);
 }
 window.combAbrirSeccion = combAbrirSeccion;
+
+function combSwitchScTab(tab){
+  ['surtidas','estacion','periodos'].forEach(function(k){
+    var p=document.getElementById('sc-panel-'+k);
+    var b=document.getElementById('sc-tab-'+k);
+    if(p) p.style.display=(k===tab)?'':'none';
+    if(b) b.className='btn '+(k===tab?'btn-g':'btn-s')+' btn-xs';
+  });
+}
+window.combSwitchScTab = combSwitchScTab;
 
 async function addCombustible(){
   var f=gv('tank-f');
@@ -36601,6 +36612,7 @@ function operVerHistoricoUnidad(cam){
   }
   operRenderHistorico();
   var card = document.getElementById('oper-hist-card');
+  if(card && card.tagName==='DETAILS') card.open = true;
   if(card && card.scrollIntoView) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 

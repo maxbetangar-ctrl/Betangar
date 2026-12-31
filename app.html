@@ -2242,37 +2242,77 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     <div style="font-size:12px;font-weight:700;color:var(--amber)" id="comb-pend-txt">🔔 Movimientos pendientes por validar</div>
     <button type="button" class="btn btn-y btn-xs" onclick="sp('validar-combustible')">✅ Revisar y validar ahora</button>
   </div>
-  <div class="g2" style="margin-bottom:10px">
-    <div class="card">
-      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
-        <div class="st">🛢️ Tanques Internos (Galpón 1 y 2)</div>
-        <div style="display:flex;gap:5px">
-          <button class="btn btn-g btn-xs" onclick="combAbrirSeccion('card-comb-movimientos','dev')" title="Registrar traslado o salida de patio">+ Movimiento patio</button>
-          <button class="btn btn-s btn-xs" onclick="combAbrirSeccion('card-medicion-galpon')" title="Medir altura con regla graduada">📏 Regla</button>
-          <button class="btn btn-s btn-xs" onclick="cargarSaldosTanquesGalpon(true)" title="Recalcular saldos reales desde movimientos">↻</button>
-        </div>
+  <div class="card" style="margin-bottom:10px">
+    <div class="sh" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+      <div class="st">🛢️ Tanques Internos (Galpón 1 y 2)</div>
+      <div style="display:flex;gap:5px;flex-wrap:wrap">
+        <button class="btn btn-g btn-xs" onclick="combAbrirSeccion('card-comb-compra')" title="Registrar compra de cisterna">+ Compra cisterna</button>
+        <button class="btn btn-s btn-xs" onclick="combAbrirSeccion('card-comb-movimientos','dev')" title="Registrar traslado o salida de patio">+ Movimiento patio</button>
+        <button class="btn btn-s btn-xs" onclick="combAbrirSeccion('card-medicion-galpon')" title="Medir altura con regla graduada">📏 Regla</button>
+        <button class="btn btn-s btn-xs" onclick="cargarSaldosTanquesGalpon(true)" title="Recalcular saldos reales desde movimientos">↻</button>
       </div>
-      <div id="tank-cap-sub" style="font-size:11px;color:var(--text3);margin-bottom:6px">Galpón 1 + Galpón 2 · Capacidad real: 4.397 L (calculado en vivo)</div>
-      <div class="tank-viz"><div class="tank-fill" id="tank-fill"></div><div class="tank-lbl" id="tank-lbl">-</div></div>
-      <div id="tank-alerta" style="font-size:11px;text-align:center;margin-top:4px"></div>
-      <div id="tank-desglose-galpon" style="margin-top:8px;display:flex;flex-direction:column;gap:6px"></div>
-      <details style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
-        <summary style="cursor:pointer;font-size:11px;font-weight:700;color:var(--text2);user-select:none">± Ajuste manual de inventario (Galpón 1 / Galpón 2) ▾</summary>
-        <div style="margin-top:8px">
-          <div class="fr2">
-            <div class="fg"><label>Nivel Total (L)</label><input class="fc" id="tank-niv" type="number" placeholder="4397" readonly title="Calculado en vivo desde movimientos de Galpón 1 + Galpón 2"></div>
-            <div class="fg"><label>Ajuste manual (± L)</label><input class="fc" id="tank-add" type="number" placeholder="Ej: +150 o -80"></div>
-          </div>
-          <div class="fr2">
-            <div class="fg"><label>Tanque a ajustar</label><select class="fc" id="tank-add-tq"><option value="galpon_1">🛢️ Galpón 1</option><option value="galpon_2">🛢️ Galpón 2</option></select></div>
-            <div class="fg"><label>Fecha del ajuste</label><input class="fc" id="tank-f" type="date"></div>
-          </div>
-          <button class="btn btn-s btn-sm" style="width:100%" onclick="addCombustible()">± Guardar Ajuste en Tanque</button>
-        </div>
-      </details>
     </div>
-    <div class="card">
-      <div class="sh"><div class="st">🛢️ Compra de Combustible (Cisterna)</div></div>
+    <div id="tank-cap-sub" style="font-size:11px;color:var(--text3);margin-bottom:6px">Galpón 1 + Galpón 2 · Capacidad real: 4.397 L (calculado en vivo)</div>
+    <div class="tank-viz"><div class="tank-fill" id="tank-fill"></div><div class="tank-lbl" id="tank-lbl">-</div></div>
+    <div id="tank-alerta" style="font-size:11px;text-align:center;margin-top:4px"></div>
+    <div id="tank-desglose-galpon" style="margin-top:8px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px"></div>
+    <details style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
+      <summary style="cursor:pointer;font-size:11px;font-weight:700;color:var(--text2);user-select:none">± Ajuste manual de inventario (Galpón 1 / Galpón 2) ▾</summary>
+      <div style="margin-top:8px">
+        <div class="fr2">
+          <div class="fg"><label>Nivel Total (L)</label><input class="fc" id="tank-niv" type="number" placeholder="4397" readonly title="Calculado en vivo desde movimientos de Galpón 1 + Galpón 2"></div>
+          <div class="fg"><label>Ajuste manual (± L)</label><input class="fc" id="tank-add" type="number" placeholder="Ej: +150 o -80"></div>
+        </div>
+        <div class="fr2">
+          <div class="fg"><label>Tanque a ajustar</label><select class="fc" id="tank-add-tq"><option value="galpon_1">🛢️ Galpón 1</option><option value="galpon_2">🛢️ Galpón 2</option></select></div>
+          <div class="fg"><label>Fecha del ajuste</label><input class="fc" id="tank-f" type="date"></div>
+        </div>
+        <button class="btn btn-s btn-sm" style="width:100%" onclick="addCombustible()">± Guardar Ajuste en Tanque</button>
+      </div>
+    </details>
+  </div>
+
+  <div class="card" id="card-surtidas-costeo" style="margin-bottom:10px">
+    <div class="sh" style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <div class="st" style="margin:0">⛽ Surtidas y costeo (por unidad)</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <!-- ⛔ LA SURTIDA QUE EL CHOFER NO CARGÓ (08/11/2026) -->
+        <button class="btn btn-s btn-xs" id="sc-btn-agregar" onclick="abrirModalSurtidaOficina()">➕ Agregar surtida</button>
+        <button class="btn btn-g btn-xs" onclick="abrirModalPeriodo()">💵 Costo del período (E/S)</button>
+        <button class="btn btn-s btn-xs" onclick="imprimirCombustible()" title="Imprimir">🖨️</button>
+        <button class="btn btn-s btn-xs" onclick="emailCombustible()" title="Enviar por correo">✉</button>
+      </div>
+    </div>
+    <div id="sc-kpis" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px"></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:6px;margin-bottom:8px">
+      <div class="fg" style="margin-bottom:0"><label style="font-size:10px">Desde</label><input class="fc" id="sc-des" type="date" onchange="scRecargar()" style="padding:5px 7px;font-size:11.5px"></div>
+      <div class="fg" style="margin-bottom:0"><label style="font-size:10px">Hasta</label><input class="fc" id="sc-hta" type="date" onchange="scRecargar()" style="padding:5px 7px;font-size:11.5px"></div>
+      <div class="fg" style="margin-bottom:0"><label style="font-size:10px">Unidad</label><select class="fc" id="sc-cam" onchange="renderSurtidasCosteo()" style="padding:5px 7px;font-size:11.5px"><option value="">Todas</option></select></div>
+      <div class="fg" style="margin-bottom:0"><label style="font-size:10px">Origen</label><select class="fc" id="sc-origen" onchange="renderSurtidasCosteo()" style="padding:5px 7px;font-size:11.5px"><option value="">Todos</option><option value="estacion">Estación</option><option value="sin_confirmar">❓ Sin ubicar (el GPS no pudo)</option><option value="galpon_1">Galpón 1</option><option value="galpon_2">Galpón 2</option></select></div>
+      <div class="fg" style="margin-bottom:0"><label style="font-size:10px">Costo</label><select class="fc" id="sc-estado" onchange="renderSurtidasCosteo()" style="padding:5px 7px;font-size:11.5px"><option value="">Todos</option><option value="def">Definido</option><option value="pend">Pendiente</option></select></div>
+    </div>
+    <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px">
+      <button type="button" id="sc-tab-surtidas" class="btn btn-g btn-xs" onclick="combSwitchScTab('surtidas')">📋 Surtidas por unidad</button>
+      <button type="button" id="sc-tab-estacion" class="btn btn-s btn-xs" onclick="combSwitchScTab('estacion')">⛽ Por estación</button>
+      <button type="button" id="sc-tab-periodos" class="btn btn-s btn-xs" onclick="combSwitchScTab('periodos')">💵 Períodos costeados</button>
+    </div>
+    <div id="sc-panel-surtidas">
+      <div class="tw" style="max-height:280px;overflow-y:auto"><table><thead><tr><th>Fecha</th><th>Unidad</th><th>Origen</th><th>Litros</th><th>$/L</th><th>Costo</th><th>Estado</th></tr></thead><tbody id="sc-body"></tbody></table></div>
+    </div>
+    <div id="sc-panel-estacion" style="display:none">
+      <div class="tw" style="max-height:220px;overflow-y:auto"><table><thead><tr><th>Estación</th><th style="text-align:right">Surtidas</th><th style="text-align:right">Litros</th><th style="text-align:right">$/L prom.</th><th style="text-align:right">Costo</th><th style="text-align:right">Estado</th></tr></thead><tbody id="sc-por-estacion"></tbody></table></div>
+    </div>
+    <div id="sc-panel-periodos" style="display:none">
+      <div class="tw" style="max-height:220px;overflow-y:auto"><table><thead><tr><th>Rango</th><th>Estación</th><th>Litros</th><th>$/L mezc.</th><th>Total</th><th>Pago</th></tr></thead><tbody id="sc-periodos"></tbody></table></div>
+    </div>
+  </div>
+
+  <details class="card" id="card-comb-compra" style="margin-bottom:10px;padding:10px 14px">
+    <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:800;font-size:13px;color:var(--text1);user-select:none">
+      <span>🛢️ Compra de Combustible (Cisterna) <span style="font-weight:400;font-size:11px;color:var(--text3)">(Tumaca / Boscán · fija $/L y carga al tanque)</span></span>
+      <span style="font-size:11px;color:var(--green2)">Registrar compra ▾</span>
+    </summary>
+    <div style="margin-top:10px">
       <div style="font-size:11px;color:var(--text3);margin-bottom:6px">El precio $/L se fija en la COMPRA (a la tasa de hoy) y el tanque queda con ESE costo hasta la próxima compra.</div>
       <div class="fr2">
         <div class="fg"><label>Proveedor</label><select class="fc" id="gcomp-prov" onchange="gcompPrefillPrecio()"><option value="tumaca">Tumaca</option><option value="boscan">Transporte Boscán</option></select></div>
@@ -2288,7 +2328,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       </div>
       <button class="btn btn-g btn-sm" style="width:100%" onclick="guardarCompraCombustible()">🛢️ Registrar Compra</button>
     </div>
-  </div>
+  </details>
   <details class="card" id="card-comb-movimientos" style="margin-bottom:10px;padding:10px 14px">
     <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:800;font-size:13px;color:var(--text1);user-select:none">
       <span>🔁 Movimientos de Combustible en Patio <span style="font-weight:400;font-size:11px;color:var(--text3)">(Camión→Galpón · Galpón↔Galpón · Camión→Camión · Salida de Tanque)</span></span>
@@ -2464,40 +2504,13 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       </div>
     </div>
   </details>
-  <div class="card" id="card-surtidas-costeo" style="margin-bottom:10px">
-    <div class="sh"><div class="st">⛽ Surtidas y costeo (por unidad)</div></div>
-    <div id="sc-kpis" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"></div>
-    <div class="fr2" style="margin-bottom:6px">
-      <div class="fg" style="margin-bottom:0"><label>Desde</label><input class="fc" id="sc-des" type="date" onchange="scRecargar()"></div>
-      <div class="fg" style="margin-bottom:0"><label>Hasta</label><input class="fc" id="sc-hta" type="date" onchange="scRecargar()"></div>
-    </div>
-    <div class="fr2" style="margin-bottom:6px">
-      <div class="fg" style="margin-bottom:0"><label>Unidad</label><select class="fc" id="sc-cam" onchange="renderSurtidasCosteo()"><option value="">Todas</option></select></div>
-      <div class="fg" style="margin-bottom:0"><label>Origen</label><!-- ⛔ «Sin ubicar» TIENE que estar en el filtro. Desde el 08/11 existe ese tercer estado, y sin
-     la opción no hay forma de LISTAR las que hay que resolver: se ven de a una, mezcladas entre
-     las otras 200. Un estado que el sistema crea y no deja buscar no se resuelve nunca. -->
-<select class="fc" id="sc-origen" onchange="renderSurtidasCosteo()"><option value="">Todos</option><option value="estacion">Estación</option><option value="sin_confirmar">❓ Sin ubicar (el GPS no pudo)</option><option value="galpon_1">Galpón 1</option><option value="galpon_2">Galpón 2</option></select></div>
-      <div class="fg" style="margin-bottom:0"><label>Costo</label><select class="fc" id="sc-estado" onchange="renderSurtidasCosteo()"><option value="">Todos</option><option value="def">Definido</option><option value="pend">Pendiente</option></select></div>
-    </div>
-    <div style="text-align:right;margin-bottom:8px">
-      <!-- ⛔ LA SURTIDA QUE EL CHOFER NO CARGÓ (08/11/2026). Alejandra lo pidió por WhatsApp: la
-           oficina podía CORREGIR los litros de una surtida, pero no AGREGAR una que nunca se
-           cargó. El 20/10 la factura era de 3.000 L (250 L × 12 camiones) y había 9 surtidas:
-           faltaban 750 L de 3 choferes que surtieron y no lo registraron. -->
-      <button class="btn btn-sm" id="sc-btn-agregar" onclick="abrirModalSurtidaOficina()">➕ Agregar surtida que el chofer no cargó</button>
-      <button class="btn btn-g btn-sm" onclick="abrirModalPeriodo()">💵 Definir costo del período (estación)</button>
-    </div>
-    <div class="tw" style="max-height:280px;overflow-y:auto"><table><thead><tr><th>Fecha</th><th>Unidad</th><th>Origen</th><th>Litros</th><th>$/L</th><th>Costo</th><th>Estado</th></tr></thead><tbody id="sc-body"></tbody></table></div>
-    <div style="font-weight:700;margin:12px 0 4px;font-size:13px">⛽ Cuánto se echó en cada estación</div>
-    <div class="tw" style="max-height:160px;overflow-y:auto"><table><thead><tr><th>Estación</th><th style="text-align:right">Surtidas</th><th style="text-align:right">Litros</th><th style="text-align:right">$/L prom.</th><th style="text-align:right">Costo</th><th style="text-align:right">Estado</th></tr></thead><tbody id="sc-por-estacion"></tbody></table></div>
-    <div style="font-weight:700;margin:12px 0 4px;font-size:13px">Períodos costeados (estación)</div>
-    <div class="tw" style="max-height:160px;overflow-y:auto"><table><thead><tr><th>Rango</th><th>Estación</th><th>Litros</th><th>$/L mezc.</th><th>Total</th><th>Pago</th></tr></thead><tbody id="sc-periodos"></tbody></table></div>
-  </div>
-  <div style="display:flex;justify-content:flex-end;gap:8px;margin-bottom:8px">
-    <button class="btn btn-s btn-sm" onclick="imprimirCombustible()">Imprimir</button>
-    <button class="btn btn-s btn-sm" onclick="emailCombustible()">✉ Correo</button>
-  </div>
-  <div class="cbox"><div class="ctitle">Rendimiento Combustible (L/Viaje)</div><div id="c-comb-svg"></div></div>
+  <details class="card" id="card-comb-grafico" style="margin-bottom:10px;padding:10px 14px">
+    <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:12px;color:var(--text2);user-select:none">
+      <span>📊 Gráfico de Rendimiento Combustible <span style="font-weight:400;font-size:11px;color:var(--text3)">(L/Viaje)</span></span>
+      <span style="font-size:11px;color:var(--text3)">Ver gráfico ▾</span>
+    </summary>
+    <div style="margin-top:10px"><div id="c-comb-svg"></div></div>
+  </details>
 </div>
 
 <!-- ============ CONTROL DE COMBUSTIBLE (módulo nuevo, configurable) ============ -->
@@ -2507,21 +2520,20 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      usó. Pedido de Máximo 2026-07-21: "una auditoría completa". -->
 <div id="p-aud-combustible" class="page">
   <div id="subnav-aud-combustible"></div>
-  <div class="card" style="margin-bottom:10px">
-    <div class="st" style="margin-bottom:8px">📅 Período a analizar</div>
-    <div class="fr3">
-      <div class="fg"><label>Desde</label><input class="fc" type="date" id="ac-desde"></div>
-      <div class="fg"><label>Hasta</label><input class="fc" type="date" id="ac-hasta"></div>
-      <div class="fg" style="display:flex;align-items:flex-end;gap:6px">
-        <button class="btn btn-g btn-sm" style="flex:1" onclick="acBuscar()">🔎 Analizar</button>
-        <button class="btn btn-s btn-sm" onclick="acImprimirInforme()">🖨️ Informe</button>
-        <button class="btn btn-s btn-sm" onclick="acExcel()">📊 Excel</button>
+  <div class="card" style="margin-bottom:8px;padding:10px 12px">
+    <div style="display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px">
+      <div class="fg" style="margin:0;min-width:125px;flex:1"><label style="font-size:10px">Desde</label><input class="fc" type="date" id="ac-desde" style="padding:5px 7px;font-size:12px"></div>
+      <div class="fg" style="margin:0;min-width:125px;flex:1"><label style="font-size:10px">Hasta</label><input class="fc" type="date" id="ac-hasta" style="padding:5px 7px;font-size:12px"></div>
+      <div style="display:flex;gap:4px;align-items:center">
+        <button class="btn btn-s btn-xs" onclick="acPreset('semana')" title="Últimos 7 días">7d</button>
+        <button class="btn btn-s btn-xs" onclick="acPreset('quincena')" title="Quincena">15d</button>
+        <button class="btn btn-s btn-xs" onclick="acPreset('mes')" title="Último mes">Mes</button>
       </div>
-    </div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap">
-      <button class="btn btn-s btn-xs" onclick="acPreset('semana')">Últimos 7 días</button>
-      <button class="btn btn-s btn-xs" onclick="acPreset('quincena')">Quincena</button>
-      <button class="btn btn-s btn-xs" onclick="acPreset('mes')">Último mes</button>
+      <div style="display:flex;gap:5px;align-items:center">
+        <button class="btn btn-g btn-sm" onclick="acBuscar()" style="padding:6px 12px">🔎 Analizar</button>
+        <button class="btn btn-s btn-sm" onclick="acImprimirInforme()" title="Imprimir informe" style="padding:6px 9px">🖨️</button>
+        <button class="btn btn-s btn-sm" onclick="acExcel()" title="Exportar Excel" style="padding:6px 9px">📊</button>
+      </div>
     </div>
   </div>
   <div id="ac-cuerpo"><div style="padding:18px;text-align:center;color:var(--text3)">Elegí un período y tocá <b>Analizar</b>.</div></div>
@@ -3681,7 +3693,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261231-1044"></script>
+<script src="app.js?v=20261231-1100"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">
@@ -3967,15 +3979,17 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       </div>
     </div>
 
-    <!-- SECCIÓN 1A-BIS: ASIGNACIÓN RÁPIDA DE PARROQUIA POR UNIDAD Y TURNO -->
-    <div class="card" id="oper-asig-parroquias-card" style="margin-bottom:16px;padding:16px 20px">
-      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
-        <div>
-          <div class="st" style="font-size:15px;display:flex;align-items:center;gap:6px">
-            <span>🗺️</span> Asignación de Parroquia por Unidad y Turno (App Chofer + Denuncias IMAU)
-          </div>
-          <div style="font-size:12px;color:var(--text3);margin-top:2px">Define qué parroquia y puntos críticos IMAU ve cada chofer en su mapa de cabina (incluye turnos nocturnos y domingos a discreción).</div>
+    <!-- SECCIÓN 1A-BIS: ASIGNACIÓN RÁPIDA DE PARROQUIA POR UNIDAD Y TURNO (colapsable para limpiar la vista diaria) -->
+    <details class="card" id="oper-asig-parroquias-card" style="margin-bottom:12px;padding:12px 16px">
+      <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;user-select:none">
+        <div class="st" style="font-size:14px;margin:0;display:flex;align-items:center;gap:6px">
+          <span>🗺️</span> Asignación de Parroquia por Unidad y Turno <span style="font-weight:400;font-size:11px;color:var(--text3)">(App Chofer + Denuncias IMAU)</span>
         </div>
+        <span style="font-size:11px;color:var(--green2);font-weight:700">Asignar / Editar ▾</span>
+      </summary>
+      <div style="margin-top:12px">
+      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <div style="font-size:12px;color:var(--text3)">Define qué parroquia y puntos críticos IMAU ve cada chofer en su mapa de cabina (incluye turnos nocturnos y domingos a discreción).</div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
           <input type="date" id="oper-asig-fecha" class="fc" style="width:auto;padding:5px 8px;font-size:12px" onchange="operCargarAsignacionParroquias()">
           <select id="oper-asig-turno" class="fc" style="width:auto;padding:5px 8px;font-size:12px" onchange="operCargarAsignacionParroquias()">
@@ -3995,17 +4009,20 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
         </div>
       </details>
       <div id="oper-asig-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px"></div>
-    </div>
+      </div>
+    </details>
 
-    <!-- SECCIÓN 1B: HISTÓRICO DE JORNADAS, KILOMETRAJES Y COMBUSTIBLE -->
-    <div class="card" id="oper-hist-card" style="margin-bottom:16px;padding:16px 20px">
-      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
-        <div>
-          <div class="st" style="font-size:15px;display:flex;align-items:center;gap:6px">
-            <span>📜</span> Histórico de Jornadas, Kilometrajes y Combustible
-          </div>
-          <div style="font-size:12px;color:var(--text3);margin-top:2px">Registro histórico por unidad, turno y chofer: kilometrajes, cm de gasoil, litros equivalentes y surtidas</div>
+    <!-- SECCIÓN 1B: HISTÓRICO DE JORNADAS, KILOMETRAJES Y COMBUSTIBLE (colapsable; se abre automático al tocar 📜 Histórico en cualquier camión) -->
+    <details class="card" id="oper-hist-card" style="margin-bottom:14px;padding:12px 16px">
+      <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;user-select:none">
+        <div class="st" style="font-size:14px;margin:0;display:flex;align-items:center;gap:6px">
+          <span>📜</span> Histórico de Jornadas, Kilometrajes y Combustible <span style="font-weight:400;font-size:11px;color:var(--text3)">(odómetros, cm de gasoil y surtidas por chofer)</span>
         </div>
+        <span style="font-size:11px;color:var(--text3);font-weight:700">Consultar ▾</span>
+      </summary>
+      <div style="margin-top:12px">
+      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+        <div style="font-size:12px;color:var(--text3)">Registro histórico por unidad, turno y chofer: kilometrajes, cm de gasoil, litros equivalentes y surtidas</div>
         <div id="oper-hist-resumen" style="display:flex;gap:8px;flex-wrap:wrap;font-size:11px"></div>
       </div>
 
@@ -4054,7 +4071,8 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       <div id="oper-hist-tabla" style="overflow-x:auto;max-height:440px;overflow-y:auto;border:1px solid var(--border);border-radius:10px">
         <div style="color:var(--text3);font-size:12px;padding:18px;text-align:center">Cargando histórico operativo...</div>
       </div>
-    </div>
+      </div>
+    </details>
 
     <!-- SECCIÓN 2: RUTAS IMAU + CUMPLIMIENTO HISTÓRICO -->
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px;margin-bottom:16px">
