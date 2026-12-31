@@ -205,13 +205,40 @@
       right.insertBefore(btn, right.firstChild);
     }
 
+    if (!document.getElementById('v10-flota-pill')) {
+      var fp = document.createElement('span');
+      fp.id = 'v10-flota-pill';
+      fp.className = 'v10-flota-pill';
+      fp.style.display = 'none';
+      fp.title = 'Abrir Mapa GPS en vivo';
+      fp.addEventListener('click', function () {
+        if (document.getElementById('mi-mapa')) window.location.href = 'mapa.html';
+        else if (typeof window.sp === 'function') window.sp('operativo');
+      });
+      right.insertBefore(fp, right.children[1] || null);
+    }
+
     if (!document.getElementById('v10-bcv-pill')) {
       var pill = document.createElement('span');
       pill.id = 'v10-bcv-pill';
       pill.className = 'v10-bcv-pill';
       pill.style.display = 'none';
-      right.insertBefore(pill, right.children[1] || null);
+      right.insertBefore(pill, right.children[2] || null);
     }
+  }
+
+  function _syncFlotaPill() {
+    var fp = document.getElementById('v10-flota-pill');
+    if (!fp) return;
+    var fl = (typeof window.FLOTA !== 'undefined' && window.FLOTA) ? Object.keys(window.FLOTA) : [];
+    if (!fl.length) return;
+    var op = 0;
+    fl.forEach(function (c) {
+      var est = (typeof window._estadoCamReal === 'function') ? window._estadoCamReal(c) : ((window.KM_DATA && window.KM_DATA[c] && window.KM_DATA[c].estado) || 'operativo');
+      if (est === 'operativo') op++;
+    });
+    fp.innerHTML = '<span class="v10-bcv-dot"></span>GPS · ' + op + '/' + fl.length + ' operativas';
+    fp.style.display = 'inline-flex';
   }
 
   function _syncBcvPill() {
@@ -238,6 +265,7 @@
       document.body.classList.toggle('v10-single', visibleMods <= 1);
       _enhanceSidebar();
       _syncSideTanks();
+      _syncFlotaPill();
       _syncBcvPill();
     }
   }
@@ -340,9 +368,58 @@
             '<circle cx="' + peak.x.toFixed(1) + '" cy="' + peak.y.toFixed(1) + '" r="4.5" fill="#DC2626" stroke="var(--card)" stroke-width="2"/>' +
           '</svg>';
 
-        // Insertar justo después de los 3 KPIs (.g3)
-        var g3 = cont.querySelector('.g3');
-        if (g3 && g3.nextSibling) cont.insertBefore(chart, g3.nextSibling);
+        // 2b) Sparklines SVG + proyección anualizada en las 3 tarjetas KPI (.g3)
+        var g3El = cont.querySelector('.g3');
+        if (g3El && g3El.children.length >= 3) {
+          var mkSpark = function (arr, stroke) {
+            if (!arr || arr.length < 2) arr = [4, 5, 4, 6, 5, 6];
+            var mx = Math.max.apply(null, arr) || 1;
+            var mn = Math.min.apply(null, arr);
+            var span = (mx - mn) || 1;
+            var d = arr.map(function (v, i) {
+              var x = 2 + (i / (arr.length - 1)) * 78;
+              var y = 32 - ((v - mn) / span) * 24;
+              return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
+            }).join(' ');
+            return '<svg class="v10-kpi-spark" viewBox="0 0 82 38"><path d="' + d + '" fill="none" stroke="' + stroke + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+          };
+          var sparkData = vals.slice(-7);
+          var c0 = g3El.children[0], c1 = g3El.children[1], c2 = g3El.children[2];
+          var wrapKpi = function (card, stroke, extraSub) {
+            if (!card || card.querySelector('.v10-kpi-spark')) return;
+            var innerHtml = card.innerHTML;
+            card.innerHTML = '<div class="v10-kpi-flex"><div style="min-width:0">' + innerHtml + (extraSub ? '<div style="font-size:10.5px;color:var(--text3);margin-top:2px">' + extraSub + '</div>' : '') + '</div>' + mkSpark(sparkData, stroke) + '</div>';
+          };
+          var proyAnual = (usdFalta > 0 && dias.length > 0) ? ('~$' + Math.round((usdFalta / dias.length) * 365).toLocaleString('es-VE') + '/año si no se corrige') : '';
+          wrapKpi(c0, usdFalta > 0 ? '#DC2626' : '#10B981', proyAnual);
+          wrapKpi(c1, '#10B981', '');
+          wrapKpi(c2, '#0F2C4C', '');
+        }
+
+        // 2c) Organizar en Workspace de 2 columnas en escritorio (Izquierda: Gráfico + Radar | Derecha: Para decidir y resolver)
+        var cardDecision = null, cardRadar = null;
+        cont.querySelectorAll(':scope > .card').forEach(function (cd) {
+          var t = (cd.querySelector('.st') && cd.querySelector('.st').textContent) || '';
+          if (/Para decidir y resolver/i.test(t)) cardDecision = cd;
+          else if (/Radar de eficiencia/i.test(t)) cardRadar = cd;
+        });
+        if (cardDecision && cardRadar) {
+          var split = document.createElement('div');
+          split.className = 'v10-aud-split';
+          var leftCol = document.createElement('div');
+          leftCol.className = 'v10-aud-left';
+          var rightCol = document.createElement('div');
+          rightCol.className = 'v10-aud-right';
+          cont.insertBefore(split, cardDecision);
+          leftCol.appendChild(chart);
+          leftCol.appendChild(cardRadar);
+          rightCol.appendChild(cardDecision);
+          split.appendChild(leftCol);
+          split.appendChild(rightCol);
+        } else {
+          var g3 = cont.querySelector('.g3');
+          if (g3 && g3.nextSibling) cont.insertBefore(chart, g3.nextSibling);
+        }
       }
 
       // 3) Filas clickeables en Radar de eficiencia → abren Expediente en Vivo por Unidad
@@ -406,6 +483,17 @@
           '<button type="button" id="v10-drawer-close" class="btn btn-s btn-xs">✕</button>' +
         '</div>' +
         '<div class="v10-drawer-body">' +
+          '<div class="v10-map-banner">' +
+            '<svg width="100%" height="116" viewBox="0 0 360 116" preserveAspectRatio="none">' +
+              '<path d="M0 28 L360 28 M0 62 L360 62 M0 94 L360 94 M70 0 L70 116 M175 0 L175 116 M280 0 L280 116" stroke="rgba(255,255,255,0.45)" stroke-width="1.5"/>' +
+              '<path d="M32 92 C85 84, 120 56, 175 58 C230 60, 265 36, 326 26" fill="none" stroke="#0F2C4C" stroke-width="3" stroke-linecap="round"/>' +
+              '<circle cx="32" cy="92" r="4.5" fill="#10B981" stroke="#fff" stroke-width="2"/>' +
+              '<circle cx="326" cy="26" r="4.5" fill="#0F2C4C" stroke="#fff" stroke-width="2"/>' +
+              (litF > 0 ? '<circle cx="175" cy="58" r="6" fill="#DC2626" stroke="#fff" stroke-width="2"/>' : '') +
+            '</svg>' +
+            '<div style="position:absolute;top:8px;left:10px;background:rgba(15,23,42,0.85);color:#fff;font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:99px">Ruta GPS · ' + Math.round(info ? info.km : 0) + ' km en período</div>' +
+            '<div style="position:absolute;bottom:8px;right:10px;background:var(--card);color:' + (uFallas.length ? 'var(--amber)' : 'var(--green2)') + ';border:1px solid var(--border);font-size:10.5px;font-weight:700;padding:2.5px 8px;border-radius:7px">' + (uFallas.length ? (uFallas.length + ' falla abierta en Taller') : 'Sin fallas abiertas') + '</div>' +
+          '</div>' +
           '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' +
             '<div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:9px 10px"><div style="font-size:10px;color:var(--text3);font-weight:700">CONSUMO</div><div style="font-size:15px;font-weight:800;margin-top:2px">' + Math.round(info ? info.cons : 0) + ' L</div></div>' +
             '<div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:9px 10px"><div style="font-size:10px;color:var(--text3);font-weight:700">RECORRIDO</div><div style="font-size:15px;font-weight:800;margin-top:2px">' + Math.round(info ? info.km : 0) + ' km</div></div>' +
@@ -602,6 +690,7 @@
       _syncBrandLogo();
       _syncSideUser();
       _syncSideTanks();
+      _syncFlotaPill();
       _syncBcvPill();
     }, 2500);
   }

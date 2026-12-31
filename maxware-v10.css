@@ -521,6 +521,91 @@ html[data-ui="v10"] #oper-flota-grid > div:hover {
   box-shadow: 0 6px 18px rgba(15, 23, 42, 0.08);
 }
 
+/* ── AUDITORÍA ULTRA COMPLETA: SPARKLINES EN KPIs + WORKSPACE 2 COLUMNAS + PÍLDORA FLOTA ── */
+.v10-flota-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 99px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.28);
+  color: var(--green2);
+  cursor: pointer;
+  white-space: nowrap;
+}
+html[data-ui="v10"][data-theme="light"] .v10-flota-pill {
+  background: #ECFDF5;
+  border-color: #A7F3D0;
+  color: #047857;
+}
+@media (max-width: 1180px) {
+  .v10-flota-pill { display: none !important; }
+}
+
+.v10-kpi-flex {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.v10-kpi-spark {
+  width: 82px;
+  height: 38px;
+  flex-shrink: 0;
+}
+.v10-kpi-badge {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1.5px 7px;
+  border-radius: 99px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.v10-kb-red { background: rgba(220, 38, 38, 0.12); color: var(--red); }
+.v10-kb-green { background: rgba(16, 185, 129, 0.14); color: var(--green2); }
+.v10-kb-slate { background: var(--bg3); color: var(--text2); border: 1px solid var(--border); }
+
+.v10-aud-split {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-bottom: 10px;
+}
+@media (min-width: 1200px) {
+  .v10-aud-split {
+    grid-template-columns: 1.38fr 1fr;
+    align-items: start;
+  }
+  .v10-aud-right > .card {
+    max-height: 540px;
+    overflow-y: auto;
+  }
+}
+.v10-aud-left {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.v10-aud-right {
+  min-width: 0;
+}
+.v10-map-banner {
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: linear-gradient(135deg, #E8EFF7 0%, #DBEAFE 100%);
+  position: relative;
+  height: 116px;
+}
+html[data-ui="v10"]:not([data-theme="light"]) .v10-map-banner {
+  background: linear-gradient(135deg, #0F1E36 0%, #162B4D 100%);
+}
+
 /* Estilo unificado del sidebar (tanto fijo en desktop como drawer en móvil) */
 html[data-ui="v10"] #nav-menu > div {
   background: var(--v10-side-bg) !important;
