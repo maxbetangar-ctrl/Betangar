@@ -77,8 +77,8 @@
   function _syncBrandLogo() {
     var slot = document.getElementById('v10-brand-slot');
     var titleEl = document.getElementById('v10-brand-title');
-    var brandName = (document.getElementById('brand-dash') && document.getElementById('brand-dash').textContent) || 'Betangar';
-    var shortName = brandName.replace(/^Inversiones\s+/i, '').replace(/\s+C\.?A\.?$/i, '').trim() || 'Betangar';
+    var brandName = (document.getElementById('brand-dash') && document.getElementById('brand-dash').textContent) || (typeof window.brandNom === 'function' ? window.brandNom() : 'FlotaMax');
+    var shortName = brandName.replace(/^Inversiones\s+/i, '').replace(/\s+C\.?A\.?$/i, '').trim() || 'FlotaMax';
     if (titleEl) titleEl.textContent = shortName;
     if (!slot) return;
     var src = _getRealLogoSrc();
@@ -124,7 +124,7 @@
       brand.className = 'v10-side-brand';
       brand.innerHTML =
         '<div id="v10-brand-slot" class="v10-side-mark">B</div>' +
-        '<div style="min-width:0"><div id="v10-brand-title" class="v10-side-title">Betangar</div><div class="v10-side-sub">FlotaMax OS</div></div>';
+        '<div style="min-width:0"><div id="v10-brand-title" class="v10-side-title">FlotaMax</div><div class="v10-side-sub">FlotaMax OS</div></div>';
 
       var foot = document.createElement('div');
       foot.className = 'v10-side-foot';
@@ -631,7 +631,7 @@
       '<div class="v10-cmd-box">' +
         '<div class="v10-cmd-input-wrap">' +
           '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--text3)"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>' +
-          '<input type="text" class="v10-cmd-input" id="v10-cmd-input" placeholder="Ir a módulo o unidad (ej: combustible, nómina, JAC-B001)..." autocomplete="off">' +
+          '<input type="text" class="v10-cmd-input" id="v10-cmd-input" placeholder="Ir a módulo o unidad (ej: combustible, nómina, bancos)..." autocomplete="off">' +
           '<span class="v10-kbd">ESC</span>' +
         '</div>' +
         '<div class="v10-cmd-list" id="v10-cmd-list"></div>' +
@@ -810,10 +810,65 @@
     }, { passive: true });
   }
 
+  // ── MODAL ÚNICO DE BIENVENIDA FELIZ AÑO 2027 (1 sola vez tras login, hasta 15/01/2027) ──
+  function _maybeShowNewYear2027() {
+    try {
+      if (!document.body.classList.contains('v10-auth')) return;
+      if (document.getElementById('v10-ny-2027')) return;
+      var hoy = (typeof window.fechaVE === 'function')
+        ? window.fechaVE()
+        : new Date(Date.now() - 4 * 3600000).toISOString().slice(0, 10);
+      if (hoy < '2026-12-31' || hoy > '2027-01-15') return;
+      var usr = (window.SESION && (window.SESION.user || window.SESION.nombre)) ? String(window.SESION.user || window.SESION.nombre).toLowerCase().replace(/[^a-z0-9]/g, '') : 'usr';
+      var key = 'maxware_feliz_2027_visto_' + usr;
+      if (localStorage.getItem(key) === '1' || localStorage.getItem('maxware_feliz_2027_visto') === '1') return;
+
+      var cerrar = function () {
+        try {
+          localStorage.setItem(key, '1');
+          localStorage.setItem('maxware_feliz_2027_visto', '1');
+        } catch (e) {}
+        var el = document.getElementById('v10-ny-2027');
+        if (el) el.remove();
+      };
+
+      var ov = document.createElement('div');
+      ov.id = 'v10-ny-2027';
+      ov.className = 'v10-ny-backdrop';
+      ov.innerHTML =
+        '<div class="v10-ny-card" role="dialog" aria-modal="true" aria-label="Feliz Año Nuevo 2027">' +
+          '<div class="v10-ny-hero">' +
+            '<div class="v10-ny-badge">🎁 Regalo de Año Nuevo · Nueva Versión</div>' +
+            '<h2 class="v10-ny-title">¡Feliz Año Nuevo 2027!</h2>' +
+            '<div class="v10-ny-sub">Les deseamos un 2027 lleno de salud, orden y crecimiento para todo su equipo. Para arrancar el año con el pie derecho, les regalamos esta actualización completa del sistema:</div>' +
+          '</div>' +
+          '<div class="v10-ny-body">' +
+            '<ul class="v10-ny-list">' +
+              '<li><span>🎨</span><div><b>Diseño completamente renovado:</b> Modo Oscuro y Modo Claro, menú lateral moderno y buscador rápido (<code>Ctrl+K</code>).</div></li>' +
+              '<li><span>📊</span><div><b>Gráficos 100 % interactivos:</b> pase el cursor o toque cualquier barra para ver cifras exactas y cambie períodos en vivo.</div></li>' +
+              '<li><span>⚡</span><div><b>Pantallas más limpias y ágiles:</b> lo importante para decidir arriba y formularios ocasionales organizados en 1 clic.</div></li>' +
+              '<li><span>🛡️</span><div><b>Mejoras en operación y control:</b> combustible, choferes, portería y avisos optimizados para el día a día.</div></li>' +
+            '</ul>' +
+            '<button type="button" id="v10-ny-ok" class="v10-ny-btn">✨ Comenzar 2027 con la nueva versión</button>' +
+          '</div>' +
+        '</div>';
+
+      ov.addEventListener('click', function (e) { if (e.target === ov) cerrar(); });
+      document.body.appendChild(ov);
+      var btn = document.getElementById('v10-ny-ok');
+      if (btn) btn.addEventListener('click', cerrar);
+      var onEsc = function (e) {
+        if (e.key === 'Escape') { document.removeEventListener('keydown', onEsc); cerrar(); }
+      };
+      document.addEventListener('keydown', onEsc);
+    } catch (e) {}
+  }
+
   function _boot() {
     _initChartTooltips();
     _enhanceTopbar();
     _syncAuthState();
+    setTimeout(_maybeShowNewYear2027, 900);
 
     if (typeof MutationObserver !== 'undefined') {
       var lo = document.getElementById('login-overlay');
@@ -839,6 +894,7 @@
       _syncSideTanks();
       _syncFlotaPill();
       _syncBcvPill();
+      _maybeShowNewYear2027();
     }, 2500);
   }
 

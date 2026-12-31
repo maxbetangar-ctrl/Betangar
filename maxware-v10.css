@@ -1136,6 +1136,109 @@ html[data-ui="v10"][data-theme="light"] .v10-per-pill.on {
   color: #FFFFFF;
 }
 
+/* ── MODAL ÚNICO DE BIENVENIDA FELIZ AÑO 2027 ── */
+.v10-ny-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: rgba(2, 6, 23, 0.76);
+  backdrop-filter: blur(6px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  animation: v10FadeIn .25s ease both;
+}
+.v10-ny-card {
+  width: min(500px, 100%);
+  background: var(--card);
+  border: 1px solid rgba(217, 155, 38, 0.45);
+  border-radius: 18px;
+  overflow: hidden;
+  box-shadow: 0 28px 70px rgba(0, 0, 0, 0.55);
+}
+.v10-ny-hero {
+  background: linear-gradient(125deg, #0B1F38 0%, #0F2C4C 58%, #163B63 100%);
+  padding: 22px 24px 18px;
+  border-bottom: 2px solid #D99B26;
+  color: #F8FAFC;
+  text-align: center;
+}
+.v10-ny-badge {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  padding: 4px 11px;
+  border-radius: 99px;
+  background: rgba(217, 155, 38, 0.18);
+  border: 1px solid rgba(217, 155, 38, 0.55);
+  color: #FDE68A;
+  margin-bottom: 10px;
+}
+.v10-ny-title {
+  font-family: var(--f-disp, sans-serif);
+  font-size: 23px;
+  font-weight: 800;
+  color: #FFFFFF;
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+.v10-ny-sub {
+  font-size: 12.5px;
+  color: #CBD5E1;
+  margin-top: 6px;
+  line-height: 1.5;
+}
+.v10-ny-body {
+  padding: 18px 22px 20px;
+}
+.v10-ny-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin: 0 0 18px;
+  padding: 0;
+  list-style: none;
+}
+.v10-ny-list li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12.5px;
+  color: var(--text2);
+  line-height: 1.45;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 9px 12px;
+}
+.v10-ny-list li b {
+  color: var(--text);
+}
+.v10-ny-btn {
+  width: 100%;
+  min-height: 46px;
+  border: none;
+  border-radius: 10px;
+  background: linear-gradient(135deg, #D99B26 0%, #B7791F 100%);
+  color: #FFFFFF;
+  font-family: var(--f-disp, sans-serif);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(217, 155, 38, 0.35);
+  transition: transform .12s ease, box-shadow .16s ease;
+}
+.v10-ny-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 24px rgba(217, 155, 38, 0.48);
+}
+.v10-ny-btn:active {
+  transform: scale(0.985);
+}
+
 /* Inputs & Tablas */
 html[data-ui="v10"] .fc {
   background: var(--bg3);
