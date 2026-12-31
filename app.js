@@ -7365,7 +7365,9 @@ function renderMantSubnav(activo){
   var ids=['checklist','mecanico','km','llantas','validar-combustible'];
   var visibles=ids.reduce(function(s,i){return s+(perms.indexOf(i)>=0?1:0);},0);
   var html=visibles>=2?('<div class="switch-row" style="margin-bottom:10px">'+tab('checklist','📋 Check List')+(perms.indexOf('checklist')>=0?('<div class="sw'+('histfallas'===activo?' on':'')+'" onclick="sp(\'histfallas\')">📜 Historial</div>'):'')+tab('mecanico','🔧 Mecánico')+tab('km','🛠 Km / Servicio')+tab('llantas','🔄 Llantas')+tab('validar-combustible','⛽ Validar Mov. Comb.')+'</div>'):'';
-  ['subnav-checklist','subnav-mecanico','subnav-km','subnav-llantas','subnav-histfallas','subnav-validar-combustible'].forEach(function(pid){var el=document.getElementById(pid);if(el)el.innerHTML=html;});
+  var pidsM=['subnav-checklist','subnav-mecanico','subnav-km','subnav-llantas','subnav-histfallas'];
+  if(activo==='validar-combustible' && perms.indexOf('combustible')<0) pidsM.push('subnav-validar-combustible');
+  pidsM.forEach(function(pid){var el=document.getElementById(pid);if(el)el.innerHTML=html;});
 }
 // Entrada de menú unificada "Mantenimiento": abre el primer sub-módulo que el rol pueda ver.
 // (Órdenes de Servicio se movió a Financiero → Proveedores; ya NO vive en Mantenimiento.)
@@ -7660,7 +7662,11 @@ function sp(id){
     if(id==='porteria')portIniciar();
     if(id==='checklist'){renderMantSubnav('checklist');clIniciar();}if(id==='mensajes-wa')renderMensajesWA();
     if(id==='mecanico'){renderMantSubnav('mecanico');mecIniciar();}
-    if(id==='validar-combustible'){renderMantSubnav('validar-combustible');renderValidarCombustible();}
+    if(id==='validar-combustible'){
+      if(typeof misPermisos==='function' && misPermisos().indexOf('combustible')>=0) renderCombSubnav('validar-combustible');
+      else renderMantSubnav('validar-combustible');
+      renderValidarCombustible();
+    }
     if(id==='banco-bnc'){renderBancoSubnav('banco-bnc');bncCargarConfig();}
     if(id==='conciliacion'){renderBancoSubnav('conciliacion');renderConciliacionBNC();}
     if(id==='relacion'){renderBancoSubnav('relacion');relTab(REL_TAB||'pend');}
@@ -46107,11 +46113,15 @@ async function renderValidarCombustible(){
   var filtro = (document.getElementById('vc-filtro-est')||{}).value || 'pendiente';
   var tipoF  = (document.getElementById('vc-filtro-tipo')||{}).value || 'todos';
   if(!document.getElementById('vc-tabla-wrap')){
+    var _puedeComb=(typeof misPermisos==='function' && misPermisos().indexOf('combustible')>=0);
     el.innerHTML =
       '<div id="subnav-validar-combustible"></div>'+
       '<div class="card">'+
         '<div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">'+
-          '<div class="st">⛽ Validación de Movimientos Internos de Combustible</div>'+
+          '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">'+
+            (_puedeComb?'<button type="button" class="btn btn-s btn-xs" onclick="sp(\'combustible\')">← Volver a Combustible</button>':'')+
+            '<div class="st" style="margin:0">⛽ Validación de Movimientos Internos de Combustible</div>'+
+          '</div>'+
           '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">'+
             '<select class="fc" id="vc-filtro-est" onchange="renderValidarCombustible()" style="padding:5px 8px;font-size:12px;width:auto">'+
               '<option value="pendiente">⏳ Pendientes de validar</option>'+
@@ -46133,8 +46143,11 @@ async function renderValidarCombustible(){
         '<div id="vc-tabla-wrap" style="margin-top:10px;overflow-x:auto"><div style="color:var(--text3);font-size:12px;padding:10px">Cargando movimientos…</div></div>'+
       '</div>';
   }
-  try{ if(typeof renderCombSubnav==='function') renderCombSubnav('validar-combustible'); }catch(_ec){}
-  try{ if(typeof renderMantSubnav==='function') renderMantSubnav('validar-combustible'); }catch(_em){}
+  try{
+    var _pVc=(typeof misPermisos==='function')?misPermisos():[];
+    if(_pVc.indexOf('combustible')>=0 && typeof renderCombSubnav==='function') renderCombSubnav('validar-combustible');
+    else if(typeof renderMantSubnav==='function') renderMantSubnav('validar-combustible');
+  }catch(_ec){}
   try{ if(typeof window.BTG_refrescarGuia==='function') window.BTG_refrescarGuia(); }catch(_eg){}
   var wrap = document.getElementById('vc-tabla-wrap');
   if(!(DB_READY&&supabase)){ wrap.innerHTML='<div style="color:var(--red);font-size:12px;padding:10px">Sin conexión a la base de datos.</div>'; return; }
