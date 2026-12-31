@@ -2237,30 +2237,43 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
 <!-- COMBUSTIBLE -->
 <div id="p-combustible" class="page">
   <div id="subnav-combustible"></div>
-  <div class="g3" style="margin-bottom:10px">
+  <!-- Barra condicional: solo aparece cuando hay surtidas/trasvases/devoluciones pendientes de validar -->
+  <div id="comb-pend-bar" style="display:none;margin-bottom:10px;padding:9px 14px;border-radius:10px;background:rgba(245,158,11,.14);border:1px solid rgba(245,158,11,.55);display:none;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">
+    <div style="font-size:12px;font-weight:700;color:var(--amber)" id="comb-pend-txt">🔔 Movimientos pendientes por validar</div>
+    <button type="button" class="btn btn-y btn-xs" onclick="sp('validar-combustible')">✅ Revisar y validar ahora</button>
+  </div>
+  <div class="g2" style="margin-bottom:10px">
     <div class="card">
-      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;gap:6px">
-        <div class="st">Tanques Internos (Galpón)</div>
-        <button class="btn btn-s btn-xs" onclick="cargarSaldosTanquesGalpon(true)" title="Recalcular saldos reales desde movimientos">↻ Recalcular</button>
+      <div class="sh" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+        <div class="st">🛢️ Tanques Internos (Galpón 1 y 2)</div>
+        <div style="display:flex;gap:5px">
+          <button class="btn btn-g btn-xs" onclick="combAbrirSeccion('card-comb-movimientos','dev')" title="Registrar traslado o salida de patio">+ Movimiento patio</button>
+          <button class="btn btn-s btn-xs" onclick="combAbrirSeccion('card-medicion-galpon')" title="Medir altura con regla graduada">📏 Regla</button>
+          <button class="btn btn-s btn-xs" onclick="cargarSaldosTanquesGalpon(true)" title="Recalcular saldos reales desde movimientos">↻</button>
+        </div>
       </div>
       <div id="tank-cap-sub" style="font-size:11px;color:var(--text3);margin-bottom:6px">Galpón 1 + Galpón 2 · Capacidad real: 4.397 L (calculado en vivo)</div>
       <div class="tank-viz"><div class="tank-fill" id="tank-fill"></div><div class="tank-lbl" id="tank-lbl">-</div></div>
       <div id="tank-alerta" style="font-size:11px;text-align:center;margin-top:4px"></div>
       <div id="tank-desglose-galpon" style="margin-top:8px;display:flex;flex-direction:column;gap:6px"></div>
-      <div class="sep"></div>
-      <div class="fr2">
-        <div class="fg"><label>Nivel Total (L)</label><input class="fc" id="tank-niv" type="number" placeholder="4397" readonly title="Calculado en vivo desde movimientos de Galpón 1 + Galpón 2"></div>
-        <div class="fg"><label>Ajuste manual (± L)</label><input class="fc" id="tank-add" type="number" placeholder="Ej: +150 o -80"></div>
-      </div>
-      <div class="fr2">
-        <div class="fg"><label>Tanque a ajustar</label><select class="fc" id="tank-add-tq"><option value="galpon_1">🛢️ Galpón 1</option><option value="galpon_2">🛢️ Galpón 2</option></select></div>
-        <div class="fg"><label>Fecha del ajuste</label><input class="fc" id="tank-f" type="date"></div>
-      </div>
-      <button class="btn btn-s btn-sm" style="width:100%" onclick="addCombustible()">± Guardar Ajuste en Tanque</button>
+      <details style="margin-top:10px;border-top:1px solid var(--border);padding-top:8px">
+        <summary style="cursor:pointer;font-size:11px;font-weight:700;color:var(--text2);user-select:none">± Ajuste manual de inventario (Galpón 1 / Galpón 2) ▾</summary>
+        <div style="margin-top:8px">
+          <div class="fr2">
+            <div class="fg"><label>Nivel Total (L)</label><input class="fc" id="tank-niv" type="number" placeholder="4397" readonly title="Calculado en vivo desde movimientos de Galpón 1 + Galpón 2"></div>
+            <div class="fg"><label>Ajuste manual (± L)</label><input class="fc" id="tank-add" type="number" placeholder="Ej: +150 o -80"></div>
+          </div>
+          <div class="fr2">
+            <div class="fg"><label>Tanque a ajustar</label><select class="fc" id="tank-add-tq"><option value="galpon_1">🛢️ Galpón 1</option><option value="galpon_2">🛢️ Galpón 2</option></select></div>
+            <div class="fg"><label>Fecha del ajuste</label><input class="fc" id="tank-f" type="date"></div>
+          </div>
+          <button class="btn btn-s btn-sm" style="width:100%" onclick="addCombustible()">± Guardar Ajuste en Tanque</button>
+        </div>
+      </details>
     </div>
     <div class="card">
-      <div class="sh"><div class="st">🛢️ Compra de Combustible</div></div>
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px">El precio $/L se fija en la COMPRA (a la tasa de hoy) y el tanque queda con ESE costo hasta la próxima compra. El despacho a camión usa el costo del tanque.</div>
+      <div class="sh"><div class="st">🛢️ Compra de Combustible (Cisterna)</div></div>
+      <div style="font-size:11px;color:var(--text3);margin-bottom:6px">El precio $/L se fija en la COMPRA (a la tasa de hoy) y el tanque queda con ESE costo hasta la próxima compra.</div>
       <div class="fr2">
         <div class="fg"><label>Proveedor</label><select class="fc" id="gcomp-prov" onchange="gcompPrefillPrecio()"><option value="tumaca">Tumaca</option><option value="boscan">Transporte Boscán</option></select></div>
         <div class="fg"><label>Tanque destino</label><select class="fc" id="gcomp-tanque"><option value="galpon_1">🛢️ Galpón 1</option><option value="galpon_2">🛢️ Galpón 2</option></select></div>
@@ -2275,77 +2288,13 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
       </div>
       <button class="btn btn-g btn-sm" style="width:100%" onclick="guardarCompraCombustible()">🛢️ Registrar Compra</button>
     </div>
-    <div class="card">
-      <div class="sh"><div class="st">⛽ Despacho a Camión</div></div>
-      <!-- ══ PANTALLA JUBILADA — SOLO LECTURA (2026-08-18) ══════════════════════════════
-           El surtido lo carga el CHOFER desde su teléfono, en la pestaña «⛽ Surtir» (tabla
-           `surtidas`). Esta pantalla es el camino VIEJO y quedó viva después de ser
-           reemplazada: en Betangar, entre el 22/07 y el 01/08 se cargó por los dos lados y
-           quedaron 22 filas repetidas (2.580 L) inflando el consumo de la flota y la utilidad.
-           Se limpiaron el 18/08 y se cerró la puerta acá.
-           ⚠️ Quitar el formulario NO es el candado: el candado está en guardarGasoil(), que
-           rechaza el guardado. Una pantalla escondida se alcanza igual desde una pestaña vieja
-           en caché. Si algún día se reabre, hay que reabrir las dos cosas. ══ -->
-      <div style="background:#2a2410;border:1px solid #6b5a1a;border-radius:8px;padding:10px;font-size:12px;color:#e8d9a0;margin-bottom:10px;line-height:1.5">
-        <b>Esta pantalla ya no carga despachos.</b><br>
-        El surtido lo registra el chofer desde su teléfono, en <b>⛽ Surtir</b>. Si se cargara también acá, el mismo combustible quedaría contado <b>dos veces</b>.<br>
-        · Para ponerle el costo a las surtidas de estación → <b>💵 Definir costo del período</b>.<br>
-        · Para el gasoil que entra al tanque del galpón → <b>🛢️ Compra de Combustible</b>, aquí arriba.<br>
-        Abajo queda el histórico, que se sigue consultando.
-      </div>
-      <div class="fr2" style="margin-bottom:8px"><div class="fg" style="margin-bottom:0"><label>Filtrar camion</label><select class="fc" id="gc-filtro-cam" onchange="renderGasoil()" style="font-size:11px;padding:5px 8px"><option value="">Todos</option></select></div><div class="fg" style="margin-bottom:0"><label>Filtrar fecha</label><input class="fc" id="gc-filtro-fecha" type="date" onchange="renderGasoil()" style="font-size:11px;padding:5px 8px"></div></div>
-      <div style="text-align:right;margin-bottom:4px"><button class="btn btn-s btn-xs" onclick="document.getElementById('gc-filtro-cam').value='';document.getElementById('gc-filtro-fecha').value='';renderGasoil()">Limpiar filtros</button></div>
-      <div class="tw" style="max-height:160px;overflow-y:auto"><table><thead><tr><th>Fecha</th><th>Camion</th><th>L</th><th>Fuente</th><th>$</th><th></th></tr></thead><tbody id="tb-gasoil"></tbody></table></div>
-    </div>
-    <div class="card">
-      <div class="sh"><div class="st">Gasolina Personal</div></div>
-      <div class="fr2"><div class="fg"><label>Persona</label><select class="fc" id="gp-per"><option>Supervisor Ruta (moto)</option><option>Gte. Operaciones</option><option>Mecanico</option><option>Vehiculo Peugeot Partner</option><option>Jinet</option><option>Máximo</option><option>Otro</option></select></div><div class="fg"><label>Litros</label><input class="fc" id="gp-lit" type="number" placeholder="0"></div></div>
-      <div class="fr2"><div class="fg"><label>Fecha</label><input class="fc" id="gp-f" type="date"></div><div class="fg"><label>Monto $</label><input class="fc" id="gp-m" placeholder="auto" style="font-family:var(--m)"></div></div>
-      <button class="btn btn-g btn-sm" style="width:100%;margin-bottom:8px" onclick="guardarGasol()">Registrar</button>
-      <div class="fr2" style="margin-bottom:8px"><div class="fg" style="margin:0"><label style="font-size:10px">Filtrar por fecha</label><input class="fc" id="gp-filtro-f" type="date" onchange="renderGasolPersonal()" style="padding:6px 8px"></div><div class="fg" style="margin:0"><label style="font-size:10px">Filtrar por persona</label><select class="fc" id="gp-filtro-per" onchange="renderGasolPersonal()" style="padding:6px 8px"><option value="">Todas</option></select></div></div>
-      <div style="text-align:right;margin-bottom:4px"><button class="btn btn-s btn-xs" onclick="document.getElementById('gp-filtro-f').value='';document.getElementById('gp-filtro-per').value='';renderGasolPersonal()">Limpiar filtros</button></div>
-      <div class="tw" style="max-height:160px;overflow-y:auto"><table><thead><tr><th>Fecha</th><th>Persona</th><th>L</th><th>$</th><th></th></tr></thead><tbody id="tb-gasol"></tbody></table></div>
-    </div>
   </div>
-  <div class="card" id="card-medicion-galpon" style="margin-bottom:10px">
-    <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-      <div class="st">📏 Medición y Balance de Tanques del Galpón (Regla Graduada)</div>
-      <div style="font-size:11px;color:var(--text3)">Galpón 1 y Galpón 2 · Cubicación real cm → L</div>
-    </div>
-    <div class="g2" style="margin-bottom:10px">
-      <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:var(--bg3)">
-        <div style="font-weight:700;font-size:12px;margin-bottom:8px">📏 Registrar Medición</div>
-        <div class="fr2">
-          <div class="fg"><label>Tanque</label><select class="fc" id="cc-med-tanque" onchange="ccCalcLitros()"></select></div>
-          <div class="fg"><label>Momento</label><select class="fc" id="cc-med-momento"><option value="inicio">Inicio del día</option><option value="fin">Fin del día</option></select></div>
-        </div>
-        <div class="fr2">
-          <div class="fg"><label>Altura medida (cm)</label><input class="fc" id="cc-med-cm" type="number" step="0.1" min="0" placeholder="0" oninput="ccCalcLitros()"></div>
-          <div class="fg"><label>Litros (auto)</label><input class="fc" id="cc-med-litros" readonly style="font-family:var(--m);font-weight:700;color:var(--green2)" placeholder="0"></div>
-        </div>
-        <div class="fr2">
-          <div class="fg"><label>Fecha</label><input class="fc" id="cc-med-fecha" type="date"></div>
-          <div class="fg"><label>Registrado por</label><select class="fc" id="cc-med-por"></select></div>
-        </div>
-        <div class="fg"><label>Notas (opcional)</label><input class="fc" id="cc-med-notas" placeholder=""></div>
-        <button class="btn btn-g btn-sm" style="width:100%" onclick="guardarMedicionTanque()">💾 Registrar Medición</button>
-      </div>
-      <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:var(--bg3)">
-        <div style="font-weight:700;font-size:12px;margin-bottom:8px">⚖️ Balance del Día — Galpón</div>
-        <div class="fg" style="margin-bottom:8px"><label>Fecha del balance</label><input class="fc" id="cc-bal-fecha" type="date" onchange="renderCCBalance()"></div>
-        <div id="cc-balance"></div>
-      </div>
-    </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
-      <div style="font-weight:700;font-size:12px">Mediciones registradas</div>
-      <input class="fc" id="cc-med-filtro-fecha" type="date" onchange="renderCCMediciones()" style="width:auto;font-size:11px;padding:5px 8px">
-    </div>
-    <div class="tw" style="max-height:220px;overflow-y:auto"><table><thead><tr><th>Fecha</th><th>Tanque</th><th>Momento</th><th>cm</th><th>Litros</th><th>Por</th><th></th></tr></thead><tbody id="cc-tb-med"></tbody></table></div>
-  </div>
-  <div class="card" id="card-comb-movimientos" style="margin-bottom:10px">
-    <div class="sh" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
-      <div class="st">🔁 Movimientos de Combustible en Patio (Traslados y Salidas)</div>
-    </div>
+  <details class="card" id="card-comb-movimientos" style="margin-bottom:10px;padding:10px 14px">
+    <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:800;font-size:13px;color:var(--text1);user-select:none">
+      <span>🔁 Movimientos de Combustible en Patio <span style="font-weight:400;font-size:11px;color:var(--text3)">(Camión→Galpón · Galpón↔Galpón · Camión→Camión · Salida de Tanque)</span></span>
+      <span style="font-size:11px;color:var(--green2)">Abrir / Registrar ▾</span>
+    </summary>
+    <div style="margin-top:10px">
     <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
       <button type="button" id="comb-tab-dev" onclick="combSwitchMovTab('dev')" class="btn btn-g btn-sm" style="flex:1;min-width:140px;font-weight:700">🛢️ Camión → Galpón</button>
       <button type="button" id="comb-tab-t2t" onclick="combSwitchMovTab('t2t')" class="btn btn-s btn-sm" style="flex:1;min-width:140px;font-weight:700">🔄 Galpón ↔ Galpón</button>
@@ -2452,7 +2401,69 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
         <table><thead><tr><th>Fecha</th><th>Origen</th><th>Destino</th><th style="text-align:right">Litros</th><th>Nota</th><th>Registrado por</th></tr></thead><tbody id="comb-t2t-lista"><tr><td colspan="6" style="text-align:center;color:var(--text3)">Cargando…</td></tr></tbody></table>
       </div>
     </div>
-  </div>
+    </div>
+  </details>
+  <details class="card" id="card-medicion-galpon" style="margin-bottom:10px;padding:10px 14px">
+    <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:800;font-size:13px;color:var(--text1);user-select:none">
+      <span>📏 Medición y Balance de Tanques del Galpón <span style="font-weight:400;font-size:11px;color:var(--text3)">(Regla Graduada cm → L)</span></span>
+      <span style="font-size:11px;color:var(--text3)">Abrir medición ▾</span>
+    </summary>
+    <div style="margin-top:10px">
+      <div class="g2" style="margin-bottom:10px">
+        <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:var(--bg3)">
+          <div style="font-weight:700;font-size:12px;margin-bottom:8px">📏 Registrar Medición</div>
+          <div class="fr2">
+            <div class="fg"><label>Tanque</label><select class="fc" id="cc-med-tanque" onchange="ccCalcLitros()"></select></div>
+            <div class="fg"><label>Momento</label><select class="fc" id="cc-med-momento"><option value="inicio">Inicio del día</option><option value="fin">Fin del día</option></select></div>
+          </div>
+          <div class="fr2">
+            <div class="fg"><label>Altura medida (cm)</label><input class="fc" id="cc-med-cm" type="number" step="0.1" min="0" placeholder="0" oninput="ccCalcLitros()"></div>
+            <div class="fg"><label>Litros (auto)</label><input class="fc" id="cc-med-litros" readonly style="font-family:var(--m);font-weight:700;color:var(--green2)" placeholder="0"></div>
+          </div>
+          <div class="fr2">
+            <div class="fg"><label>Fecha</label><input class="fc" id="cc-med-fecha" type="date"></div>
+            <div class="fg"><label>Registrado por</label><select class="fc" id="cc-med-por"></select></div>
+          </div>
+          <div class="fg"><label>Notas (opcional)</label><input class="fc" id="cc-med-notas" placeholder=""></div>
+          <button class="btn btn-g btn-sm" style="width:100%" onclick="guardarMedicionTanque()">💾 Registrar Medición</button>
+        </div>
+        <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:var(--bg3)">
+          <div style="font-weight:700;font-size:12px;margin-bottom:8px">⚖️ Balance del Día — Galpón</div>
+          <div class="fg" style="margin-bottom:8px"><label>Fecha del balance</label><input class="fc" id="cc-bal-fecha" type="date" onchange="renderCCBalance()"></div>
+          <div id="cc-balance"></div>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+        <div style="font-weight:700;font-size:12px">Mediciones registradas</div>
+        <input class="fc" id="cc-med-filtro-fecha" type="date" onchange="renderCCMediciones()" style="width:auto;font-size:11px;padding:5px 8px">
+      </div>
+      <div class="tw" style="max-height:220px;overflow-y:auto"><table><thead><tr><th>Fecha</th><th>Tanque</th><th>Momento</th><th>cm</th><th>Litros</th><th>Por</th><th></th></tr></thead><tbody id="cc-tb-med"></tbody></table></div>
+    </div>
+  </details>
+  <details class="card" id="card-comb-secundarios" style="margin-bottom:10px;padding:10px 14px">
+    <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:700;font-size:12px;color:var(--text2);user-select:none">
+      <span>📂 Otros registros <span style="font-weight:400;font-size:11px;color:var(--text3)">(Gasolina personal · Histórico de despachos anteriores)</span></span>
+      <span style="font-size:11px;color:var(--text3)">Desplegar ▾</span>
+    </summary>
+    <div class="g2" style="margin-top:10px">
+      <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:var(--bg3)">
+        <div class="sh"><div class="st">Gasolina Personal</div></div>
+        <div class="fr2"><div class="fg"><label>Persona</label><select class="fc" id="gp-per"><option>Supervisor Ruta (moto)</option><option>Gte. Operaciones</option><option>Mecanico</option><option>Vehiculo Peugeot Partner</option><option>Jinet</option><option>Máximo</option><option>Otro</option></select></div><div class="fg"><label>Litros</label><input class="fc" id="gp-lit" type="number" placeholder="0"></div></div>
+        <div class="fr2"><div class="fg"><label>Fecha</label><input class="fc" id="gp-f" type="date"></div><div class="fg"><label>Monto $</label><input class="fc" id="gp-m" placeholder="auto" style="font-family:var(--m)"></div></div>
+        <button class="btn btn-g btn-sm" style="width:100%;margin-bottom:8px" onclick="guardarGasol()">Registrar</button>
+        <div class="fr2" style="margin-bottom:8px"><div class="fg" style="margin:0"><label style="font-size:10px">Filtrar por fecha</label><input class="fc" id="gp-filtro-f" type="date" onchange="renderGasolPersonal()" style="padding:6px 8px"></div><div class="fg" style="margin:0"><label style="font-size:10px">Filtrar por persona</label><select class="fc" id="gp-filtro-per" onchange="renderGasolPersonal()" style="padding:6px 8px"><option value="">Todas</option></select></div></div>
+        <div style="text-align:right;margin-bottom:4px"><button class="btn btn-s btn-xs" onclick="document.getElementById('gp-filtro-f').value='';document.getElementById('gp-filtro-per').value='';renderGasolPersonal()">Limpiar filtros</button></div>
+        <div class="tw" style="max-height:160px;overflow-y:auto"><table><thead><tr><th>Fecha</th><th>Persona</th><th>L</th><th>$</th><th></th></tr></thead><tbody id="tb-gasol"></tbody></table></div>
+      </div>
+      <div style="border:1px solid var(--border);border-radius:8px;padding:10px;background:var(--bg3)">
+        <div class="sh"><div class="st">⛽ Histórico Despachos (Solo lectura)</div></div>
+        <div style="font-size:11px;color:var(--text3);margin-bottom:8px;line-height:1.4">Los despachos actuales los carga el chofer desde su app en <b>Surtir</b>. Aquí solo queda el archivo histórico anterior.</div>
+        <div class="fr2" style="margin-bottom:8px"><div class="fg" style="margin-bottom:0"><label>Filtrar camion</label><select class="fc" id="gc-filtro-cam" onchange="renderGasoil()" style="font-size:11px;padding:5px 8px"><option value="">Todos</option></select></div><div class="fg" style="margin-bottom:0"><label>Filtrar fecha</label><input class="fc" id="gc-filtro-fecha" type="date" onchange="renderGasoil()" style="font-size:11px;padding:5px 8px"></div></div>
+        <div style="text-align:right;margin-bottom:4px"><button class="btn btn-s btn-xs" onclick="document.getElementById('gc-filtro-cam').value='';document.getElementById('gc-filtro-fecha').value='';renderGasoil()">Limpiar filtros</button></div>
+        <div class="tw" style="max-height:160px;overflow-y:auto"><table><thead><tr><th>Fecha</th><th>Camion</th><th>L</th><th>Fuente</th><th>$</th><th></th></tr></thead><tbody id="tb-gasoil"></tbody></table></div>
+      </div>
+    </div>
+  </details>
   <div class="card" id="card-surtidas-costeo" style="margin-bottom:10px">
     <div class="sh"><div class="st">⛽ Surtidas y costeo (por unidad)</div></div>
     <div id="sc-kpis" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px"></div>
@@ -3670,7 +3681,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261230-1125"></script>
+<script src="app.js?v=20261231-comb-gerencial"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">
@@ -4076,14 +4087,23 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
 
     <!-- SECCIÓN 3: COMBUSTIBLE DE PATIO (SALIDAS/TRASLADOS) + SURTIDAS DEL DÍA -->
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:16px;margin-bottom:16px">
-      <!-- Columna Herramientas de Tanque de Patio -->
+      <!-- Columna Herramientas de Tanque de Patio (compactada: saldo en vivo + formulario bajo 1 clic) -->
       <div class="card" style="margin-bottom:0;padding:16px 20px">
-        <div class="sh" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+        <div class="sh" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">
           <div class="st" style="font-size:14px;display:flex;align-items:center;gap:6px">
-            <span>🛢️</span> Operaciones de Combustible en Patio
+            <span>🛢️</span> Tanques y Movimientos de Patio
           </div>
+          <button type="button" class="btn btn-s btn-xs" onclick="sp('combustible')">Ver módulo completo →</button>
         </div>
-
+        <div id="oper-tank-resumen" style="margin-bottom:10px;padding:8px 10px;border-radius:8px;background:var(--bg3);border:1px solid var(--border);font-size:11.5px;color:var(--text2)">
+          Cargando nivel de Galpón 1 y Galpón 2…
+        </div>
+        <details id="oper-comb-det" style="border:1px solid var(--border);border-radius:10px;padding:8px 12px;background:rgba(255,255,255,.02)">
+          <summary style="cursor:pointer;list-style:none;display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;color:var(--green2);user-select:none">
+            <span>➕ Registrar movimiento de patio (Salida / Trasvase / Devolución)</span>
+            <span style="font-size:10.5px;color:var(--text3)">Abrir formulario ▾</span>
+          </summary>
+          <div style="margin-top:12px">
         <!-- Selector de Modo: Salida Tanque vs Camión-Camión vs Camión-Galpón -->
         <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px">
           <button type="button" id="oper-tab-stq" onclick="operSwitchCombTab('stq')" class="btn btn-g btn-sm" style="flex:1;min-width:110px;font-weight:700">🪫 Salida de Tanque</button>
@@ -4163,6 +4183,8 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
           <div style="font-weight:700;margin:14px 0 6px;font-size:12px">Últimos traslados al galpón</div>
           <div id="dev-lista" style="font-size:12px;color:var(--text3)">Cargando…</div>
         </div>
+          </div>
+        </details>
       </div>
 
       <!-- Columna Surtidas del Día a Unidades (Cotejo E/S — sin montos financieros) -->
