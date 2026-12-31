@@ -405,39 +405,69 @@
             '<div style="font-size:12.5px;font-weight:700;color:var(--text)">Consumo diario real vs promedio (' + dias.length + ' días)</div>' +
             '<div style="font-size:11px;color:var(--text3)">Promedio: <b>' + Math.round(promV) + ' L/día</b> · Pico: <b style="color:var(--red)">' + peak.d.slice(5) + ' (' + Math.round(peak.v) + ' L)</b></div>' +
           '</div>' +
-          '<svg class="v10-svg-chart" width="100%" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="overflow:visible">' +
-            '<line x1="' + pad + '" y1="' + promY + '" x2="' + (W - pad) + '" y2="' + promY + '" stroke="var(--text3)" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.6"/>' +
-            '<path d="' + areaD + '" fill="var(--green)" opacity="0.10"/>' +
-            '<path class="v10-svg-line" d="' + lineD + '" fill="none" stroke="var(--green)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
-            ptsHtml +
-          '</svg>';
+          '<div id="v10-aud-14d-box"></div>';
 
-        // 2b) Sparklines SVG + proyección anualizada en las 3 tarjetas KPI (.g3)
+        var render14dChart = function () {
+          var box14 = chart.querySelector('#v10-aud-14d-box');
+          if (window.MaxCharts && box14) {
+            window.MaxCharts.render(box14, {
+              type: 'line',
+              height: 132,
+              labels: dias.map(function (d) { return d.slice(8, 10) + '/' + d.slice(5, 7); }),
+              rawLabels: dias.map(function (d) { return d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4); }),
+              values: vals.map(function (v) { return Math.round(v); }),
+              color: '#10b981',
+              pointColors: vals.map(function (_, idx) { return idx === maxIdx ? '#DC2626' : '#10b981'; }),
+              unit: 'L',
+              refValue: Math.round(promV),
+              refLabel: 'Promedio',
+              showDelta: true
+            });
+          } else if (box14) {
+            box14.innerHTML =
+              '<svg class="v10-svg-chart" width="100%" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" style="overflow:visible">' +
+                '<line x1="' + pad + '" y1="' + promY + '" x2="' + (W - pad) + '" y2="' + promY + '" stroke="var(--text3)" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.6"/>' +
+                '<path d="' + areaD + '" fill="var(--green)" opacity="0.10"/>' +
+                '<path class="v10-svg-line" d="' + lineD + '" fill="none" stroke="var(--green)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+                ptsHtml +
+              '</svg>';
+          }
+        };
+
+        // 2b) Sparklines REALES por cada métrica (fuga diaria, % cobertura diaria, consumo diario)
         var g3El = cont.querySelector('.g3');
-        if (g3El && g3El.children.length >= 3) {
-          var mkSpark = function (arr, stroke) {
-            if (!arr || arr.length < 2) arr = [4, 5, 4, 6, 5, 6];
-            var mx = Math.max.apply(null, arr) || 1;
-            var mn = Math.min.apply(null, arr);
-            var span = (mx - mn) || 1;
-            var d = arr.map(function (v, i) {
-              var x = 2 + (i / (arr.length - 1)) * 78;
-              var y = 32 - ((v - mn) / span) * 24;
-              return (i ? 'L' : 'M') + x.toFixed(1) + ' ' + y.toFixed(1);
-            }).join(' ');
-            return '<svg class="v10-kpi-spark" viewBox="0 0 82 38"><path d="' + d + '" fill="none" stroke="' + stroke + '" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-          };
-          var sparkData = vals.slice(-7);
-          var c0 = g3El.children[0], c1 = g3El.children[1], c2 = g3El.children[2];
-          var wrapKpi = function (card, stroke, extraSub) {
-            if (!card || card.querySelector('.v10-kpi-spark')) return;
+        if (g3El && g3El.children.length >= 3 && dias.length >= 2) {
+          var dias7 = dias.slice(-7);
+          var lbls7 = dias7.map(function (d) { return d.slice(8, 10) + '/' + d.slice(5, 7); });
+          var fugaPorDia = {};
+          anoms.forEach(function (a) {
+            if (a.fecha && a.litros != null && a.litros < 0) {
+              fugaPorDia[a.fecha] = (fugaPorDia[a.fecha] || 0) + Math.abs(a.litros);
+            }
+          });
+          var totPorDia = {}, compPorDia = {};
+          J.forEach(function (j) {
+            if (!j.fecha) return;
+            totPorDia[j.fecha] = (totPorDia[j.fecha] || 0) + 1;
+            if (j.consumo != null && j.consumo > 0) compPorDia[j.fecha] = (compPorDia[j.fecha] || 0) + 1;
+          });
+          var serieFuga = dias7.map(function (d) { return Math.round(fugaPorDia[d] || 0); });
+          var serieCob = dias7.map(function (d) { return totPorDia[d] ? Math.round(((compPorDia[d] || 0) / totPorDia[d]) * 100) : 0; });
+          var serieCons = dias7.map(function (d) { return Math.round(porDia[d] || 0); });
+
+          var wrapKpi = function (card, sparkId, serie, stroke, unit, extraSub) {
+            if (!card || card.querySelector('.v10-kpi-flex')) return;
             var innerHtml = card.innerHTML;
-            card.innerHTML = '<div class="v10-kpi-flex"><div style="min-width:0">' + innerHtml + (extraSub ? '<div style="font-size:10.5px;color:var(--text3);margin-top:2px">' + extraSub + '</div>' : '') + '</div>' + mkSpark(sparkData, stroke) + '</div>';
+            card.innerHTML = '<div class="v10-kpi-flex"><div style="min-width:0">' + innerHtml + (extraSub ? '<div style="font-size:10.5px;color:var(--text3);margin-top:2px">' + extraSub + '</div>' : '') + '</div><div id="' + sparkId + '" class="v10-spark-wrap"></div></div>';
+            var spBox = card.querySelector('#' + sparkId);
+            if (spBox && window.MaxCharts) {
+              window.MaxCharts.render(spBox, { type: 'spark', height: 38, labels: lbls7, values: serie, color: stroke, unit: unit });
+            }
           };
           var proyAnual = (usdFalta > 0 && dias.length > 0) ? ('~$' + Math.round((usdFalta / dias.length) * 365).toLocaleString('es-VE') + '/año si no se corrige') : '';
-          wrapKpi(c0, usdFalta > 0 ? '#DC2626' : '#10B981', proyAnual);
-          wrapKpi(c1, '#10B981', '');
-          wrapKpi(c2, '#0F2C4C', '');
+          wrapKpi(g3El.children[0], 'v10-sp-fuga', serieFuga, usdFalta > 0 ? '#DC2626' : '#10B981', 'L desvío', proyAnual);
+          wrapKpi(g3El.children[1], 'v10-sp-cob', serieCob, '#10B981', '% cobertura', '');
+          wrapKpi(g3El.children[2], 'v10-sp-cons', serieCons, '#3B82F6', 'L', '');
         }
 
         // 2c) Organizar en Workspace de 2 columnas en escritorio (Izquierda: Gráfico + Radar | Derecha: Para decidir y resolver)
@@ -460,9 +490,12 @@
           rightCol.appendChild(cardDecision);
           split.appendChild(leftCol);
           split.appendChild(rightCol);
+          render14dChart();
         } else {
           var g3 = cont.querySelector('.g3');
           if (g3 && g3.nextSibling) cont.insertBefore(chart, g3.nextSibling);
+          else cont.appendChild(chart);
+          render14dChart();
         }
       }
 
@@ -527,16 +560,12 @@
           '<button type="button" id="v10-drawer-close" class="btn btn-s btn-xs">✕</button>' +
         '</div>' +
         '<div class="v10-drawer-body">' +
-          '<div class="v10-map-banner">' +
-            '<svg width="100%" height="116" viewBox="0 0 360 116" preserveAspectRatio="none">' +
-              '<path d="M0 28 L360 28 M0 62 L360 62 M0 94 L360 94 M70 0 L70 116 M175 0 L175 116 M280 0 L280 116" stroke="rgba(255,255,255,0.45)" stroke-width="1.5"/>' +
-              '<path d="M32 92 C85 84, 120 56, 175 58 C230 60, 265 36, 326 26" fill="none" stroke="#0F2C4C" stroke-width="3" stroke-linecap="round"/>' +
-              '<circle cx="32" cy="92" r="4.5" fill="#10B981" stroke="#fff" stroke-width="2"/>' +
-              '<circle cx="326" cy="26" r="4.5" fill="#0F2C4C" stroke="#fff" stroke-width="2"/>' +
-              (litF > 0 ? '<circle cx="175" cy="58" r="6" fill="#DC2626" stroke="#fff" stroke-width="2"/>' : '') +
-            '</svg>' +
-            '<div style="position:absolute;top:8px;left:10px;background:rgba(15,23,42,0.85);color:#fff;font-size:10.5px;font-weight:700;padding:3px 9px;border-radius:99px">Ruta GPS · ' + Math.round(info ? info.km : 0) + ' km en período</div>' +
-            '<div style="position:absolute;bottom:8px;right:10px;background:var(--card);color:' + (uFallas.length ? 'var(--amber)' : 'var(--green2)') + ';border:1px solid var(--border);font-size:10.5px;font-weight:700;padding:2.5px 8px;border-radius:7px">' + (uFallas.length ? (uFallas.length + ' falla abierta en Taller') : 'Sin fallas abiertas') + '</div>' +
+          '<div style="background:var(--bg3);border:1px solid var(--border);border-radius:11px;padding:10px 12px">' +
+            '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;gap:6px;flex-wrap:wrap">' +
+              '<span style="font-size:11px;font-weight:700;color:var(--text2)">Consumo real por jornada (' + _esc(cam) + ')</span>' +
+              '<span style="font-size:10.5px;font-weight:700;color:' + (uFallas.length ? 'var(--amber)' : 'var(--green2)') + '">' + (uFallas.length ? (uFallas.length + ' falla abierta en Taller') : 'Sin fallas abiertas') + '</span>' +
+            '</div>' +
+            '<div id="v10-drawer-chart"></div>' +
           '</div>' +
           '<div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">' +
             '<div style="background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:9px 10px"><div style="font-size:10px;color:var(--text3);font-weight:700">CONSUMO</div><div style="font-size:15px;font-weight:800;margin-top:2px">' + Math.round(info ? info.cons : 0) + ' L</div></div>' +
@@ -564,6 +593,26 @@
     _drawerBackdrop.classList.add('open');
     var bClose = document.getElementById('v10-drawer-close');
     if (bClose) bClose.addEventListener('click', function () { _drawerBackdrop.classList.remove('open'); });
+    var drChart = document.getElementById('v10-drawer-chart');
+    if (drChart && window.MaxCharts) {
+      var jOrd = jor.slice().reverse();
+      window.MaxCharts.render(drChart, {
+        type: 'bar',
+        height: 118,
+        labels: jOrd.map(function (j) { return String(j.fecha || '').slice(8, 10) + '/' + String(j.fecha || '').slice(5, 7); }),
+        values: jOrd.map(function (j) { return Math.round(Number(j.consumo) || 0); }),
+        barColors: jOrd.map(function (j) {
+          var bad = uAnoms.some(function (a) { return a.fecha === j.fecha; });
+          return bad ? '#DC2626' : '#10B981';
+        }),
+        unit: 'L',
+        extras: jOrd.map(function (j) {
+          var r = (j.consumo > 0 && j.km > 0) ? (j.km / j.consumo).toFixed(2).replace('.', ',') + ' km/L' : 'sin km/L';
+          return Math.round(j.km || 0) + ' km · ' + r + (j.chofer ? (' · ' + j.chofer) : '');
+        }),
+        emptyText: 'Sin jornadas con consumo registrado en el período'
+      });
+    }
     var bHist = document.getElementById('v10-dr-hist');
     if (bHist) bHist.addEventListener('click', function () {
       _drawerBackdrop.classList.remove('open');

@@ -1063,6 +1063,77 @@ html[data-ui="v10"][data-theme="light"] .sw.on {
   font-family: var(--m, monospace);
 }
 
+/* ── CONTENEDORES CHART.JS RESPONSIVOS Y SELECTORES DE PERÍODO ── */
+.v10-chart-wrap {
+  position: relative;
+  width: 100%;
+  touch-action: pan-y;
+}
+.v10-spark-wrap {
+  position: relative;
+  width: 86px;
+  min-width: 86px;
+  flex-shrink: 0;
+  touch-action: pan-y;
+}
+.v10-chart-sub {
+  font-size: 10px;
+  color: var(--text3);
+  text-align: center;
+  margin-top: 5px;
+}
+.v10-chart-empty {
+  height: 150px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 0 14px;
+  color: var(--text3);
+  font-size: 11.5px;
+  line-height: 1.5;
+}
+.v10-per-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.v10-per-pills {
+  display: inline-flex;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 2px;
+  gap: 2px;
+}
+.v10-per-pill {
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text3);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: all .14s ease;
+}
+.v10-per-pill:hover {
+  color: var(--text);
+}
+.v10-per-pill.on {
+  background: rgba(16, 185, 129, 0.16);
+  border-color: rgba(16, 185, 129, 0.45);
+  color: #34D399;
+}
+html[data-ui="v10"][data-theme="light"] .v10-per-pill.on {
+  background: #0F2C4C;
+  border-color: #0F2C4C;
+  color: #FFFFFF;
+}
+
 /* Inputs & Tablas */
 html[data-ui="v10"] .fc {
   background: var(--bg3);

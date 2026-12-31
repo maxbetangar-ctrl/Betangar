@@ -213,7 +213,7 @@ tr:hover td{background:rgba(45,255,122,.02)}
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="maxware-v10.css?v=20261231-1447">
+<link rel="stylesheet" href="maxware-v10.css?v=20261231-1716">
 <script>
 // Tema (claro/oscuro): aplicar el guardado ANTES de pintar (sin parpadeo). Default: oscuro.
 (function(){ try{ var t=localStorage.getItem('btg_theme'); if(t==='light') document.documentElement.setAttribute('data-theme','light'); }catch(e){} })();
@@ -421,10 +421,19 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
     <div class="stat" id="stat-util" style="border-top-color:var(--green)"><div class="stat-lbl">Utilidad Real</div><div class="stat-val" style="font-size:16px;color:var(--green)" id="s-util">-</div><div class="stat-sub" id="s-util-sub">cobrado − costos</div></div>
     <div class="stat b" id="stat-saldo-bnc"><div class="stat-lbl">Saldo BNC</div><div class="stat-val" style="font-size:15px;color:var(--blue)" id="s-saldo-bnc">--</div><div class="stat-sub" id="s-saldo-sub"><span onclick="sp('banco')" style="cursor:pointer;color:var(--blue)">Ver banco</span></div></div>
   </div>
+  <div class="v10-per-bar">
+    <div style="font-size:11.5px;font-weight:700;color:var(--text2)">📊 Tendencia operativa</div>
+    <div class="v10-per-pills" data-graf-pills="1">
+      <button type="button" class="v10-per-pill" data-per="4s" onclick="setGrafPeriodo('4s')">4 sem</button>
+      <button type="button" class="v10-per-pill on" data-per="8s" onclick="setGrafPeriodo('8s')">8 sem</button>
+      <button type="button" class="v10-per-pill" data-per="mes" onclick="setGrafPeriodo('mes')">Mes actual</button>
+      <button type="button" class="v10-per-pill" data-per="todo" onclick="setGrafPeriodo('todo')">Todo</button>
+    </div>
+  </div>
   <div class="g3" style="margin-bottom:10px">
     <div class="cbox"><div class="ctitle">Viajes por Semana</div><div id="c-sem-svg"></div></div>
     <div class="cbox"><div class="ctitle">Viajes por Camion</div><div id="c-cam-svg"></div></div>
-    <div class="cbox"><div class="ctitle">Estado de Cobros</div><div id="c-cob-svg"></div></div>
+    <div class="cbox"><div class="ctitle">Estado de Cobros <span style="font-weight:400;font-size:10px;color:var(--text3)">(acumulado histórico)</span></div><div id="c-cob-svg"></div></div>
   </div>
   <div class="card" style="margin-bottom:10px">
   <div class="sh" style="display:flex;justify-content:space-between;align-items:center">
@@ -2825,13 +2834,22 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
 <!-- ESTADISTICAS -->
 <div id="p-stats" class="page">
   <div id="subnav-stats"></div>
+  <div class="v10-per-bar">
+    <div style="font-size:12px;font-weight:700;color:var(--text2)">📊 Período de análisis (viajes y turnos)</div>
+    <div class="v10-per-pills" data-graf-pills="1">
+      <button type="button" class="v10-per-pill" data-per="4s" onclick="setGrafPeriodo('4s')">4 sem</button>
+      <button type="button" class="v10-per-pill on" data-per="8s" onclick="setGrafPeriodo('8s')">8 sem</button>
+      <button type="button" class="v10-per-pill" data-per="mes" onclick="setGrafPeriodo('mes')">Mes actual</button>
+      <button type="button" class="v10-per-pill" data-per="todo" onclick="setGrafPeriodo('todo')">Todo</button>
+    </div>
+  </div>
   <div class="g2" style="margin-bottom:10px">
     <div class="cbox"><div class="ctitle">Viajes Acumulados</div><div id="c-acum-svg"></div></div>
     <div class="cbox"><div class="ctitle">Diurnos vs Nocturnos</div><div id="c-dn-svg"></div></div>
   </div>
   <div class="g2">
     <div class="cbox"><div class="ctitle">Rendimiento por Camion</div><div id="c-rend-svg"></div></div>
-    <div class="cbox"><div class="ctitle">Cobros vs Deuda</div><div id="c-cob2-svg"></div></div>
+    <div class="cbox"><div class="ctitle">Cobros vs Deuda <span style="font-weight:400;font-size:10px;color:var(--text3)">(acumulado histórico)</span></div><div id="c-cob2-svg"></div></div>
   </div>
 </div>
 
@@ -3777,7 +3795,7 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
      Excel sale con el defecto ya corregido. Pasó midiendo este mismo cambio el
      23/09: dos corridas dieron un .xlsx idéntico byte por byte. -->
 <script src="maxware-excel.js?v=20261106-excel"></script>
-<script src="app.js?v=20261231-1447"></script>
+<script src="app.js?v=20261231-1716"></script>
 
 <!-- Modal global -->
 <div id="modal" class="moverlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9990;align-items:center;justify-content:center;padding:16px">
@@ -4681,6 +4699,8 @@ document.addEventListener('DOMContentLoaded',_syncThemeIcon);
 <script src="porteria-pcp.js?v=20261221-pcp-ciclo-v3"></script>
 <script src="guias-modulos.js?v=20261218-pcp1"></script>
 <script src="reportes-socios-excel.js?v=20261209-fix-solapamiento"></script>
-<script src="maxware-v10.js?v=20261231-1447"></script>
+<script src="vendor/chart.umd.min.js?v=20261231-1716"></script>
+<script src="maxware-charts.js?v=20261231-1716"></script>
+<script src="maxware-v10.js?v=20261231-1716"></script>
 </body>
 </html>

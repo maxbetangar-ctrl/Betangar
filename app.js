@@ -9220,6 +9220,7 @@ function poblarSemsNom(){
 // semanas y «Viajes por camión» el histórico entero, el dueño compararía una cosa con otra sin
 // saberlo. El período va escrito en el subtítulo para que no haya que suponerlo.
 var GRAF_SEMANAS = 8;
+var GRAF_PERIODO = '8s';
 function _lunesDe(f){                       // el lunes de la semana de esa fecha (YYYY-MM-DD)
   var p=String(f||'').slice(0,10).split('-');
   if(p.length!==3)return null;
@@ -9230,24 +9231,49 @@ function _lunesDe(f){                       // el lunes de la semana de esa fech
   return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 }
 function _ddmm(iso){ var p=String(iso).split('-'); return p.length===3?(p[2]+'/'+p[1]):iso; }
-// Últimas GRAF_SEMANAS semanas CON planillas. No se rellenan semanas vacías con cero: un cero
-// dibujado es indistinguible de «esa semana no se cargó», y son cosas muy distintas.
+function _regsPeriodoGraf(){
+  var all=(typeof REGS!=='undefined'?REGS:[]);
+  if(!all.length)return [];
+  if(GRAF_PERIODO==='mes'){
+    var hoy=(typeof fechaVE==='function')?fechaVE():new Date().toISOString().slice(0,10);
+    var ym=hoy.slice(0,7);
+    return all.filter(function(r){ return String(r.f||'').slice(0,7)===ym; });
+  }
+  if(GRAF_PERIODO==='todo') return all;
+  var nSem=GRAF_PERIODO==='4s'?4:GRAF_SEMANAS;
+  var luns={};
+  all.forEach(function(r){ var L=_lunesDe(r.f); if(L)luns[L]=1; });
+  var ks=Object.keys(luns).sort().slice(-nSem);
+  if(!ks.length)return [];
+  var desde=ks[0];
+  return all.filter(function(r){ var L=_lunesDe(r.f); return L&&L>=desde; });
+}
+function setGrafPeriodo(p){
+  GRAF_PERIODO=p||'8s';
+  try{
+    document.querySelectorAll('[data-graf-pills] .v10-per-pill').forEach(function(b){
+      b.classList.toggle('on', b.getAttribute('data-per')===GRAF_PERIODO);
+    });
+  }catch(e){}
+  pintarGraficosViajes('c-sem-svg','c-cam-svg');
+  if(typeof renderStats==='function') renderStats();
+}
+// Últimas semanas según GRAF_PERIODO CON planillas. No se rellenan semanas vacías con cero.
 function semHist(){
   var acum={};
-  (typeof REGS!=='undefined'?REGS:[]).forEach(function(r){
+  _regsPeriodoGraf().forEach(function(r){
     var L=_lunesDe(r.f); if(!L)return;
     acum[L]=(acum[L]||0)+(parseInt(r.t)||0);
   });
-  return Object.keys(acum).sort().slice(-GRAF_SEMANAS).map(function(L){
+  return Object.keys(acum).sort().map(function(L){
     return {s:_ddmm(L), v:acum[L], desde:L};
   });
 }
 // Viajes por camión EN EL MISMO PERÍODO que el gráfico de semanas.
 function viajesPorCam(){
-  var sem=semHist(); if(!sem.length)return {};
-  var desde=sem[0].desde, acum={};
-  (typeof REGS!=='undefined'?REGS:[]).forEach(function(r){
-    var L=_lunesDe(r.f); if(!L||L<desde)return;
+  var regs=_regsPeriodoGraf(); if(!regs.length)return {};
+  var acum={};
+  regs.forEach(function(r){
     var c=r.cam||'(sin unidad)';
     acum[c]=(acum[c]||0)+(parseInt(r.t)||0);
   });
@@ -9259,21 +9285,20 @@ function pintarGraficosViajes(idLinea, idBarras){
   var sem=semHist();
   var el=g(idLinea);
   if(el){
+    var subL=sem.length?('semana del '+sem[0].s+' al '+sem[sem.length-1].s+' · '+sem.length+' semana(s) con planillas'):'';
     el.innerHTML = sem.length
-      ? (svgLine(sem.map(function(s){return s.v;}), sem.map(function(s){return s.s;}), '#a3e635')
-         + '<div style="font-size:9px;color:var(--text3);text-align:center;margin-top:-4px">'
-         + 'semana del ' + sem[0].s + ' al ' + sem[sem.length-1].s + ' · ' + sem.length
-         + ' semana(s) con planillas cargadas</div>')
-      : _grafVacio('No hay planillas cargadas todavía. El gráfico sale de las planillas: en cuanto se cargue la primera, aparece.');
+      ? svgLine(sem.map(function(s){return s.v;}), sem.map(function(s){return s.s;}), '#10b981', {unit:'viajes', subtitle:subL})
+      : _grafVacio('No hay planillas cargadas en este período.');
+    if(window.MaxCharts) window.MaxCharts.hydrate(el);
   }
   var vx=viajesPorCam(), cams=Object.keys(vx).sort();
   var eb=g(idBarras);
   if(eb){
+    var subB=cams.length?('mismo período · '+cams.length+' unidad(es) · clic en barra para ver histórico'):'';
     eb.innerHTML = cams.length
-      ? (svgBar(cams.map(function(c){return vx[c];}), cams.map(function(c){return String(c).replace('JAC-','');}))
-         + '<div style="font-size:9px;color:var(--text3);text-align:center;margin-top:-4px">'
-         + 'mismo período que el gráfico de al lado · ' + cams.length + ' unidad(es) con viajes</div>')
-      : _grafVacio('No hay planillas cargadas todavía.');
+      ? svgBar(cams.map(function(c){return vx[c];}), cams.map(function(c){return String(c).replace('JAC-','');}), '#10b981', {unit:'viajes', showShare:true, drill:'cam_hist', rawLabels:cams, subtitle:subB})
+      : _grafVacio('No hay planillas cargadas en este período.');
+    if(window.MaxCharts) window.MaxCharts.hydrate(eb);
   }
 }
 function _grafVacio(msg){
@@ -9293,9 +9318,13 @@ function _fmtGrafVal(v){
   return Number.isInteger(n)?String(n):n.toLocaleString('es-VE',{minimumFractionDigits:1,maximumFractionDigits:2});
 }
 function _escGraf(s){return String(s==null?'':s).replace(/&/g,'&amp;').replace(/\x22/g,'&quot;').replace(/</g,'&lt;');}
-function svgLine(vals,labs,color){
+function _mcWrapAttr(spec, innerHtml){
+  var json=_escGraf(JSON.stringify(spec));
+  return '<div data-mc-chart="'+json+'">'+innerHtml+'</div>';
+}
+function svgLine(vals,labs,color,opts){
   if(!vals||!vals.length)return _svgSinDatos();
-  color=color||'#10b981';
+  color=color||'#10b981'; opts=opts||{};
   var W=360,H=132,pL=30,pR=12,pB=24,pT=14;
   var max=Math.max.apply(null,vals.concat([1]));
   var n=vals.length;
@@ -9311,7 +9340,7 @@ function svgLine(vals,labs,color){
   var slotW=n>1?Math.max(12,(W-pL-pR)/(n-1)):(W-pL-pR);
   var dots=vals.map(function(v,i){
     var cx=x(i).toFixed(1), cy=y(v).toFixed(1);
-    var lbl=_escGraf(labs[i]||''), valTxt=_escGraf(_fmtGrafVal(v));
+    var lbl=_escGraf(labs[i]||''), valTxt=_escGraf((opts.prefix||'')+_fmtGrafVal(v)+(opts.unit?(' '+opts.unit):''));
     return '<g class="v10-pt-g" data-tip-title="'+lbl+'" data-tip-val="'+valTxt+'">'+
       '<line class="v10-guide" x1="'+cx+'" y1="'+pT+'" x2="'+cx+'" y2="'+(H-pB)+'" stroke="'+color+'" stroke-width="1" stroke-dasharray="2 2"/>'+
       '<circle class="v10-pt" cx="'+cx+'" cy="'+cy+'" r="3.5" fill="'+color+'" stroke="var(--card)" stroke-width="1.5"/>'+
@@ -9323,12 +9352,13 @@ function svgLine(vals,labs,color){
     if(i%step!==0&&i!==n-1)return'';
     return'<text x="'+x(i).toFixed(1)+'" y="'+(H-7)+'" fill="var(--text3)" font-size="7.5" text-anchor="middle">'+_escGraf(String(l||'').slice(0,7))+'</text>';
   }).join('');
-  return'<svg class="v10-svg-chart" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:132px;overflow:visible">'+grid+'<path d="'+area+'" fill="'+color+'" opacity=".12"/><polyline class="v10-svg-line" points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'+dots+lbls+'</svg>';
+  var svg='<svg class="v10-svg-chart" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:132px;overflow:visible">'+grid+'<path d="'+area+'" fill="'+color+'" opacity=".12"/><polyline class="v10-svg-line" points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>'+dots+lbls+'</svg>';
+  return _mcWrapAttr(Object.assign({type:'line', values:vals, labels:labs, color:color}, opts), svg);
 }
 
-function svgBar(vals,labs,color){
+function svgBar(vals,labs,color,opts){
   if(!vals||!vals.length)return _svgSinDatos();
-  color=color||'#10b981';
+  color=color||'#10b981'; opts=opts||{};
   var W=360,H=132,pL=8,pR=8,pB=24,pT=16;
   var max=Math.max.apply(null,vals.concat([1]));
   var n=vals.length;
@@ -9338,22 +9368,26 @@ function svgBar(vals,labs,color){
     var bx=pL+i*slot+(slot-bw)/2;
     var bh=Math.max(2,(v/max)*(H-pB-pT));
     var by=H-pB-bh;
-    var lbl=_escGraf(labs[i]||''), valTxt=_escGraf(_fmtGrafVal(v));
-    var topVal=(n<=14&&v>0)?'<text x="'+(bx+bw/2).toFixed(1)+'" y="'+(by-3).toFixed(1)+'" fill="var(--text2)" font-size="6.8" font-weight="700" text-anchor="middle">'+valTxt+'</text>':'';
+    var lbl=_escGraf(labs[i]||''), valTxt=_escGraf((opts.prefix||'')+_fmtGrafVal(v)+(opts.unit?(' '+opts.unit):''));
+    var topVal=(n<=14&&v>0)?'<text x="'+(bx+bw/2).toFixed(1)+'" y="'+(by-3).toFixed(1)+'" fill="var(--text2)" font-size="6.8" font-weight="700" text-anchor="middle">'+_fmtGrafVal(v)+'</text>':'';
     return'<g class="v10-bar-g" data-tip-title="'+lbl+'" data-tip-val="'+valTxt+'" style="cursor:pointer">'+
+      '<rect x="'+(pL+i*slot).toFixed(1)+'" y="'+pT+'" width="'+slot.toFixed(1)+'" height="'+(H-pB-pT)+'" fill="transparent"/>'+
       '<rect class="v10-bar-rect" x="'+bx.toFixed(1)+'" y="'+by.toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+bh.toFixed(1)+'" fill="'+color+'" rx="3"/>'+
       topVal+
       '<text x="'+(bx+bw/2).toFixed(1)+'" y="'+(H-7)+'" fill="var(--text3)" font-size="6.8" text-anchor="middle">'+lbl+'</text></g>';
   }).join('');
-  return'<svg class="v10-svg-chart" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:132px;overflow:visible">'+bars+'</svg>';
+  var svg='<svg class="v10-svg-chart" viewBox="0 0 '+W+' '+H+'" style="width:100%;height:132px;overflow:visible">'+bars+'</svg>';
+  return _mcWrapAttr(Object.assign({type:'bar', values:vals, labels:labs, color:color}, opts), svg);
 }
 
-function svgDonut(vals,labs,colors){
-  var total=vals.reduce(function(a,b){return a+(Number(b)||0);},0)||1;
+function svgDonut(vals,labs,colors,opts){
+  opts=opts||{};
+  var cleanVals=(vals||[]).map(function(v){return Math.max(0,Number(v)||0);});
+  var total=cleanVals.reduce(function(a,b){return a+b;},0);
+  if(total<=0) return _svgSinDatos();
   var cx=70,cy=68,r=54,ri=30,angle=-Math.PI/2;
   var slices='',legend='';
-  vals.forEach(function(v,i){
-    var val=Number(v)||0;
+  cleanVals.forEach(function(val,i){
     var frac=val/total;
     var a=Math.min(frac*Math.PI*2, Math.PI*1.9999);
     var x1=cx+r*Math.cos(angle),y1=cy+r*Math.sin(angle);
@@ -9362,15 +9396,16 @@ function svgDonut(vals,labs,colors){
     var xi2=cx+ri*Math.cos(angle+a),yi2=cy+ri*Math.sin(angle+a);
     var lg=a>Math.PI?1:0;
     var pct=Math.round(frac*100);
-    var lbl=_escGraf(labs[i]||''), valTxt=_escGraf(_fmtGrafVal(val)+' ('+pct+'%)');
+    var lbl=_escGraf(labs[i]||''), valTxt=_escGraf((opts.prefix||'')+_fmtGrafVal(val)+(opts.unit?(' '+opts.unit):'')+' ('+pct+'%)');
     if(val>0){
       slices+='<path class="v10-slice" data-tip-title="'+lbl+'" data-tip-val="'+valTxt+'" d="M'+xi1.toFixed(1)+','+yi1.toFixed(1)+' L'+x1.toFixed(1)+','+y1.toFixed(1)+' A'+r+','+r+' 0 '+lg+' 1 '+x2.toFixed(1)+','+y2.toFixed(1)+' L'+xi2.toFixed(1)+','+yi2.toFixed(1)+' A'+ri+','+ri+' 0 '+lg+' 0 '+xi1.toFixed(1)+','+yi1.toFixed(1)+'" fill="'+colors[i]+'" opacity=".9" style="cursor:pointer"/>';
     }
     if(pct>6){var mx=cx+(r+ri)/2*Math.cos(angle+a/2),my=cy+(r+ri)/2*Math.sin(angle+a/2);slices+='<text x="'+mx.toFixed(1)+'" y="'+(my+3).toFixed(1)+'" fill="#fff" font-size="8" font-weight="900" text-anchor="middle" pointer-events="none">'+pct+'%</text>';}
-    legend+='<g class="v10-slice-leg" data-tip-title="'+lbl+'" data-tip-val="'+valTxt+'" transform="translate(146,'+(8+i*22)+')" style="cursor:pointer"><rect width="9" height="9" fill="'+colors[i]+'" rx="2" y="1"/><text x="13" y="9" fill="var(--text2)" font-size="8.2" font-weight="600">'+lbl+'</text><text x="13" y="19" fill="'+colors[i]+'" font-size="9.5" font-weight="800">'+pct+'% · '+_escGraf(_fmtGrafVal(val))+'</text></g>';
+    legend+='<g class="v10-slice-leg" data-tip-title="'+lbl+'" data-tip-val="'+valTxt+'" transform="translate(146,'+(8+i*22)+')" style="cursor:pointer"><rect width="9" height="9" fill="'+colors[i]+'" rx="2" y="1"/><text x="13" y="9" fill="var(--text2)" font-size="8.2" font-weight="600">'+lbl+'</text><text x="13" y="19" fill="'+colors[i]+'" font-size="9.5" font-weight="800">'+pct+'% · '+_escGraf((opts.prefix||'')+_fmtGrafVal(val))+'</text></g>';
     angle+=a;
   });
-  return'<svg class="v10-svg-chart" viewBox="0 0 296 144" style="width:100%;height:144px;overflow:visible">'+slices+legend+'</svg>';
+  var svg='<svg class="v10-svg-chart" viewBox="0 0 296 144" style="width:100%;height:144px;overflow:visible">'+slices+legend+'</svg>';
+  return _mcWrapAttr(Object.assign({type:'donut', values:cleanVals, labels:labs, colors:colors}, opts), svg);
 }
 
 // ═══════════════════════════════════════════════════
@@ -9514,7 +9549,7 @@ function _renderDashCuerpo(){
   try{renderDashKmServicio();}catch(e){} // refresca KM/Servicio con el km más fresco del checklist
   // Charts
   pintarGraficosViajes('c-sem-svg','c-cam-svg');
-  var coe=g('c-cob-svg');if(coe)coe.innerHTML=svgDonut([totalCob,Math.max(1,porcobrar)],['Cobrado','Por cobrar'],['#22c55e','#ef4444']);
+  var coe=g('c-cob-svg');if(coe){coe.innerHTML=svgDonut([totalCob,Math.max(0,porcobrar)],['Cobrado','Por cobrar'],['#10b981','#ef4444'],{prefix:'$'});if(window.MaxCharts)window.MaxCharts.hydrate(coe);}
   // Ultimas planillas — ordenar por número de planilla DESC (REGS viene sin ordenar de la
   // base, antes con reverse() salían 5 al azar = incoherente). Se muestra también la fecha.
   var ult=REGS.slice().sort(function(a,b){
@@ -12988,7 +13023,7 @@ function renderAbonos(){
   if(g('ab-deuda'))g('ab-deuda').textContent='$'+porcobM.toLocaleString();
   if(g('ab-deuda-v'))g('ab-deuda-v').textContent=porcobV+' viajes';
   var prog=g('c-prog-svg');
-  if(prog)prog.innerHTML=svgDonut([cobM,Math.max(1,porcobM)],['Cobrado','Pendiente'],['#22c55e','#ef4444']);
+  if(prog){prog.innerHTML=svgDonut([cobM,Math.max(0,porcobM)],['Cobrado','Pendiente'],['#10b981','#ef4444'],{prefix:'$'});if(window.MaxCharts)window.MaxCharts.hydrate(prog);}
   var acum=0;
   var des=gv('ab-filt-des'),hta=gv('ab-filt-hta');
   var f=ABONOS.filter(function(a){if(des&&a.f<des)return false;if(hta&&a.f>hta)return false;return true;});
@@ -18430,8 +18465,11 @@ function renderComb(){
   if(ce){
     var regs=_combRegistrosUnificados();
     var cams=(typeof _unidadesTodas==='function'?_unidadesTodas():Object.keys(FLOTA)).filter(function(c){return _esDeLaFlota(c);});
-    var rend=cams.map(function(c){var gl=regs.filter(function(g){return g.cam===c;}).reduce(function(s,g){return s+g.lit;},0);var vj=VX[c]||1;return gl/vj;});
-    ce.innerHTML=svgBar(rend,cams.map(function(c){return c.replace('JAC-','');}),'rgba(251,191,36,.7)');
+    var rend=cams.map(function(c){var gl=regs.filter(function(g){return g.cam===c;}).reduce(function(s,g){return s+g.lit;},0);var vj=VX[c]||1;return Math.round((gl/vj)*10)/10;});
+    var posR=rend.filter(function(x){return x>0;});
+    var avgR=posR.length?(posR.reduce(function(a,b){return a+b;},0)/posR.length):null;
+    ce.innerHTML=svgBar(rend,cams.map(function(c){return c.replace('JAC-','');}),'#f59e0b',{unit:'L/viaje',dec:1,refValue:avgR,refLabel:'Promedio flota',rawLabels:cams});
+    if(window.MaxCharts)window.MaxCharts.hydrate(ce);
   }
 }
 function imprimirCombustible(){
@@ -29006,13 +29044,13 @@ function renderNominaOperadores(){
 
 function renderStats(){
   var acEl=g('c-acum-svg');
-  if(acEl)acEl.innerHTML=(function(){var s=semHist();return s.length?svgLine(s.map(function(x){return x.v;}),s.map(function(x){return x.s;}),'#a3e635'):_grafVacio('No hay planillas cargadas todavía.');})();
+  if(acEl){var s=semHist();acEl.innerHTML=s.length?svgLine(s.map(function(x){return x.v;}),s.map(function(x){return x.s;}),'#10b981',{unit:'viajes'}):_grafVacio('No hay planillas cargadas en este período.');if(window.MaxCharts)window.MaxCharts.hydrate(acEl);}
   var dEl=g('c-dn-svg');
-  if(dEl){var td=REGS.reduce(function(s,r){return s+r.d;},0);var tn=REGS.reduce(function(s,r){return s+r.n;},0);dEl.innerHTML=svgDonut([Math.max(1,td),Math.max(1,tn)],['Diurnos','Nocturnos'],['#38bdf8','#a78bfa']);}
+  if(dEl){var _rp=_regsPeriodoGraf();var td=_rp.reduce(function(s,r){return s+(parseInt(r.d)||0);},0);var tn=_rp.reduce(function(s,r){return s+(parseInt(r.n)||0);},0);dEl.innerHTML=svgDonut([td,tn],['Diurnos','Nocturnos'],['#38bdf8','#a78bfa'],{unit:'viajes'});if(window.MaxCharts)window.MaxCharts.hydrate(dEl);}
   var rEl=g('c-rend-svg');
-  if(rEl){var _vx=viajesPorCam(),_cs=Object.keys(_vx).sort();rEl.innerHTML=_cs.length?svgBar(_cs.map(function(c){return _vx[c];}),_cs.map(function(c){return String(c).replace('JAC-','');})):_grafVacio('No hay planillas cargadas todavía.');}
+  if(rEl){var _vx=viajesPorCam(),_cs=Object.keys(_vx).sort();rEl.innerHTML=_cs.length?svgBar(_cs.map(function(c){return _vx[c];}),_cs.map(function(c){return String(c).replace('JAC-','');}),'#10b981',{unit:'viajes',showShare:true,drill:'cam_hist',rawLabels:_cs}):_grafVacio('No hay planillas cargadas en este período.');if(window.MaxCharts)window.MaxCharts.hydrate(rEl);}
   var cEl=g('c-cob2-svg');
-  if(cEl){var tm=REGS.reduce(function(s,r){return s+r.m;},0);var cob=Math.min(ABONOS.reduce(function(s,a){return s+a.m;},0),tm);cEl.innerHTML=svgDonut([cob,Math.max(1,tm-cob)],['Cobrado','Por cobrar'],['#22c55e','#ef4444']);}
+  if(cEl){var tm=REGS.reduce(function(s,r){return s+r.m;},0);var cob=Math.min(ABONOS.reduce(function(s,a){return s+a.m;},0),tm);cEl.innerHTML=svgDonut([cob,Math.max(0,tm-cob)],['Cobrado','Por cobrar'],['#10b981','#ef4444'],{prefix:'$'});if(window.MaxCharts)window.MaxCharts.hydrate(cEl);}
 }
 
 // ═══════════════════════════════════════════════════
@@ -30228,8 +30266,8 @@ async function renderFinDash(){
   // armada con los pedazos que sí hay diría que ese es todo el gasto.
   var dona=trabaEg?'' :
     '<div class="cbox"><div class="ctitle">Distribucion de Ingresos</div>'+
-    svgDonut([egNom,egGas,eg75,egFijos,egCxP,Math.max(1,utilNeta)],['Nomina','Gasoil','7.5%','Fijos','CxP','Utilidad'],
-             ['#60a5fa','#fbbf24','#a78bfa','#fb923c','#e879f9','#22c55e'])+'</div>';
+    svgDonut([egNom,egGas,eg75,egFijos,egCxP,Math.max(0,utilNeta)],['Nomina','Gasoil','7.5%','Fijos','CxP','Utilidad'],
+             ['#60a5fa','#fbbf24','#a78bfa','#fb923c','#e879f9','#10b981'],{prefix:'$'})+'</div>';
 
   el.innerHTML=cab+aviso+
     '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:12px">'+tarjetas+'</div>'+
@@ -42415,6 +42453,15 @@ async function renderCCChartSemana(){
     var nvia=0;for(var k in vmap)nvia+=vmap[k];
     datos.push({f:f,litros:ccLitrosDespachadosFecha(f),viajes:nvia});
   }
+  if(window.MaxCharts&&window.MaxCharts.render(box,{
+    type:'grouped_bar',
+    height:185,
+    labels:datos.map(function(d){return d.f.slice(8,10)+'/'+d.f.slice(5,7);}),
+    datasets:[
+      {label:'Litros despachados', values:datos.map(function(d){return Math.round(d.litros);}), color:'#10b981', unit:'L', yAxisID:'y'},
+      {label:'Viajes', values:datos.map(function(d){return d.viajes;}), color:'#3b82f6', unit:'viajes', yAxisID:'y1'}
+    ]
+  })) return;
   var maxL=Math.max(1,Math.max.apply(null,datos.map(function(d){return d.litros;})));
   var maxV=Math.max(1,Math.max.apply(null,datos.map(function(d){return d.viajes;})));
   var W=Math.max(320,box.clientWidth||340), H=160, pad=24, bw=(W-pad*2)/datos.length;
@@ -43498,6 +43545,21 @@ function renderRentabilidad(){
 function renderRentChart(rows){
   var box=g('rent-chart'); if(!box)return;
   if(!rows.length){box.innerHTML='';return;}
+  if(window.MaxCharts&&window.MaxCharts.render(box,{
+    type:'bar',
+    height:215,
+    labels:rows.map(function(r){return String(r.cam||'').replace('JAC-','');}),
+    rawLabels:rows.map(function(r){return r.cam;}),
+    values:rows.map(function(r){return Math.round(r.utilidad*100)/100;}),
+    color:'#10b981',
+    negColor:'#ef4444',
+    allowNegative:true,
+    prefix:'$',
+    showPlus:true,
+    extras:rows.map(function(r){
+      return 'Ing: $'+Math.round(r.ingresos||0).toLocaleString('es-VE')+' · Comb: $'+Math.round(r.comb||0).toLocaleString('es-VE')+' · Nóm: $'+Math.round(r.nom||0).toLocaleString('es-VE');
+    })
+  })) return;
   var maxU=Math.max.apply(null,rows.map(function(r){return Math.abs(r.utilidad);}))||1;
   var W=Math.max(360,box.clientWidth||600), H=200, pad=28, bw=(W-pad*2)/rows.length;
   var svg='<svg class="v10-svg-chart" width="100%" viewBox="0 0 '+W+' '+H+'" style="font-family:var(--m);overflow:visible">';
